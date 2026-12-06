@@ -82,6 +82,7 @@ log "Building Torii apps"
   cargo build --release --locked ) || die "Torii apps build failed"
 install -Dm755 "$ROOT/cache/cargo-target/release/ezcmd" "$WORK/apps-root/usr/lib/torii/ezcmd-app"
 install -Dm755 "$ROOT/cache/cargo-target/release/prism" "$WORK/apps-root/usr/local/bin/prism"
+install -Dm755 "$ROOT/cache/cargo-target/release/storii" "$WORK/apps-root/usr/local/bin/storii"
 
 # ---------- 1. bootstrap ----------------------------------------------------
 log "Bootstrapping Debian $SUITE ($ARCH)"

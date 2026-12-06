@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Storii
+GenericName=App store
+Comment=Install apps and game launchers: Debian and Flathub in one place
+Exec=storii
+Icon=system-software-install
+Terminal=false
+Categories=System;PackageManager;
+Keywords=store;install;apps;software;flatpak;flathub;discord;spotify;heroic;
