@@ -138,7 +138,8 @@ run_hooks() {
 }
 run_hooks pre
 log "Copying overlay"
-cp -a "$ROOT/overlay/." "$ROOTFS/"
+# root:root, never the host user's uid: otherwise the first user on every install would own /etc and /usr
+cp -a --no-preserve=ownership "$ROOT/overlay/." "$ROOTFS/"
 chmod 755 "$ROOTFS"/usr/local/bin/* 2>/dev/null || true
 # Limine for the installed system (the installer and torii-update use these)
 install -D -m755 "$LIMINE/limine" "$ROOTFS/usr/bin/limine"
@@ -153,6 +154,9 @@ rm -f "$ROOTFS/usr/sbin/policy-rc.d" "$ROOTFS/etc/resolv.conf"
 # dkms made a module-signing key during the build: never ship one private key to every install
 # (each machine makes its own on its next driver build)
 rm -f "$ROOTFS"/var/lib/dkms/mok.key "$ROOTFS"/var/lib/dkms/mok.pub
+# safety net: the image must have no files owned by a normal user (uid 1000-59999)
+bad="$(find "$ROOTFS" -xdev \( -uid +999 -a -uid -60000 \) -print -quit)"
+[ -z "$bad" ] || die "file owned by a normal user in the image: ${bad#$ROOTFS}"
 : > "$ROOTFS/etc/machine-id"
 rm -f "$ROOTFS/var/lib/dbus/machine-id"
 

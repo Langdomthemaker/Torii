@@ -16,6 +16,9 @@ printf '127.0.0.1\tlocalhost\n127.0.1.1\t%s\n::1\t\tlocalhost ip6-localhost ip6-
 # --- dpkg vendor: Torii, derived from Debian (file comes from the overlay) ---
 ln -sf torii /etc/dpkg/origins/default
 
+# --- groups: Debian's gamemode package doesn't create one; Calamares adds every user to it ---
+getent group gamemode >/dev/null || groupadd -r gamemode
+
 # --- services ---
 for u in NetworkManager sddm bluetooth power-profiles-daemon ufw fstrim.timer unattended-upgrades; do
   systemctl enable "$u" 2>/dev/null || echo "  [warn] could not enable $u"

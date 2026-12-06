@@ -20,7 +20,7 @@ fi
 
 # --- kernel command line (users may edit this file; torii-limine-sync reads it) ---
 if [ ! -s /etc/kernel/cmdline ]; then
-  echo "root=UUID=$(findmnt -no UUID /) rootflags=subvol=$(findmnt -no FSROOT /) rw quiet nowatchdog" > /etc/kernel/cmdline
+  echo "root=UUID=$(findmnt -no UUID /) rootflags=subvol=$(findmnt -no FSROOT /) rw quiet nowatchdog slab_nomerge page_alloc.shuffle=1 randomize_kstack_offset=on" > /etc/kernel/cmdline
 fi
 
 # --- Limine on the EFI partition: our own entry + the fallback path some laptops insist on ---
