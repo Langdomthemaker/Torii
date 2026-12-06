@@ -5,19 +5,20 @@
 - Third-party kernel (XanMod / Liquorix) for lower latency: more speed, but a third-party apt repo to maintain.
 
 ## Next up
-- Secure Boot with Limine: sign it with our own key + guided key enrollment (needed only for Windows anti-cheat dual-boot)
+- Fortnite on NVIDIA: does Epic accept dkms modules signed with a per-PC MOK key? Test on real hardware
+- Package rofi as a .deb in our own repo so torii-update can update it
 - Real `.deb` packages (`torii-base`, `torii-gaming`, `torii-branding`) and our own apt repo, replacing the overlay copy
 - Opt-in `torii-boost` toggle (e.g. `mitigations=off`) with a clear security warning, off by default
 - Final AI-generated Torii logo (branding/LOGO-PROMPT.md)
 - SDDM login theme (installed system shows the bare default theme)
-- `brightnessctl` / `playerctl`: stock Hyprland binds laptop brightness + media keys to them (awaiting OK)
 - Measure idle RAM / boot time vs Windows, put the numbers in the README
 - CI: build the ISO on every change, run a QEMU boot smoke test
 
 ## Done in v0.1 testing
-Limine (USB + installed), btrfs + snapper time machine, gaming + safe kernel, torii-update, torii-drivers,
+Secure Boot chain (shim + systemd-boot, USB + installed), lockdown/IOMMU for Fortnite, btrfs + snapper time machine, gaming + safe kernel, torii-update, torii-drivers,
 NVIDIA 620 preinstalled (removed on non-NVIDIA installs), EZCMD as a GTK4 app, stock Hyprland (Lua),
-noatime + zstd compression on btrfs.
+noatime + zstd compression on btrfs, encrypted DNS, no telemetry, sysctl/kernel hardening, rofi 2.x,
+brightnessctl/playerctl.
 
 ## Known risks in v0.1
 - The installer path (Calamares partition/mount/unpackfs overrides, torii-boot-install, ESP at /boot) is

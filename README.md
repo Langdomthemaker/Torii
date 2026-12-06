@@ -1,10 +1,12 @@
 # Torii
 
-A bare-bones, gaming-tuned Debian 13 ("trixie") remix: stock Hyprland to rice, Limine boot menu with a
-time machine, NVIDIA ready, no bloat. Built for a first-time Linux user who games.
+A bare-bones, gaming-tuned, hardened Debian 13 ("trixie") remix: stock Hyprland to rice, Secure Boot
+(Fortnite-ready), a boot-menu time machine, NVIDIA ready, encrypted DNS, no telemetry, no bloat.
+Built for a first-time Linux user who games.
 
-> **Status: v0.1 in testing.** The ISO builds and the live session boots to Hyprland (BIOS + UEFI, QEMU).
-> The installer (Limine + btrfs + snapper) is written but not yet test-installed. See `docs/TESTING.md`.
+> **Status: v0.1 in testing.** The ISO builds and boots with Secure Boot on (QEMU + Microsoft keys).
+> A scripted install boots to a working system. The Calamares GUI and real hardware are untested.
+> See `docs/TESTING.md`.
 
 ## Build it (on CachyOS or any Linux with podman/docker)
 
@@ -15,10 +17,10 @@ SQUASH_LEVEL=3 ./build/podman-build.sh   # quick test build (bigger ISO)
 # -> out/torii-0.1-amd64.iso (+ .sha256)
 ```
 
-Test boot in QEMU first (BIOS): 
-`qemu-system-x86_64 -enable-kvm -m 4G -smp 4 -cdrom out/torii-0.1-amd64.iso -boot d -device virtio-vga-gl -display gtk,gl=on`
-(Hyprland needs GPU acceleration in the VM; plain `-vga virtio` may give a black screen)
-(for UEFI add `-bios <path to OVMF.fd>`; the path differs per distro)
+Test boot in QEMU (UEFI only; Torii has no legacy BIOS boot):
+`qemu-system-x86_64 -enable-kvm -machine q35 -m 4G -smp 4 -bios <OVMF.fd> -cdrom out/torii-0.1-amd64.iso -device virtio-vga-gl -display gtk,gl=on`
+(Hyprland needs GPU acceleration in the VM; plain `-vga virtio` may give a black screen. For a Secure Boot
+test use the `OVMF_CODE_4M.secboot.fd` + `OVMF_VARS_4M.ms.fd` pair from Debian's `ovmf` package.)
 
 ## What's inside
 
@@ -29,7 +31,7 @@ Test boot in QEMU first (BIOS):
 | `build/` | `podman-build.sh` wrapper, `build-iso.sh` (bootstrap, squashfs, ISO), chroot hooks |
 | `overlay/` | files copied into the image: tuning, branding, tools, desktop launchers |
 | `branding/` | logo SVG + generator, `wallpaper.jpg`; `render.sh` makes every PNG the OS needs |
-| `tools/` | `check-packages.sh` (pre-flight), `test-limine-sync.sh` (boot menu self-check) |
+| `tools/` | `check-packages.sh` (pre-flight), `test-boot-sync.sh` (boot menu self-check) |
 | `docs/` | testing checklist + roadmap |
 
 ## Torii's own tools
@@ -38,27 +40,44 @@ Test boot in QEMU first (BIOS):
 |---|---|
 | `ezcmd` | The app (GTK4/libadwaita, `Super+F1` or the app launcher): every command in plain English with a memory trick, a safe "Try it" button, ranks, and a **Make it yours** ricing guide (backup/restore, wallpaper, config). `ezcmd <word>` / `ezcmd --cli` = terminal version. |
 | `torii-update` | Snapshot, then update everything (apps, system, drivers, safe kernel), tidy up, refresh the boot menu. |
-| `torii-drivers` | Detects CPU + GPUs from `/sys`, sets up NVIDIA (NVIDIA's repo for RTX 20+, Debian 550 for GTX 900/1000). EZCMD shows a banner when something's missing. |
+| `torii-drivers` | Detects CPU + GPUs from `/sys`, sets up NVIDIA (NVIDIA's repo for RTX 20+, Debian 550 for GTX 900/1000), finishes the NVIDIA Secure Boot key, and checks **Fortnite-readiness** with a plain fix per missing item. EZCMD shows a banner when something's missing. |
+| `torii-dns` | Encrypted DNS status; `torii-dns off` / `on` for hotel/airport Wi-Fi login pages. |
 
-Behind the scenes: `torii-boot-install` (installer: Limine + snapper), `torii-limine-sync` (writes the boot
-menu), `torii-safe-kernel` (keeps one Debian stable kernel next to the gaming kernel), and the
+Behind the scenes: `torii-boot-install` (installer: boot chain, snapper, NVIDIA key), `torii-boot-sync`
+(writes the boot menu, keeps the signed boot files current), `torii-safe-kernel` (keeps one Debian stable kernel next to the gaming kernel), and the
 `torii-restore` initramfs script (the time machine).
 
-## Boot menu + time machine (Limine)
+## Boot: Secure Boot + time machine (systemd-boot)
 
-Limine (built from a pinned, checksummed release) on the USB and the installed system. The EFI partition is
-mounted at `/boot` because Limine reads FAT, not btrfs. Menu: **Torii** (backports gaming kernel),
-**Torii (safe kernel)** (Debian stable), **Time machine** (snapper snapshots, taken before every apt run
-and by `torii-update`). Picking a snapshot swaps the root subvolume `@` for it inside the initramfs, before
+Signed chain on the USB and the installed system: shim (Microsoft-signed) -> systemd-boot (Debian-signed) ->
+Debian kernel. Boots with Secure Boot ON, so Windows laptops need no firmware changes. The EFI partition is
+mounted at `/boot` (2 GB, FAT). Menu: **Torii** (backports gaming kernel; lockdown, IOMMU, kexec off: what
+Fortnite's Easy Anti-Cheat requires), **Torii (safe kernel)** (Debian stable, no lockdown: always a way in),
+**Time machine** entries (snapper snapshots, taken before/after every apt run, at boot and by
+`torii-update`). Picking a snapshot swaps the root subvolume `@` for it inside the initramfs, before
 anything mounts; the old system is kept as `@broken-before-<N>`. `/home` is its own subvolume, so a
-restore never touches personal files. UEFI installs only (no legacy BIOS).
+restore never touches personal files. The menu editor is disabled. UEFI installs only (no legacy BIOS).
+
+NVIDIA under Secure Boot: the installer makes a per-PC driver key and queues it; on the first restart a blue
+"MOK management" screen asks once to enroll it (password `torii`). dkms signs later driver builds itself.
+
+## Security + privacy
+
+No telemetry (no popularity-contest, no connectivity checks; Firefox locked down by policy: telemetry,
+studies, crash upload, Pocket, sponsored content, AI chatbot off; HTTPS-only). Encrypted DNS: systemd-resolved,
+DNS-over-TLS to Quad9 only, no plain-text fallback. Random Wi-Fi MAC per network. Firewall (ufw) denies
+incoming; nothing listens. AppArmor, automatic security updates, kernel lockdown, sysctl hardening
+(BPF root-only, ptrace scope 1, protected files, no ICMP redirects), slab/stack hardening flags.
+None of it touches the GPU path or the scheduler. The build fails if any system file is user-owned.
 
 ## Desktop: Hyprland
 
 Stock Hyprland 0.55 config (Lua) from trixie-backports, so every tutorial matches while he learns to rice.
 Torii only adds a clearly marked block at the bottom: wallpaper, polkit agent, idle lock, game tearing
-rule, shader cache sizes, `Super+F1` for EZCMD. Stock keys: `Super+Q` terminal, `Super+R` apps,
-`Super+C` close, `Super+M` exit.
+rule, shader cache sizes, highest refresh rate, VRR + direct scanout for fullscreen games, smoother
+ease-out/spring animations, `Super+F1` for EZCMD. Launcher: rofi 2.x (native Wayland; Debian only has the
+X11 1.7, so the build compiles the pinned release), themed glass. Terminal foot, lock screen hyprlock, both
+themed from the torii photo. Stock keys: `Super+Q` terminal, `Super+R` apps, `Super+C` close, `Super+M` exit.
 
 ## Performance tuning (all in `overlay/`)
 

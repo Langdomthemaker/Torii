@@ -4,21 +4,23 @@
 - [x] `./tools/check-packages.sh` shows no `[REQUIRED, not found]` (2026-12-06)
 - [x] `./build/podman-build.sh` finishes and writes `out/torii-*.iso` (SQUASH_LEVEL=3: ~1.3 GB)
 - [x] Note which optional packages were skipped: none
-- [x] `./tools/test-limine-sync.sh` passes
+- [x] `./tools/test-boot-sync.sh` passes
 
 ## 2. Does it boot? (QEMU first, then real hardware)
-- [x] BIOS boot shows the Limine menu with the Torii background (QEMU, no KVM)
-- [ ] BIOS boot reaches the live desktop (UEFI does; BIOS last tested before the autologin fix)
-- [x] UEFI boot (OVMF) reaches the live desktop
+- [x] UEFI boot with Secure Boot ON (OVMF + Microsoft keys): shim -> systemd-boot menu -> kernel
+- [ ] Secure Boot live session reaches the desktop
+- [x] UEFI boot (OVMF, Limine era) reaches the live desktop
 - [ ] "safe graphics" and "load into RAM" entries work
 - [x] Live user lands on the desktop without a login prompt (needed `user-setup` + `nox11autologin`)
-- [ ] Live session: stock Hyprland, no red config-error bar; Super+F1 opens the EZCMD app
+- [ ] Live session: stock Hyprland, no red config-error bar; Super+F1 opens EZCMD; Super+R opens rofi
+- [ ] `resolvectl status` shows DNS-over-TLS to Quad9; websites load; `torii-dns off/on` works
 - [ ] NVIDIA PC: live session uses the `nvidia` driver (`lsmod | grep nvidia`), Hyprland runs
 
 ## 3. Does it install?
 - [ ] Calamares launches and is branded Torii (if it falls back to Debian branding, check `/etc/calamares/settings.conf`)
-- [ ] Erase-disk install in a UEFI VM: EFI partition at /boot (2 GB, FAT), btrfs root with @, @home, @snapshots, @log, @cache
-- [ ] Reboot shows the Limine menu: Torii, Torii (safe kernel), and both kernels boot
+- [x] Scripted install (same steps as Calamares) in a UEFI VM: EFI partition at /boot (2 GB, FAT), btrfs @, @home, @snapshots, @log, @cache (Limine era)
+- [x] Installed system boots to login, no failed units, ufw + AppArmor on, snapshots + time machine entries appear (Limine era)
+- [ ] Same with Secure Boot ON: systemd-boot menu (Torii, safe kernel, time machine), `/sys/kernel/security/lockdown` = integrity
 - [ ] Installed system shows "Torii" in `cat /etc/os-release`; `efibootmgr` lists "Torii"
 - [ ] The installed user is NOT auto-logged-in as "live"; live packages + calamares are gone
 - [ ] Non-NVIDIA install: NVIDIA packages, headers and dkms were removed; the other CPU brand's microcode too
@@ -35,9 +37,9 @@
 - [ ] Idle RAM + boot time measured (`systemd-analyze`, `free -h`) so "snappy" is a number, not a feeling
 
 ## 5. Friend's laptop checklist
-- [ ] Which GPU? (NVIDIA needs driver install + possibly Secure Boot key enrollment)
-- [ ] Secure Boot: Limine is NOT signed, on the USB or installed. Secure Boot must be OFF (fine for Linux games;
-      matters only if he also dual-boots Windows games whose anti-cheat requires it)
+- [ ] Which GPU? NVIDIA: on the first restart after install, enroll the driver key (blue MOK screen, password `torii`)
+- [ ] Secure Boot ON (laptops ship that way; the signed USB boots with it)
+- [ ] TPM (fTPM/PTT) and IOMMU (AMD-Vi/VT-d) on in the firmware: `torii-drivers` shows ✓ for Fortnite
 - [ ] UEFI mode (no legacy/CSM): Torii installs are UEFI-only
 - [ ] Back up anything on the laptop first; decide dual-boot vs wipe
 - [ ] Do a full run-through on a spare USB + the laptop's own live session before installing
