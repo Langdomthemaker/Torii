@@ -13,6 +13,10 @@
 - [ ] "safe graphics" and "load into RAM" entries work
 - [x] Live user lands on the desktop without a login prompt (needed `user-setup` + `nox11autologin`)
 - [ ] Live session: stock Hyprland, no red config-error bar; Super+F1 opens EZCMD; Super+R opens rofi
+  (2026-12-06: `hyprctl configerrors` empty; lid + Print binds registered; EZCMD autostarts)
+- [x] Prism in the live session: `--restore` (still + mpvpaper on the background layer), game mode stops the
+  video for a `steam_app_*` window and resumes after it closes, `--stop`, 4 parallel restores = 1 renderer (2026-12-06)
+- [x] Dolphin, grim, slurp, wl-copy present; `/etc/xdg/menus/applications.menu` exists (2026-12-06)
 - [ ] `resolvectl status` shows DNS-over-TLS to Quad9; websites load; `torii-dns off/on` works
 - [ ] NVIDIA PC: live session uses the `nvidia` driver (`lsmod | grep nvidia`), Hyprland runs
 
