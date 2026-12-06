@@ -507,7 +507,7 @@ fn rice_cards(ui: &Rc<Ui>) -> Vec<gtk::Widget> {
         .wrap(true)
         .css_classes(["dim-label"])
         .build();
-    let (u1, u2, u3, u4, u5) = (ui.clone(), ui.clone(), ui.clone(), ui.clone(), ui.clone());
+    let (u1, u2, u3, u4, u5, u6, u7) = (ui.clone(), ui.clone(), ui.clone(), ui.clone(), ui.clone(), ui.clone(), ui.clone());
     vec![
         hero.upcast(),
         sub.upcast(),
@@ -546,7 +546,37 @@ fn rice_cards(ui: &Rc<Ui>) -> Vec<gtk::Widget> {
             "view-app-grid-symbolic",
         ),
         rice_card(
-            "5 · Get ideas",
+            "5 · What are dotfiles?",
+            "Your whole look is a handful of plain text files in <tt>~/.config</tt>: one folder per app \
+             (<tt>hypr</tt>, <tt>rofi</tt>, …). They're called <i>dotfiles</i> because the old ones start with a dot, \
+             like <tt>~/.bashrc</tt>, which hides them. Since they're just text, people share their setups on GitHub \
+             and anyone can copy them.",
+            None,
+            "folder-documents-symbolic",
+        ),
+        rice_card(
+            "6 · Borrow someone else's setup",
+            "Back up first (card 1). Read the setup's README, then copy <b>one folder at a time</b> into \
+             <tt>~/.config</tt> so you know what changed what. Most setups are made for Arch Linux: their install \
+             scripts won't run on Torii, but the config files usually do. If something breaks, restore (card 8).",
+            Some((
+                "Browse Hyprland setups",
+                Box::new(move || gtk::UriLauncher::new("https://github.com/topics/hyprland-dotfiles").launch(Some(&u6.win), None::<&gio::Cancellable>, |_| {})),
+            )),
+            "system-search-symbolic",
+        ),
+        rice_card(
+            "Showcase · Iridium Shell",
+            "A full desktop shell built on Quickshell: island bar, control center, launcher, lockscreen, \
+             wallpaper picker, gaming panel and built-in apps. Made by <b>Sarods2D</b>, free under the MIT license.",
+            Some((
+                "See Iridium Shell",
+                Box::new(move || gtk::UriLauncher::new("https://github.com/sarodscommits/IridumShell-IridiumDots").launch(Some(&u7.win), None::<&gio::Cancellable>, |_| {})),
+            )),
+            "starred-symbolic",
+        ),
+        rice_card(
+            "7 · Get ideas",
             "The Hyprland wiki explains every setting with examples. Search “hyprland rice” for screenshots and \
              dotfiles to borrow from.",
             Some((
@@ -556,7 +586,7 @@ fn rice_cards(ui: &Rc<Ui>) -> Vec<gtk::Widget> {
             "help-browser-symbolic",
         ),
         rice_card(
-            "6 · Undo: restore the newest backup",
+            "8 · Undo: restore the newest backup",
             "Didn't like where it went? Puts your last backup back.",
             Some(("Restore backup", Box::new(move || restore(&u5)))),
             "edit-undo-symbolic",
@@ -572,7 +602,7 @@ fn backups() -> Vec<PathBuf> {
     v
 }
 
-const RICE_DIRS: [&str; 3] = ["hypr", "rofi", "waybar"];
+const RICE_DIRS: [&str; 4] = ["hypr", "rofi", "waybar", "quickshell"];
 
 fn backup(ui: &Rc<Ui>) {
     let name = glib::DateTime::now_local()
