@@ -81,6 +81,28 @@ for id in "${NV[@]}"; do echo "  Graphics: NVIDIA ${D}(device $id)${Z}"; done
        "games use NVIDIA.${Z}"
 echo
 
+# ---------- Fortnite check (Easy Anti-Cheat for Linux): each line says what to fix ----------
+fortnite_check() {
+  local bad=0 l
+  ok()  { echo "  ${G}✓${Z} $1"; }
+  no()  { echo "  ${Y}✗${Z} $1"; bad=1; }
+  echo "${B}🎮 Fortnite-ready?${Z}"
+  if command -v mokutil >/dev/null && mokutil --sb-state 2>/dev/null | grep -q "SecureBoot enabled"; then ok "Secure Boot on"
+  else no "Secure Boot is off: turn it on in the BIOS/UEFI settings (usually F2 or Del at power-on, 'Security' tab)"; fi
+  if [ -e /dev/tpm0 ] || [ -e /dev/tpmrm0 ]; then ok "TPM 2.0 chip"
+  else no "No TPM: enable 'TPM', 'fTPM' (AMD) or 'PTT' (Intel) in the BIOS"; fi
+  if ls /sys/kernel/iommu_groups/*/type >/dev/null 2>&1 && ! grep -qx identity /sys/kernel/iommu_groups/*/type; then ok "IOMMU on"
+  else no "IOMMU off: enable 'IOMMU', 'AMD-Vi' or 'VT-d' in the BIOS"; fi
+  l="$(cat /sys/kernel/security/lockdown 2>/dev/null)"
+  if [[ "$l" == *"[integrity]"* || "$l" == *"[confidentiality]"* ]]; then ok "kernel lockdown"
+  else no "Started from the safe kernel or an old menu entry: restart and pick plain 'Torii'"; fi
+  [ "$(cat /proc/sys/kernel/kexec_load_disabled 2>/dev/null)" = 1 ] && ok "kexec off" || no "kexec still allowed: restart and pick plain 'Torii'"
+  grep -q bpf /sys/kernel/security/lsm 2>/dev/null && ok "BPF security module" || no "BPF security module missing (tell whoever set up Torii)"
+  [ $bad -eq 0 ] && echo "  ${G}Ready! Install the Epic Games Launcher (Debian .deb from epicgames.com) and play.${Z}"
+  echo
+}
+fortnite_check
+
 if [ "${#NV[@]}" -eq 0 ]; then
   echo "${G}✅ Nothing to install: your graphics drivers are already built into Torii. Genius hardware.${Z}"
   exit 0

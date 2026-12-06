@@ -54,3 +54,4 @@
 1@@Torii@@ezcmd@@This! Your "I forgot the command" button.@@Your cheat-sheet scientist, always one click away.@@ezcmd --stats
 2@@Gaming@@gamemoderun %command%@@Steam launch option: tells the PC to prioritize the game.@@A turbo button for one game.@@-
 2@@Gaming@@mangohud %command%@@Steam launch option: shows FPS and temps on screen.@@A speedometer glued to the corner of your screen.@@-
+1@@Gaming@@torii-drivers@@Can this PC play Fortnite? Checks Secure Boot, TPM and the rest, and says exactly what to switch on if something's missing.@@A bouncer with a checklist: shows you which box isn't ticked yet.@@-
