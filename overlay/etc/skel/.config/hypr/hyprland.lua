@@ -30,7 +30,7 @@ hl.monitor({
 -- Set programs that you use
 local terminal    = "foot"
 local fileManager = "foot"   -- no file manager installed yet: try `sudo apt install thunar`
-local menu        = "fuzzel"
+local menu        = "pkill -x rofi || rofi -show drun"   -- Torii: rofi launcher; pressing again closes it
 
 
 -------------------
@@ -150,11 +150,11 @@ hl.animation({ leaf = "windowsOut",    enabled = true,  speed = 2.5,  bezier = "
 hl.animation({ leaf = "fadeIn",        enabled = true,  speed = 1.73, bezier = "almostLinear" })
 hl.animation({ leaf = "fadeOut",       enabled = true,  speed = 1.46, bezier = "almostLinear" })
 hl.animation({ leaf = "fade",          enabled = true,  speed = 3.03, bezier = "quick" })
-hl.animation({ leaf = "layers",        enabled = true,  speed = 3.81, bezier = "easeOutQuint" })
-hl.animation({ leaf = "layersIn",      enabled = true,  speed = 4,    bezier = "easeOutQuint", style = "fade" })
+hl.animation({ leaf = "layers",        enabled = true,  speed = 4,    spring = "easy" })  -- Torii: launcher/popups move on a spring
+hl.animation({ leaf = "layersIn",      enabled = true,  speed = 4,    spring = "easy",         style = "popin 90%" })
 hl.animation({ leaf = "layersOut",     enabled = true,  speed = 2.5,  bezier = "easeOutQuint", style = "fade" })
-hl.animation({ leaf = "fadeLayersIn",  enabled = true,  speed = 1.79, bezier = "almostLinear" })
-hl.animation({ leaf = "fadeLayersOut", enabled = true,  speed = 1.39, bezier = "almostLinear" })
+hl.animation({ leaf = "fadeLayersIn",  enabled = true,  speed = 2.5,  bezier = "easeOutQuint" })
+hl.animation({ leaf = "fadeLayersOut", enabled = true,  speed = 2,    bezier = "easeOutQuint" })
 hl.animation({ leaf = "workspaces",    enabled = true,  speed = 4,    bezier = "easeOutQuint", style = "slide" })  -- Torii: glide between workspaces
 hl.animation({ leaf = "workspacesIn",  enabled = true,  speed = 4,    bezier = "easeOutQuint", style = "slide" })
 hl.animation({ leaf = "workspacesOut", enabled = true,  speed = 4,    bezier = "easeOutQuint", style = "slide" })
@@ -374,6 +374,9 @@ hl.env("__GL_SHADER_DISK_CACHE_SKIP_CLEANUP", "1")
 
 -- Steam games (Proton windows are "steam_app_<id>"): draw frames immediately, no compositor wait
 hl.window_rule({ name = "torii-games-no-wait", match = { class = "^(steam_app_.*)$" }, immediate = true })
+
+-- Launcher (rofi): frosted glass + a soft pop-in when it opens
+hl.layer_rule({ match = { namespace = "rofi" }, blur = true, ignore_alpha = 0.2, animation = "popin 90%" })
 
 -- Smoothness for games: variable refresh rate + direct scanout when a game is fullscreen
 hl.config({

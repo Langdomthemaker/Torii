@@ -21,7 +21,7 @@ log()  { printf '\n\033[1;35m==> %s\033[0m\n' "$*"; }
 die()  { printf '\033[1;31mERROR: %s\033[0m\n' "$*" >&2; exit 1; }
 
 [ "$(id -u)" -eq 0 ] || die "run as root (podman-build.sh does this for you)"
-for c in mmdebstrap mksquashfs xorriso curl mkfs.vfat mcopy; do
+for c in mmdebstrap mksquashfs xorriso curl mkfs.vfat mcopy meson ninja; do
   command -v "$c" >/dev/null || die "missing tool: $c"
 done
 
@@ -49,6 +49,20 @@ inchroot() {
 umount_chroot
 rm -rf "$WORK"
 mkdir -p "$WORK" "$OUT" "$ROOT/cache"
+
+# ---------- 0. rofi 2.x (Debian has only the X11 1.7): build the pinned release, Wayland only ----
+ROFI_TAR="$ROOT/cache/rofi-$ROFI_VERSION.tar.xz"
+log "Building rofi $ROFI_VERSION"
+if [ ! -f "$ROFI_TAR" ]; then
+  curl -fL -o "$ROFI_TAR.part" "https://github.com/davatorium/rofi/releases/download/$ROFI_VERSION/rofi-$ROFI_VERSION.tar.xz"
+  mv "$ROFI_TAR.part" "$ROFI_TAR"
+fi
+echo "$ROFI_SHA256  $ROFI_TAR" | sha256sum -c --quiet || { rm -f "$ROFI_TAR"; die "rofi checksum mismatch"; }
+tar -xf "$ROFI_TAR" -C "$WORK"
+( cd "$WORK/rofi-$ROFI_VERSION" &&
+  meson setup b --prefix=/usr --buildtype=release -Dxcb=disabled -Dwayland=enabled -Dimdkit=false \
+    -Dcheck=disabled -Dwindow=false >/dev/null &&
+  ninja -C b >/dev/null && DESTDIR="$WORK/rofi-root" meson install -C b >/dev/null ) || die "rofi build failed"
 
 # ---------- 1. bootstrap ----------------------------------------------------
 log "Bootstrapping Debian $SUITE ($ARCH)"
@@ -128,6 +142,7 @@ run_hooks pre
 log "Copying overlay"
 # root:root, never the host user's uid: otherwise the first user on every install would own /etc and /usr
 cp -a --no-preserve=ownership "$ROOT/overlay/." "$ROOTFS/"
+cp -a --no-preserve=ownership "$WORK/rofi-root/." "$ROOTFS/"   # rofi 2.x built in step 0
 chmod 755 "$ROOTFS"/usr/local/bin/* 2>/dev/null || true
 # Limine for the installed system (the installer and torii-update use these)
 run_hooks post

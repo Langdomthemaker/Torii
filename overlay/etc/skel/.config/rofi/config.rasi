@@ -1,0 +1,95 @@
+/* Torii launcher (Super+R): glass panel, blurred by the "rofi" layer rule in hyprland.lua.
+   Colors are at the top: change them and press Super+R again. Docs: man rofi-theme */
+configuration {
+    modi:               "drun,run";
+    show-icons:         true;
+    icon-theme:         "Adwaita";
+    display-drun:       "Apps";
+    drun-display-format: "{name}";
+    font:               "Noto Sans Bold 12.5";
+    hover-select:       true;
+    me-select-entry:    "";
+    me-accept-entry:    "MousePrimary";
+}
+
+* {
+    /* colors from the torii photo: deep sea slate + mist */
+    main-bg:          #141c26c4;
+    main-ex:          #1e2a38a6;
+    accent:           #5e81acff;
+    accent-fg:        #ffffffff;
+    glass-line:       #ffffff2e;
+    dim-fg:           #c9d6e2c0;
+
+    background-color: transparent;
+    text-color:       #e8eef3ff;
+}
+
+window {
+    location:         center;
+    width:            620px;
+    background-color: @main-bg;
+    border:           1px solid;
+    border-color:     @glass-line;
+    border-radius:    26px;
+    padding:          0;
+}
+
+mainbox {
+    padding:  14px;
+    spacing:  12px;
+    children: [ inputbar, listview ];
+}
+
+inputbar {
+    background-color: @main-ex;
+    border:           1px solid;
+    border-color:     @glass-line;
+    border-radius:    999px;
+    padding:          11px 18px;
+    children:         [ entry ];
+}
+
+entry {
+    placeholder:       "Search apps";
+    placeholder-color: @dim-fg;
+    cursor-color:      @accent;
+    vertical-align:    0.5;
+}
+
+listview {
+    lines:        8;
+    columns:      1;
+    spacing:      3px;
+    fixed-height: false;
+    scrollbar:    false;
+    cycle:        true;
+}
+
+element {
+    padding:          9px 14px;
+    spacing:          12px;
+    border-radius:    16px;
+    background-color: transparent;
+}
+element normal.normal, element alternate.normal, element normal.urgent { background-color: transparent; text-color: #e8eef3ff; }
+element normal.active, element alternate.active { text-color: @accent; }
+element selected.normal, element selected.active {
+    background-color: @accent;
+    text-color:       @accent-fg;
+}
+
+element-icon {
+    size:             26px;
+    vertical-align:   0.5;
+    background-color: transparent;
+    text-color:       inherit;
+}
+
+element-text {
+    vertical-align:   0.5;
+    background-color: transparent;
+    text-color:       inherit;
+}
+
+message, textbox { background-color: transparent; text-color: @dim-fg; }
