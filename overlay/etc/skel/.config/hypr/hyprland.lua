@@ -364,7 +364,7 @@ hl.window_rule({
 hl.on("hyprland.start", function()
     hl.exec_cmd("swaybg -i /usr/share/torii/branding/wallpaper.jpg -m fill")
     hl.exec_cmd("lxpolkit")
-    hl.exec_cmd("hypridle")
+    hl.exec_cmd([[sh -c '[ "$USER" = live ] || exec hypridle']])  -- no auto-lock on the live USB
 end)
 
 -- Games: keep compiled shaders between runs = fewer stutters the second time (Mesa + NVIDIA)
