@@ -349,6 +349,15 @@ hl.window_rule({
 -- })
 -- overlayLayerRule:set_enabled(false)
 
+-- Torii: the installer opens as a big centered window instead of a cramped tile
+hl.window_rule({
+    name   = "torii-installer",
+    match  = { class = "(?i).*calamares.*" },
+    float  = true,
+    size   = "monitor_w*0.8 monitor_h*0.85",
+    center = true,
+})
+
 -- Hyprland-run windowrule
 hl.window_rule({
     name  = "move-hyprland-run",
@@ -369,6 +378,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("prism --restore")   -- the wallpaper picked in Prism (if any) replaces the default
     hl.exec_cmd("lxpolkit")
     hl.exec_cmd([[sh -c '[ "$USER" = live ] || exec hypridle']])  -- no auto-lock on the live USB
+    hl.exec_cmd([[sh -c '[ "$USER" != live ] || exec torii-install']])  -- live USB: open the installer
 end)
 
 -- Laptop + external monitor: closing the lid turns the laptop screen off and keeps going on the monitor

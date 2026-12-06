@@ -32,4 +32,6 @@ libxkbcommon0
 lxpolkit?                    # password pop-up when apps need admin (the installer needs it)
 sddm                         # login screen
 fonts-noto-core              # readable font
+fonts-noto-color-emoji       # emoji instead of empty boxes (EZCMD tips, chats, websites)
+librsvg2-common              # GTK/rofi can read SVG icons (GTK only Recommends it, so it was missing: broken icons)
 firefox-esr                  # web browser

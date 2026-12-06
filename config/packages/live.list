@@ -4,6 +4,7 @@ live-config               # sets up the live user
 user-setup                # live-config needs it to actually create the live user (was a Recommends)
 calamares                 # graphical installer
 calamares-settings-debian # its Debian defaults (we rebrand it)
+qt6-wayland               # lets the installer draw on Hyprland (Wayland); removed after install
 efibootmgr                # UEFI boot entries
 cryptsetup                # optional disk encryption in the installer
 dosfstools                # EFI partition format

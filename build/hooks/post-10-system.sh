@@ -53,6 +53,9 @@ fi
 if [ -f /etc/calamares/settings.conf ]; then
   sed -i 's/^branding:.*/branding: torii/' /etc/calamares/settings.conf
 fi
+# the menu entry comes from calamares-settings-debian as "Install Debian"
+sed -i 's/^Name=Install Debian/Name=Install Torii/; s/^Comment=.*/Comment=Put Torii on this computer/; s|^Exec=.*|Exec=torii-install|' \
+  /usr/share/applications/calamares-install-debian.desktop 2>/dev/null || true
 
 # --- shell extras (EZCMD greeting, friendly typo handler) for every interactive bash ---
 grep -q torii/bashrc.sh /etc/bash.bashrc || \

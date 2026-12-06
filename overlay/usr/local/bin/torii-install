@@ -1,0 +1,9 @@
+#!/bin/sh
+# torii-install: open the installer (live USB). Debian's launcher assumes X11; this runs Calamares as root
+# drawing straight on the Wayland desktop. The live user's sudo needs no password; on an installed system
+# Calamares is gone anyway.
+sock="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/${WAYLAND_DISPLAY:-wayland-0}"
+# live-build leaves a stale /etc/fstab that confuses Calamares' partitioning (same as Debian's launcher)
+[ -e /etc/fstab ] && sudo mv /etc/fstab /etc/fstab.orig.calamares
+sudo env WAYLAND_DISPLAY="$sock" QT_QPA_PLATFORM=wayland calamares "$@"
+[ -e /etc/fstab.orig.calamares ] && sudo mv /etc/fstab.orig.calamares /etc/fstab
