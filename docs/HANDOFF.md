@@ -31,18 +31,16 @@ systemd-boot menu shows Torii, safe kernel and Time machine entries. Log: `~/.ca
 Test disk + firmware for reruns: `~/.cache/torii-vm/inst/` (serial.py + scripts in `~/.cache/torii-vm/`).
 
 ## Next, in order
-1. **Wire Rust EZCMD into the build**: build container gets `cargo rustc libgtk-4-dev libadwaita-1-dev`;
-   `build-iso.sh` step 0 runs `cargo build --release --locked` in `apps/` (CARGO_HOME=/torii/cache/cargo),
-   installs `ezcmd` to `/usr/lib/torii/ezcmd-app`; `overlay/usr/local/bin/ezcmd` execs it; delete
-   `ezcmd-app.py`; swap `gir1.2-gtk-4.0 gir1.2-adw-1` for `libgtk-4-1 libadwaita-1-0` in desktop.list
-   (same GTK stack, already approved). Commit `apps/Cargo.lock`.
-2. **EZCMD dotfiles lesson** (Make it yours): what dotfiles are, back up, explore others, and the user's
-   setup as a showcase: Iridium Shell by Sarods2D (MIT, keep LICENSE + credit), source = user's working copy
-   in `~/dotfiles/config/quickshell` minus prefs.json, app_usage.json, *.bak*, weather (WeatherBackend +
-   weather widgets/cards: user said remove), wallpaper art. "Use this setup" installs `quickshell` (trixie-
-   backports, ~450 MB Qt6) only when pressed. Missing in Debian: matugen, Material Symbols font (needs a
-   pinned download), cava/ffmpeg/mpv features: hide or degrade gracefully. Quickshell 0.3.0 (Debian) vs 0.3.2
-   (user's): test for API breaks.
+1. ~~Wire Rust EZCMD into the build~~ DONE (f048053): podman-build installs cargo/rustc/gtk/adw dev
+   packages, build-iso.sh step 0 runs `cargo build --release --locked` (cache in `cache/cargo*`), installs
+   `/usr/lib/torii/ezcmd-app`; Python app deleted; desktop.list uses libgtk-4-1 + libadwaita-1-0.
+2. ~~EZCMD dotfiles lesson~~ DONE as lesson + link (16e97e2): cards "What are dotfiles?", "Borrow someone
+   else's setup", "Showcase · Iridium Shell" (credit Sarods2D, MIT, links to
+   github.com/sarodscommits/IridumShell-IridiumDots). User chose LINK ONLY for now (2026-12-06): the
+   one-click port is bigger than planned. Findings for later: Iridium also needs its own hyprland.lua +
+   Python scripts (`~/dotfiles/config/hypr/scripts`), matugen + awww (not in Debian), pywal16, 4 AUR fonts
+   (Material Symbols Rounded = 292 icons); weather is wired into 19 files. In Debian: quickshell 0.3.0
+   (backports), cava, ffmpeg, mpv, wf-recorder, jq, playerctl. LICENSE is in `~/dotfiles/LICENSE`.
 3. **Prism in Rust** (user's Electron app `~/prism-wallpaper`, MIT, ~1500 lines): GTK4 UI, exits when closed;
    renderers: mpvpaper (compile pinned release in the build, like rofi) for video, swaybg for images;
    keep gamewatch (pause wallpaper during fullscreen games), hardware decode, fps cap. Steam Workshop via the
