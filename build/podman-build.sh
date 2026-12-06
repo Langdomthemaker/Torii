@@ -10,6 +10,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 ENGINE="${ENGINE:-$(command -v podman || command -v docker || true)}"
 [ -n "$ENGINE" ] || { echo "install podman (or docker) first" >&2; exit 1; }
 SUDO=""; [ "$(id -u)" -eq 0 ] || SUDO="sudo"
+# docker group members can talk to the daemon directly; rootless podman cant do --mode=root, so it keeps sudo
+[ "${ENGINE##*/}" = docker ] && "$ENGINE" info >/dev/null 2>&1 && SUDO=""
 TTY=(); [ -t 1 ] && TTY=(-it)
 
 $SUDO "$ENGINE" run --rm "${TTY[@]}" --privileged \

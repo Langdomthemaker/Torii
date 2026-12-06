@@ -31,6 +31,6 @@ apparmor                  # sandboxing for system programs
 unattended-upgrades       # installs security fixes automatically
 
 # --- speed ---
-zram-generator            # compressed swap in RAM, keeps things snappy
+systemd-zram-generator    # compressed swap in RAM, keeps things snappy
 earlyoom                  # kills the memory hog before the PC freezes
 power-profiles-daemon     # battery vs performance mode (laptops)
