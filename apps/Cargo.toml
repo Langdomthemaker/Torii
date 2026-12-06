@@ -1,0 +1,11 @@
+# All Torii apps build as one Rust workspace (one lockfile, one shared build cache)
+[workspace]
+members = ["ezcmd"]
+resolver = "3"      # picks crate versions that still build on Debian 13's rustc
+
+[profile.release]
+opt-level = "s"     # small binary; it's a UI app, not a hot loop
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
