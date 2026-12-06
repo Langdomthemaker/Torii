@@ -50,9 +50,18 @@ Test disk + firmware for reruns: `~/.cache/torii-vm/inst/` (serial.py + scripts 
    (kills mpvpaper while a game is on a visible workspace, back 4 s after). EZCMD wallpaper card opens Prism.
    libmpv2 + ffmpeg added (approved). UI checked headless (Broadway + headless chromium).
    LATER: Steam Workshop (lib/steam_ugc.py), MotionBGs/MoeWalls sources, span, linux-wallpaperengine.
-4. **Storii** (the user's name for the Torii store): Rust GTK4 app on Debian AppStream + apt (pkexec),
-   for apps AND game launchers (Steam, Heroic/Lutris if in Debian, Epic launcher .deb for Fortnite).
-   Needs the `appstream` package: ASK first.
+4. **Storii** (NEXT, no code yet). 2026-12-06: `appstream` APPROVED; user chose **Flatpak after all**
+   (flatpak approved; Debian lacks Discord/Spotify/Heroic/Lutris). `appstreamcli search TERM --details` covers
+   Debian AND Flathub (records split by `---`; Package: (Debian) or `Bundle: flatpak:app/ID/...`, Icon:).
+   Debian icons need apt conf `Acquire::IndexTargets::deb::DEP-11-icons::DefaultEnabled "true";`
+   (-> /var/lib/swcatalog/icons/*/64x64/). Flathub icons: /var/lib/flatpak/appstream/flathub/x86_64/active/
+   icons/64x64/. Flathub appstream is 112 MB: fetch on first launch, not in the ISO. Build hook adds the flathub
+   remote. Plan: Rust GTK4 `apps/storii`, search + curated shelf (Heroic, Lutris, Discord, Spotify, OBS, VLC),
+   install via `pkexec apt-get install -y --no-install-recommends` / `flatpak install -y flathub ID`.
+   ASK FIRST: xdg-desktop-portal-gtk (Flatpak file pickers need it).
+   Pending: live-VM test `~/.cache/torii-vm/live/prism-test.txt` (Prism restore + game mode, lid/Print binds
+   via `hyprctl configerrors`, Dolphin) on the latest ISO; boot with kernel/initrd extracted from the ISO and
+   append `boot=live components nox11autologin username=live console=ttyS0`.
 5. Laptop + external monitor: lid bind DONE (1971e31): `switch:on:Lid Switch` disables eDP/LVDS when
    another monitor is on, `switch:off` re-enables it (logind default HandleLidSwitchDocked=ignore kept).
    Lua parses; NOT tested on a real lid. Still open: flat mouse accel for mice (needs device names),
