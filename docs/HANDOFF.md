@@ -61,8 +61,9 @@ errors, lid + Print binds registered, Dolphin/grim/slurp present. Test scripts: 
    `flatpak update --appstream`). Search + home shelves (games/launchers, chat & music, create, everyday)
    via `appstreamcli --details`; Debian wins when an app is in both; installs via
    `pkexec apt-get install -y --no-install-recommends` or `flatpak install -y flathub ID`; names validated
-   before reaching root. 3 tests; UI checked headless on the host (Flathub catalog). NOT yet tested: an
-   actual install inside Torii (needs the GUI password prompt), screenshots, updates page.
+   before reaching root. Refresh = `pkexec torii-catalog-refresh` (apt update + Flathub list, one password).
+   Live ISO verified: Debian catalog + 2144 icons, Flathub 3400 icons, Discord/VLC resolve for the user.
+   NOT yet tested: an actual install through the GUI password prompt; no screenshots or updates page yet.
 5. Laptop + external monitor: lid bind DONE (1971e31): `switch:on:Lid Switch` disables eDP/LVDS when
    another monitor is on, `switch:off` re-enables it (logind default HandleLidSwitchDocked=ignore kept).
    Lua parses; NOT tested on a real lid. Still open: flat mouse accel for mice (needs device names),
