@@ -24,12 +24,11 @@ Read this first in a new session, then `docs/ROADMAP.md` and `docs/TESTING.md`.
 - EZCMD rewritten in Rust (`apps/ezcmd`, gtk4-rs 0.10 + libadwaita 0.8, Debian rustc 1.85). 4 tests pass.
   54 MB RAM vs 80 MB (Python), 0.5 MB binary. NOT yet wired into the build (see Next).
 
-## In flight
-- Secure Boot boot of the installed test disk: log at `~/.cache/torii-vm/inst/post-sb.log`
-  (checks lockdown=integrity, Secure Boot state, encrypted DNS, apt + snapper pre/post, menu entries).
-  Re-run: see the qemu line in this session's history, or boot `~/.cache/torii-vm/inst/disk.qcow2` with
-  `~/.cache/torii-vm/inst/code-sb.fd` + a fresh copy of Debian's `OVMF_VARS_4M.ms.fd`, serial on a socket,
-  `U=tester P=tester python3 ~/.cache/torii-vm/serial.py <sock> ~/.cache/torii-vm/post-sb.txt`.
+## Verified 2026-12-06: installed system under Secure Boot (OVMF + Microsoft keys)
+SecureBoot enabled, lockdown [integrity], kexec disabled, bpf in the LSM list, no failed units, boot 21.8 s
+in an emulated VM (no KVM). DNS-over-TLS to Quad9 works. apt install made snapper pre/post snapshots; the
+systemd-boot menu shows Torii, safe kernel and Time machine entries. Log: `~/.cache/torii-vm/inst/post-sb.log`.
+Test disk + firmware for reruns: `~/.cache/torii-vm/inst/` (serial.py + scripts in `~/.cache/torii-vm/`).
 
 ## Next, in order
 1. **Wire Rust EZCMD into the build**: build container gets `cargo rustc libgtk-4-dev libadwaita-1-dev`;

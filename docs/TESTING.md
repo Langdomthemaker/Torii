@@ -20,7 +20,7 @@
 - [ ] Calamares launches and is branded Torii (if it falls back to Debian branding, check `/etc/calamares/settings.conf`)
 - [x] Scripted install (same steps as Calamares) in a UEFI VM: EFI partition at /boot (2 GB, FAT), btrfs @, @home, @snapshots, @log, @cache (Limine era)
 - [x] Installed system boots to login, no failed units, ufw + AppArmor on, snapshots + time machine entries appear (Limine era)
-- [ ] Same with Secure Boot ON: systemd-boot menu (Torii, safe kernel, time machine), `/sys/kernel/security/lockdown` = integrity
+- [x] Same with Secure Boot ON: systemd-boot menu (Torii, safe kernel, time machine), lockdown = integrity, DoT DNS, apt pre/post snapshots (2026-12-06)
 - [ ] Installed system shows "Torii" in `cat /etc/os-release`; `efibootmgr` lists "Torii"
 - [ ] The installed user is NOT auto-logged-in as "live"; live packages + calamares are gone
 - [ ] Non-NVIDIA install: NVIDIA packages, headers and dkms were removed; the other CPU brand's microcode too
