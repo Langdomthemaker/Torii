@@ -313,11 +313,11 @@ class Ezcmd(Adw.Application):
                 return
             import json
             try:
-                text = json.loads(stdout or "{}").get("text", "")
+                data = json.loads(stdout or "{}")
             except ValueError:
-                text = ""
-            if text:
-                self.banner.set_title(text.lstrip("⚡ ") + ": your graphics need a driver for games.")
+                data = {}
+            if data.get("text"):
+                self.banner.set_title(data.get("tooltip") or data["text"])
                 self.banner.set_button_label("Set up")
                 self.banner.set_revealed(True)
 

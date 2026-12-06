@@ -3,7 +3,7 @@
 # (use build/podman-build.sh, which sets that up for you).
 #
 # Pipeline: build Limine -> mmdebstrap -> add backports/i386 -> install package lists -> overlay
-#           -> hooks -> squashfs -> xorriso + limine bios-install (hybrid BIOS+UEFI ISO)
+#           -> hooks -> squashfs -> xorriso (UEFI ISO, Secure Boot: shim -> systemd-boot, both signed)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -21,7 +21,7 @@ log()  { printf '\n\033[1;35m==> %s\033[0m\n' "$*"; }
 die()  { printf '\033[1;31mERROR: %s\033[0m\n' "$*" >&2; exit 1; }
 
 [ "$(id -u)" -eq 0 ] || die "run as root (podman-build.sh does this for you)"
-for c in mmdebstrap mksquashfs xorriso curl make clang; do
+for c in mmdebstrap mksquashfs xorriso curl mkfs.vfat mcopy; do
   command -v "$c" >/dev/null || die "missing tool: $c"
 done
 
@@ -49,20 +49,6 @@ inchroot() {
 umount_chroot
 rm -rf "$WORK"
 mkdir -p "$WORK" "$OUT" "$ROOT/cache"
-
-# ---------- 0. Limine (not in Debian: build the pinned release) -------------
-LIMINE_TAR="$ROOT/cache/limine-$LIMINE_VERSION.tar.xz"
-LIMINE="$WORK/limine-$LIMINE_VERSION/bin"
-log "Building Limine $LIMINE_VERSION"
-if [ ! -f "$LIMINE_TAR" ]; then
-  curl -fL -o "$LIMINE_TAR.part" \
-    "https://github.com/limine-bootloader/limine/releases/download/v$LIMINE_VERSION/limine-$LIMINE_VERSION.tar.xz"
-  mv "$LIMINE_TAR.part" "$LIMINE_TAR"
-fi
-echo "$LIMINE_SHA256  $LIMINE_TAR" | sha256sum -c --quiet || { rm -f "$LIMINE_TAR"; die "Limine checksum mismatch"; }
-tar -xf "$LIMINE_TAR" -C "$WORK"
-( cd "$WORK/limine-$LIMINE_VERSION" && ./configure --prefix=/usr --enable-bios --enable-bios-cd \
-    --enable-uefi-x86-64 --enable-uefi-cd >/dev/null && make -j"$(nproc)" >/dev/null ) || die "Limine build failed"
 
 # ---------- 1. bootstrap ----------------------------------------------------
 log "Bootstrapping Debian $SUITE ($ARCH)"
@@ -144,8 +130,6 @@ log "Copying overlay"
 cp -a --no-preserve=ownership "$ROOT/overlay/." "$ROOTFS/"
 chmod 755 "$ROOTFS"/usr/local/bin/* 2>/dev/null || true
 # Limine for the installed system (the installer and torii-update use these)
-install -D -m755 "$LIMINE/limine" "$ROOTFS/usr/bin/limine"
-install -D -m644 -t "$ROOTFS/usr/share/limine" "$LIMINE/limine-bios.sys" "$LIMINE/limine-bios-hdd.bin" "$LIMINE/BOOTX64.EFI"
 run_hooks post
 
 # ---------- 5. clean up -----------------------------------------------------
@@ -171,57 +155,42 @@ umount_chroot
 
 # ---------- 6. squashfs + ISO tree -----------------------------------------
 log "Building squashfs (zstd level $SQUASH_LEVEL) for kernel $KVER"
-mkdir -p "$ISODIR/live" "$ISODIR/boot/limine" "$ISODIR/EFI/BOOT"
-cp "$KERNEL" "$ISODIR/live/vmlinuz"
-cp "$INITRD" "$ISODIR/live/initrd.img"
+mkdir -p "$ISODIR/live"
 mksquashfs "$ROOTFS" "$ISODIR/live/filesystem.squashfs" \
   -comp zstd -Xcompression-level "$SQUASH_LEVEL" -b 1M -noappend
 
-cp "$LIMINE"/limine-bios.sys "$LIMINE"/limine-bios-cd.bin "$LIMINE"/limine-uefi-cd.bin "$ISODIR/boot/limine/"
-cp "$LIMINE/BOOTX64.EFI" "$ISODIR/EFI/BOOT/"
-cp "$ROOT/overlay/usr/share/torii/branding/boot-background.png" "$ISODIR/boot/limine/background.png"
+# UEFI boot partition (FAT): signed shim -> signed systemd-boot -> Debian-signed kernel. Boots with
+# Secure Boot ON, so nobody has to change firmware settings. systemd-boot can only read this FAT
+# image, so the kernel + initrd live in it. (UEFI only: Torii doesn't support legacy BIOS.)
+log "Building the UEFI boot image"
+ESPDIR="$WORK/esp"
+mkdir -p "$ESPDIR/EFI/BOOT" "$ESPDIR/loader/entries" "$ESPDIR/live"
+cp "$ROOTFS/usr/lib/shim/shimx64.efi.signed" "$ESPDIR/EFI/BOOT/BOOTX64.EFI"
+cp "$ROOTFS/usr/lib/shim/mmx64.efi.signed" "$ESPDIR/EFI/BOOT/mmx64.efi"
+cp "$ROOTFS/usr/lib/systemd/boot/efi/systemd-bootx64.efi.signed" "$ESPDIR/EFI/BOOT/grubx64.efi"   # shim starts grubx64.efi
+cp "$KERNEL" "$ESPDIR/live/vmlinuz"
+cp "$INITRD" "$ESPDIR/live/initrd.img"
 # nox11autologin: live-config writes /etc/sddm.conf with an empty Session= (it only knows Plasma/LXQt),
 # which overrides our sddm.conf.d autologin into Hyprland. This skips that live-config step.
 LIVE="boot=live components nox11autologin username=$LIVE_USER"
-cat > "$ISODIR/boot/limine/limine.conf" <<LIMINECONF
-timeout: 5
-wallpaper: boot():/boot/limine/background.png
-interface_branding: $DISTRO_NAME $DISTRO_VERSION
-interface_branding_colour: c9d6e2
-interface_help_hidden: yes
-term_font_scale: 2x2
-term_foreground: e8eef3
-term_background: 60141c26
-term_palette: 141c26;d08770;a3be8c;ebcb8b;81a1c1;b48ead;88c0d0;c9d6e2
-term_palette_bright: 4c566a;d08770;a3be8c;ebcb8b;8fbcbb;b48ead;8fbcbb;eceff4
-term_margin: 48
-
-/$DISTRO_NAME $DISTRO_VERSION (Live)
-    protocol: linux
-    path: boot():/live/vmlinuz
-    module_path: boot():/live/initrd.img
-    cmdline: $LIVE quiet
-
-/$DISTRO_NAME $DISTRO_VERSION (Live, safe graphics)
-    comment: Use this if the screen stays black or glitches.
-    protocol: linux
-    path: boot():/live/vmlinuz
-    module_path: boot():/live/initrd.img
-    cmdline: $LIVE nomodeset
-
-/$DISTRO_NAME $DISTRO_VERSION (Live, load into RAM)
-    comment: Copies the whole system to RAM: faster, and you can unplug the USB after boot.
-    protocol: linux
-    path: boot():/live/vmlinuz
-    module_path: boot():/live/initrd.img
-    cmdline: $LIVE toram quiet
-LIMINECONF
+printf 'default live.conf\ntimeout 5\neditor no\nconsole-mode keep\n' > "$ESPDIR/loader/loader.conf"
+live_entry() {  # live_entry <file> <title> <sort-key> <options>
+  printf 'title     %s\nsort-key  %s\nlinux     /live/vmlinuz\ninitrd    /live/initrd.img\noptions   %s\n' \
+    "$2" "$3" "$4" > "$ESPDIR/loader/entries/$1.conf"
+}
+live_entry live    "$DISTRO_NAME $DISTRO_VERSION (Live)" a "$LIVE quiet"
+live_entry safe    "$DISTRO_NAME $DISTRO_VERSION (Live, safe graphics: black screen? pick this)" b "$LIVE nomodeset"
+live_entry toram   "$DISTRO_NAME $DISTRO_VERSION (Live, load into RAM: faster, USB can be unplugged)" c "$LIVE toram quiet"
+ESPIMG="$WORK/efiboot.img"
+size_kb=$(( $(du -sk "$ESPDIR" | cut -f1) + 8192 ))
+rm -f "$ESPIMG"; mkfs.vfat -C -n TORII_EFI "$ESPIMG" "$size_kb" >/dev/null
+mcopy -s -i "$ESPIMG" "$ESPDIR"/* ::/
 
 log "Writing ISO"
-xorriso -as mkisofs -R -r -J -V TORII -b boot/limine/limine-bios-cd.bin \
-  -no-emul-boot -boot-load-size 4 -boot-info-table -hfsplus -apm-block-size 2048 \
-  --efi-boot boot/limine/limine-uefi-cd.bin -efi-boot-part --efi-boot-image \
-  --protective-msdos-label "$ISODIR" -o "$OUT/$ISO_NAME" 2>&1 | tail -n 3
-"$LIMINE/limine" bios-install "$OUT/$ISO_NAME"
+# ISO9660 for live-boot + the FAT image as an appended GPT EFI partition (USB) and El Torito image (DVD/VM)
+xorriso -as mkisofs -iso-level 3 -R -J -V TORII \
+  -appended_part_as_gpt -append_partition 2 C12A7328-F81F-11D2-BA4B-00A0C93EC93B "$ESPIMG" \
+  -e --interval:appended_partition_2:all:: -no-emul-boot -isohybrid-gpt-basdat \
+  -o "$OUT/$ISO_NAME" "$ISODIR" 2>&1 | tail -n 3
 ( cd "$OUT" && sha256sum "$ISO_NAME" > "$ISO_NAME.sha256" )
 log "Done: $OUT/$ISO_NAME  ($(du -h "$OUT/$ISO_NAME" | cut -f1))"

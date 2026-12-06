@@ -43,7 +43,7 @@ if findmnt -no FSTYPE / | grep -qx btrfs; then
 fi
 
 step "Refreshing the boot menu"
-torii-limine-sync && echo "boot menu up to date"
+torii-boot-sync && echo "boot menu up to date"
 
 newest="$(ls -1 /boot/vmlinuz-* 2>/dev/null | sed 's|.*/vmlinuz-||' | sort -V | tail -n1)"
 if [ -e /run/reboot-required ] || { [ -n "$newest" ] && [ "$newest" != "$(uname -r)" ]; }; then

@@ -21,7 +21,7 @@ $SUDO "$ENGINE" run --rm "${TTY[@]}" --privileged \
     set -e
     apt-get update
     apt-get install -y --no-install-recommends mmdebstrap squashfs-tools xorriso \
-      ca-certificates curl xz-utils build-essential nasm clang lld llvm mtools   # last 6: build Limine
+      ca-certificates curl xz-utils dosfstools mtools   # last 2: the UEFI boot image
     rc=0; ./build/build-iso.sh || rc=$?
     # hand output back to you, not root; -xdev so a leftover /dev bind mount is never touched
     find out work -xdev -exec chown -h "$HOST_ID" {} + 2>/dev/null || true

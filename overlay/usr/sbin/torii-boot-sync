@@ -1,0 +1,94 @@
+#!/bin/bash
+# torii-boot-sync: (re)write the boot menu (systemd-boot, Secure Boot signed chain) from what is installed.
+#   - copies the signed boot files: shim (Microsoft-signed) -> systemd-boot (Debian-signed)
+#   - newest backports kernel = "Torii" (Fortnite-ready: lockdown, IOMMU, no kexec)
+#   - Debian stable kernel   = "Torii (safe kernel)": no lockdown, so it boots even if a driver is unsigned
+#   - snapper snapshots      = "Time machine" entries (restored by the torii-restore initramfs script)
+#   - Windows is found by systemd-boot itself
+# Runs after kernel installs/removals, apt runs, new snapshots and at boot. Safe to run any time.
+set -euo pipefail
+
+BOOT="${TORII_BOOT:-/boot}"              # overridable for tools/test-boot-sync.sh
+SNAPS="${TORII_SNAPSHOTS:-/.snapshots}"
+EFI_SRC="${TORII_EFI_SRC:-/usr/lib}"
+[ -d "$BOOT/loader" ] || exit 0          # not an installed Torii (live USB, build chroot): nothing to do
+
+# Easy Anti-Cheat for Linux (Fortnite) wants these on the default entry; they're also plain good security.
+SECURE="lockdown=integrity intel_iommu=on iommu.passthrough=0 sysctl.kernel.kexec_load_disabled=1"
+
+base_cmdline() {   # /etc/kernel/cmdline (written at install, user-editable) or a sane guess
+  if [ -s /etc/kernel/cmdline ]; then tr -s ' \n' ' ' </etc/kernel/cmdline | sed 's/ $//'
+  else echo "root=UUID=$(findmnt -no UUID /) rootflags=subvol=$(findmnt -no FSROOT /) rw quiet"
+  fi
+}
+is_gaming() { [ -n "${TORII_GAMING:-}" ] && { [[ "$1" == $TORII_GAMING ]]; return; }; dpkg-query -W -f '${Version}' "linux-image-$1" 2>/dev/null | grep -q bpo; }
+put() {            # put <src> <dest>: copy only when changed (fewer writes to the EFI partition)
+  [ -f "$1" ] || return 0
+  cmp -s "$1" "$2" 2>/dev/null || { install -D -m644 "$1" "$2.new" && mv "$2.new" "$2"; }
+}
+
+# --- signed boot files: our own entry + the fallback path some laptops insist on ---
+for d in "$BOOT/EFI/torii" "$BOOT/EFI/BOOT"; do
+  shim="$d/shimx64.efi"; [ "$d" = "$BOOT/EFI/BOOT" ] && shim="$d/BOOTX64.EFI"
+  put "$EFI_SRC/shim/shimx64.efi.signed" "$shim"
+  put "$EFI_SRC/shim/mmx64.efi.signed" "$d/mmx64.efi"                          # MokManager (driver keys)
+  put "$EFI_SRC/systemd/boot/efi/systemd-bootx64.efi.signed" "$d/grubx64.efi"  # shim always starts "grubx64.efi"
+done
+
+CMD="$(base_cmdline)"
+mapfile -t KERNELS < <(ls -1 "$BOOT"/vmlinuz-* 2>/dev/null | sed 's|.*/vmlinuz-||' | sort -rV)
+[ "${#KERNELS[@]}" -gt 0 ] || { echo "torii-boot-sync: no kernels in $BOOT, leaving menu alone" >&2; exit 1; }
+
+E="$BOOT/loader/entries"
+new="$(mktemp -d "$BOOT/loader/.entries.XXXXXX")"
+trap 'rm -rf "$new"' EXIT
+entry() {          # entry <file> <title> <sort-key> <version> <kernel> <options>
+  printf 'title     %s\nsort-key  %s\nversion   %s\nlinux     /vmlinuz-%s\ninitrd    /initrd.img-%s\noptions   %s\n' \
+    "$2" "$3" "$4" "$5" "$5" "$6" > "$new/$1.conf"
+}
+
+default=""; n_game=0
+for k in "${KERNELS[@]}"; do      # gaming kernel(s): the default entry
+  is_gaming "$k" || continue
+  n_game=$((n_game + 1))
+  if [ $n_game -eq 1 ]; then entry torii "Torii" torii-1 "$k" "$k" "$CMD $SECURE"; default=torii.conf
+  else entry "torii-gaming-$k" "Torii (older gaming kernel ${k%%+*})" torii-2 "$k" "$k" "$CMD $SECURE"; fi
+done
+for k in "${KERNELS[@]}"; do
+  is_gaming "$k" && continue
+  if [ -z "$default" ]; then entry torii "Torii" torii-1 "$k" "$k" "$CMD $SECURE"; default=torii.conf
+  else entry "torii-safe-$k" "Torii (safe kernel ${k%%+*}: use if Torii won't start)" torii-3 "$k" "$k" "$CMD"; fi
+done
+
+# --- time machine: newest first; "post" snapshots are skipped (same as the next "pre") ---
+if [ -d "$SNAPS" ]; then
+  for info in $(ls -1d "$SNAPS"/[0-9]*/info.xml 2>/dev/null | awk -F/ '{print $(NF-1)"\t"$0}' | sort -rn | cut -f2 | head -n 12); do
+    dir="${info%/info.xml}"; n="${dir##*/}"
+    type="$(sed -n 's:.*<type>\(.*\)</type>.*:\1:p' "$info")"
+    [ "$type" = post ] && continue
+    when="$(sed -n 's:.*<date>\(.*\)</date>.*:\1:p' "$info")"           # UTC, from snapper
+    when="$(date -d "$when UTC" '+%b %d, %H:%M' 2>/dev/null || echo "$when")"
+    what="$(sed -n 's:.*<description>\(.*\)</description>.*:\1:p' "$info")"
+    [ "$what" = apt ] && what="before installing/updating apps"
+    [ "$what" = boot ] && what="at startup"
+    # the snapshot can only boot with a kernel whose drivers it contains
+    kern=""
+    for k in "${KERNELS[@]}"; do [ -d "$dir/snapshot/usr/lib/modules/$k" ] && { kern="$k"; break; }; done
+    [ -n "$kern" ] || continue
+    entry "torii-snapshot-$n" "Time machine: $when, ${what:-snapshot $n}" torii-4 "$(printf '%06d' "$n")" "$kern" "$CMD torii.restore=$n"
+  done
+fi
+
+# swap in the new entry set atomically-ish, leaving any non-Torii entries (another distro) alone
+mkdir -p "$E"
+rm -f "$E"/torii.conf "$E"/torii-*.conf
+mv "$new"/*.conf "$E"/
+cat > "$BOOT/loader/loader.conf" <<EOF
+# Written by torii-boot-sync. Kernel options: edit /etc/kernel/cmdline, then run torii-boot-sync.
+default $default
+timeout 2
+editor no
+console-mode keep
+auto-firmware yes
+EOF
+sync

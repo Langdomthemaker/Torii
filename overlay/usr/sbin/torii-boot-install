@@ -1,5 +1,6 @@
 #!/bin/bash
-# torii-boot-install: make an installed Torii bootable with Limine and switch on the time machine.
+# torii-boot-install: make an installed Torii bootable (Secure Boot chain: shim -> systemd-boot) and
+# switch on the time machine.
 # Run by the installer (Calamares, inside the new system) with the EFI partition mounted at /boot.
 # Safe to run again later (e.g. to repair the boot menu from a live USB chroot).
 set -euo pipefail
@@ -18,16 +19,14 @@ if [ "$(findmnt -no SOURCE / | cut -c -16)" = "/dev/mapper/luks" ]; then
   DEBIAN_FRONTEND=noninteractive apt-get -y install cryptsetup-initramfs cryptsetup keyutils
 fi
 
-# --- kernel command line (users may edit this file; torii-limine-sync reads it) ---
+# --- kernel command line (users may edit this file; torii-boot-sync reads it) ---
 if [ ! -s /etc/kernel/cmdline ]; then
   echo "root=UUID=$(findmnt -no UUID /) rootflags=subvol=$(findmnt -no FSROOT /) rw quiet nowatchdog slab_nomerge page_alloc.shuffle=1 randomize_kstack_offset=on" > /etc/kernel/cmdline
 fi
 
-# --- Limine on the EFI partition: our own entry + the fallback path some laptops insist on ---
-say "Installing Limine"
-install -D -m644 /usr/share/limine/BOOTX64.EFI /boot/EFI/torii/BOOTX64.EFI
-install -D -m644 /usr/share/limine/BOOTX64.EFI /boot/EFI/BOOT/BOOTX64.EFI
-mkdir -p /boot/limine
+# --- systemd-boot entries are written by torii-boot-sync, not by Debian's kernel-install hooks ---
+mkdir -p /boot/loader/entries
+printf '# Torii: torii-boot-sync writes the boot entries\nlayout=other\n' > /etc/kernel/install.conf
 
 esp="$(findmnt -no SOURCE /boot)"
 disk="/dev/$(lsblk -no PKNAME "$esp")"
@@ -35,7 +34,9 @@ part="$(cat "/sys/class/block/$(basename "$esp")/partition")"
 for old in $(efibootmgr | sed -n 's/^Boot\([0-9A-F]\{4\}\)\*\? Torii.*/\1/p'); do
   efibootmgr -q -b "$old" -B || true                    # re-running must not pile up duplicates
 done
-efibootmgr -q --create --disk "$disk" --part "$part" --label "Torii" --loader '\EFI\torii\BOOTX64.EFI' \
+say "Installing the boot menu (Secure Boot ready)"
+torii-boot-sync     # copies the signed shim + systemd-boot first, so the firmware entry points at a real file
+efibootmgr -q --create --disk "$disk" --part "$part" --label "Torii" --loader '\EFI\torii\shimx64.efi' \
   || say "warning: could not add a firmware boot entry; the fallback path EFI/BOOT will still boot"
 
 # --- snapper: snapshots before/after every apt run (Debian's apt hook), no hourly clutter ---
@@ -47,14 +48,36 @@ if [ "$(findmnt -no FSTYPE /)" = btrfs ] && [ -d /.snapshots ]; then
   else echo 'SNAPPER_CONFIGS="root"' >> /etc/default/snapper; fi
   chmod 750 /.snapshots
   systemctl disable snapper-timeline.timer 2>/dev/null || true
-  systemctl enable snapper-cleanup.timer torii-limine-sync.path torii-limine-sync.service 2>/dev/null || true
+  systemctl enable snapper-cleanup.timer torii-boot-sync.path torii-boot-sync.service 2>/dev/null || true
 fi
 
 # --- keep only the CPU microcode this PC needs (AMD or Intel) ---
 torii-drivers --tidy || true
 
+# --- NVIDIA under Secure Boot: the driver is compiled on this PC, so it needs this PC's own key ---
+# The image's modules were signed with a build key that was thrown away. Make a key for THIS machine,
+# re-sign the modules with it, and queue it for enrollment: on the first restart a blue "MOK management"
+# screen asks once to enroll it (password: torii). Later driver updates are signed by dkms automatically.
+if dpkg-query -W -f '${Status}' nvidia-open 2>/dev/null | grep -q "ok installed"; then
+  say "NVIDIA: creating this PC's driver signing key"
+  install -d -m700 /var/lib/dkms
+  [ -f /var/lib/dkms/mok.key ] || openssl req -new -x509 -newkey rsa:2048 -nodes -days 36500 -outform DER \
+      -keyout /var/lib/dkms/mok.key -out /var/lib/dkms/mok.pub -subj "/CN=Torii driver key ($(cat /etc/hostname 2>/dev/null))/" 2>/dev/null
+  chmod 600 /var/lib/dkms/mok.key
+  for kdir in /lib/modules/*/updates/dkms; do
+    k="$(echo "$kdir" | cut -d/ -f4)"; sf="/usr/src/linux-headers-$k/scripts/sign-file"
+    [ -x "$sf" ] || continue
+    for m in "$kdir"/*.ko.xz; do
+      [ -f "$m" ] || continue
+      xz -dkf "$m" && "$sf" sha256 /var/lib/dkms/mok.key /var/lib/dkms/mok.pub "${m%.xz}" && xz -f --check=crc32 --lzma2=dict=1MiB "${m%.xz}"   # same flags as dkms: the kernel only reads crc32
+    done
+  done
+  printf 'torii\ntorii\n' | mokutil --import /var/lib/dkms/mok.pub >/dev/null 2>&1 \
+    && say "NVIDIA key queued: on the first restart choose Enroll MOK > Continue > Yes > password: torii" \
+    || say "warning: could not queue the NVIDIA key (torii-drivers can retry later)"
+fi
+
 # --- live-session leftovers that must not reach the installed system ---
 rm -f /etc/sddm.conf.d/zz-live-autologin.conf /etc/live/config.conf.d/torii.conf
 
-say "Writing the boot menu"
-torii-limine-sync
+torii-boot-sync     # final menu: now with the snapshot config in place

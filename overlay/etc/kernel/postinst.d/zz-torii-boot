@@ -1,0 +1,3 @@
+#!/bin/sh
+# Kernel installed or removed: refresh the boot menu (no-op unless Torii is installed)
+exec /usr/sbin/torii-boot-sync

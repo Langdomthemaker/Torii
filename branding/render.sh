@@ -16,8 +16,6 @@ done
 [ -f logo.png ] && cp logo.png "$OUT/"
 # logo.svg changed? Run make_assets.py first so wordmark/lockup match.
 cp logo.svg wordmark.svg lockup.svg "$OUT/"
-# The one wallpaper: the torii photo, on the desktop and (resized) in the Limine boot menu
+# The one wallpaper: the torii photo (desktop + lock screen)
 cp wallpaper.jpg "$OUT/wallpaper.jpg"
-# Boot menu (Limine) background: same picture at 1080p
-magick "$OUT/wallpaper.jpg" -resize 1920x1080^ -gravity center -extent 1920x1080 "$OUT/boot-background.png"
 echo "branding rendered -> $OUT"

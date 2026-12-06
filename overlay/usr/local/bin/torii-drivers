@@ -29,10 +29,15 @@ nv_plan() {
   else echo legacy; fi
 }
 nv_loaded() { [ -d /sys/module/nvidia ]; }
+# Secure Boot: our NVIDIA modules are signed with this PC's key, which must be enrolled once (MokManager)
+MOK=/var/lib/dkms/mok.pub
+nv_key_waiting() { [ -f "$MOK" ] && command -v mokutil >/dev/null && mokutil --test-key "$MOK" 2>/dev/null | grep -q "not enrolled"; }
 
 # ---------- --status: for the waybar button (JSON; empty text hides it) ----------
 if [ "${1:-}" = --status ]; then
-  if [ "${#NV[@]}" -gt 0 ] && ! nv_loaded && [ "$(nv_plan)" != legacy ]; then
+  if [ "${#NV[@]}" -gt 0 ] && ! nv_loaded && nv_key_waiting; then
+    echo '{"text":"⚡ Finish NVIDIA setup","tooltip":"One more step for your NVIDIA graphics: approve the driver key on the next restart."}'
+  elif [ "${#NV[@]}" -gt 0 ] && ! nv_loaded && [ "$(nv_plan)" != legacy ]; then
     echo '{"text":"⚡ Set up NVIDIA","tooltip":"Your NVIDIA graphics need a driver for games. Click to set it up."}'
   else
     echo '{"text":""}'
@@ -80,6 +85,16 @@ if [ "${#NV[@]}" -eq 0 ]; then
   echo "${G}✅ Nothing to install: your graphics drivers are already built into Torii. Genius hardware.${Z}"
   exit 0
 fi
+if ! nv_loaded && nv_key_waiting; then
+  need_root
+  echo "Your NVIDIA driver is installed, but Secure Boot is waiting for you to approve its key (one time only)."
+  printf 'torii\ntorii\n' | mokutil --import "$MOK" >/dev/null 2>&1 || true
+  echo
+  echo "${B}Restart now. A blue screen appears before Torii starts:${Z}"
+  echo "  1. press any key   2. Enroll MOK   3. Continue   4. Yes   5. type ${B}torii${Z}   6. Reboot"
+  echo "${D}(You'll never see it again: future driver updates are signed automatically.)${Z}"
+  exit 0
+fi
 if nv_loaded; then
   echo "${G}✅ The NVIDIA driver is installed and running. torii-update keeps it current.${Z}"
   exit 0
@@ -96,7 +111,7 @@ finish_nvidia() {
   fi
   echo "options nvidia NVreg_PreserveVideoMemoryAllocations=1" > /etc/modprobe.d/torii-nvidia.conf
   systemctl enable nvidia-suspend.service nvidia-resume.service nvidia-hibernate.service 2>/dev/null || true
-  torii-limine-sync 2>/dev/null || true
+  torii-boot-sync 2>/dev/null || true
   echo
   echo "${G}🧪 Driver installed! Restart and your NVIDIA card is ready for games.${Z}"
 }

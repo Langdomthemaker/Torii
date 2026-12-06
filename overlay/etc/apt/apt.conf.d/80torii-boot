@@ -1,0 +1,2 @@
+// After every apt run: keep the signed boot files (shim, systemd-boot) and boot menu current.
+DPkg::Post-Invoke { "if [ -x /usr/sbin/torii-boot-sync ]; then /usr/sbin/torii-boot-sync || true; fi"; };
