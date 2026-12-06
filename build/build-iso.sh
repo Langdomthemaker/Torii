@@ -181,16 +181,18 @@ live_entry() {  # live_entry <file> <title> <sort-key> <options>
 live_entry live    "$DISTRO_NAME $DISTRO_VERSION (Live)" a "$LIVE quiet"
 live_entry safe    "$DISTRO_NAME $DISTRO_VERSION (Live, safe graphics: black screen? pick this)" b "$LIVE nomodeset"
 live_entry toram   "$DISTRO_NAME $DISTRO_VERSION (Live, load into RAM: faster, USB can be unplugged)" c "$LIVE toram quiet"
-ESPIMG="$WORK/efiboot.img"
+# The FAT image goes inside the ISO tree too: firmware boots it as the El Torito image (DVD/VM),
+# and the same file is appended as a GPT EFI partition for USB sticks.
+ESPIMG="$ISODIR/boot/efiboot.img"
+mkdir -p "$ISODIR/boot"
 size_kb=$(( $(du -sk "$ESPDIR" | cut -f1) + 8192 ))
 rm -f "$ESPIMG"; mkfs.vfat -C -n TORII_EFI "$ESPIMG" "$size_kb" >/dev/null
 mcopy -s -i "$ESPIMG" "$ESPDIR"/* ::/
 
 log "Writing ISO"
-# ISO9660 for live-boot + the FAT image as an appended GPT EFI partition (USB) and El Torito image (DVD/VM)
 xorriso -as mkisofs -iso-level 3 -R -J -V TORII \
-  -appended_part_as_gpt -append_partition 2 C12A7328-F81F-11D2-BA4B-00A0C93EC93B "$ESPIMG" \
-  -e --interval:appended_partition_2:all:: -no-emul-boot -isohybrid-gpt-basdat \
+  -e boot/efiboot.img -no-emul-boot \
+  -append_partition 2 0xef "$ESPIMG" -isohybrid-gpt-basdat \
   -o "$OUT/$ISO_NAME" "$ISODIR" 2>&1 | tail -n 3
 ( cd "$OUT" && sha256sum "$ISO_NAME" > "$ISO_NAME.sha256" )
 log "Done: $OUT/$ISO_NAME  ($(du -h "$OUT/$ISO_NAME" | cut -f1))"
