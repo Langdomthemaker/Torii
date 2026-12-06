@@ -1,0 +1,2 @@
+// Torii: download app icons with the AppStream catalog, so Storii shows real icons (64x64, a few MB)
+Acquire::IndexTargets::deb::DEP-11-icons::DefaultEnabled "true";

@@ -4,7 +4,10 @@ hyprland                     # the window manager
 hyprland-guiutils            # Hyprland's own dialogs: "app not responding, close it?", permission prompts
 hypridle                     # screen off / lock when idle
 hyprlock                     # lock screen
-xdg-desktop-portal-hyprland  # screen sharing, file pickers
+xdg-desktop-portal-hyprland  # screen sharing, screenshots for apps
+xdg-desktop-portal-gtk       # file pickers for Flatpak/Electron apps (Hyprland's portal has none)
+appstream                    # Storii: Debian's app catalog (names, icons, descriptions)
+flatpak                      # Storii: apps Debian doesn't have (Discord, Spotify, Heroic...) from Flathub
 libgtk-4-1                   # EZCMD app (Rust; GTK4 is already pulled in by other packages)
 libadwaita-1-0               # EZCMD app look (libadwaita, also already present)
 brightnessctl                # laptop brightness keys (stock Hyprland binds them)

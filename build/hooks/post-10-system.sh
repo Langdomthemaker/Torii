@@ -26,6 +26,10 @@ done
 # firewall: deny incoming by default (Debian's ufw default), turned on at boot
 sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf 2>/dev/null || true
 
+# --- Flathub for Storii: repo file (with its signing key) ships in the overlay, so no download here.
+# Its 100+ MB catalog is fetched on the user's machine (Storii does it on first launch), not baked in.
+flatpak remote-add --if-not-exists flathub /usr/share/torii/flathub.flatpakrepo
+
 # --- icons: make LOGO=torii in os-release resolve everywhere ---
 B=/usr/share/torii/branding
 for s in 16 24 32 48 64 128 256 512; do
