@@ -2,9 +2,9 @@
 Type=Application
 Name=EZCMD
 GenericName=Command cheat sheet
-Comment=Forgot a command? Tap here.
+Comment=Forgot a command? Look it up, try it safely, and rice your desktop.
 Exec=ezcmd
 Icon=ezcmd
-Terminal=true
+Terminal=false
 Categories=System;Utility;
 Keywords=terminal;commands;help;cheatsheet;linux;

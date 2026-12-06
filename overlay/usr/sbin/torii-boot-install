@@ -1,0 +1,57 @@
+#!/bin/bash
+# torii-boot-install: make an installed Torii bootable with Limine and switch on the time machine.
+# Run by the installer (Calamares, inside the new system) with the EFI partition mounted at /boot.
+# Safe to run again later (e.g. to repair the boot menu from a live USB chroot).
+set -euo pipefail
+say() { echo " * $*"; }
+
+[ -d /sys/firmware/efi ] || { echo "Torii installs need a UEFI PC (no legacy BIOS/CSM). Switch the firmware to UEFI mode and try again." >&2; exit 1; }
+[ "$(findmnt -no FSTYPE /boot)" = vfat ] || { echo "/boot must be the EFI partition (FAT32)" >&2; exit 1; }
+
+# --- encrypted root: the initramfs must be able to unlock it (from Debian's calamares helper) ---
+if [ "$(findmnt -no SOURCE / | cut -c -16)" = "/dev/mapper/luks" ]; then
+  say "Encrypted disk: adding unlock support to the initramfs"
+  echo "UMASK=0077" > /etc/initramfs-tools/conf.d/initramfs-permissions
+  DEBIAN_FRONTEND=noninteractive apt-get -y install cryptsetup-initramfs cryptsetup keyutils
+fi
+
+# --- kernel command line (users may edit this file; torii-limine-sync reads it) ---
+if [ ! -s /etc/kernel/cmdline ]; then
+  echo "root=UUID=$(findmnt -no UUID /) rootflags=subvol=$(findmnt -no FSROOT /) rw quiet nowatchdog" > /etc/kernel/cmdline
+fi
+
+# --- Limine on the EFI partition: our own entry + the fallback path some laptops insist on ---
+say "Installing Limine"
+install -D -m644 /usr/share/limine/BOOTX64.EFI /boot/EFI/torii/BOOTX64.EFI
+install -D -m644 /usr/share/limine/BOOTX64.EFI /boot/EFI/BOOT/BOOTX64.EFI
+mkdir -p /boot/limine
+
+esp="$(findmnt -no SOURCE /boot)"
+disk="/dev/$(lsblk -no PKNAME "$esp")"
+part="$(cat "/sys/class/block/$(basename "$esp")/partition")"
+for old in $(efibootmgr | sed -n 's/^Boot\([0-9A-F]\{4\}\)\*\? Torii.*/\1/p'); do
+  efibootmgr -q -b "$old" -B || true                    # re-running must not pile up duplicates
+done
+efibootmgr -q --create --disk "$disk" --part "$part" --label "Torii" --loader '\EFI\torii\BOOTX64.EFI' \
+  || say "warning: could not add a firmware boot entry; the fallback path EFI/BOOT will still boot"
+
+# --- snapper: snapshots before/after every apt run (Debian's apt hook), no hourly clutter ---
+if [ "$(findmnt -no FSTYPE /)" = btrfs ] && [ -d /.snapshots ]; then
+  say "Turning on the time machine (snapper)"
+  install -D -m640 /usr/share/torii/snapper/root /etc/snapper/configs/root
+  if grep -q "^SNAPPER_CONFIGS=" /etc/default/snapper 2>/dev/null; then
+    sed -i 's/^SNAPPER_CONFIGS=.*/SNAPPER_CONFIGS="root"/' /etc/default/snapper
+  else echo 'SNAPPER_CONFIGS="root"' >> /etc/default/snapper; fi
+  chmod 750 /.snapshots
+  systemctl disable snapper-timeline.timer 2>/dev/null || true
+  systemctl enable snapper-cleanup.timer torii-limine-sync.path torii-limine-sync.service 2>/dev/null || true
+fi
+
+# --- keep only the CPU microcode this PC needs (AMD or Intel) ---
+torii-drivers --tidy || true
+
+# --- live-session leftovers that must not reach the installed system ---
+rm -f /etc/sddm.conf.d/zz-live-autologin.conf /etc/live/config.conf.d/torii.conf
+
+say "Writing the boot menu"
+torii-limine-sync

@@ -1,0 +1,42 @@
+#!/bin/sh
+# Torii time machine: when booted with torii.restore=<N> (a "Time machine" entry in the boot menu),
+# swap the root subvolume @ for a writable copy of snapper snapshot N, BEFORE root is mounted.
+# The current system is kept as @broken-before-<N>[-i], never deleted here (torii-update tidies up).
+PREREQ="btrfs"
+prereqs() { echo "$PREREQ"; }
+case "$1" in prereqs) prereqs; exit 0 ;; esac
+
+N=""
+for arg in $(cat /proc/cmdline); do
+  case "$arg" in torii.restore=*) N="${arg#torii.restore=}" ;; esac
+done
+[ -n "$N" ] || exit 0
+
+. /scripts/functions
+case "$N" in ''|*[!0-9]*) log_failure_msg "torii-restore: bad snapshot number '$N'"; exit 0 ;; esac
+
+log_begin_msg "Torii time machine: restoring snapshot $N"
+dev="$(resolve_device "$ROOT")"
+T=/torii-top
+mkdir -p "$T"
+if ! mount -t btrfs -o subvolid=5 "$dev" "$T"; then
+  log_failure_msg "torii-restore: could not open the system disk, booting normally"; exit 0
+fi
+
+if [ ! -d "$T/@snapshots/$N/snapshot" ]; then
+  log_failure_msg "torii-restore: snapshot $N not found, booting normally"
+else
+  keep="$T/@broken-before-$N"; i=1
+  while [ -e "$keep" ]; do keep="$T/@broken-before-$N-$i"; i=$((i + 1)); done
+  if mv "$T/@" "$keep"; then
+    if btrfs subvolume snapshot "$T/@snapshots/$N/snapshot" "$T/@" >/dev/null; then
+      log_success_msg "restored snapshot $N (old system kept as ${keep#$T/})"
+    else
+      mv "$keep" "$T/@"   # put the original back: never leave the disk without a system
+      log_failure_msg "torii-restore: snapshot copy failed, booting the current system"
+    fi
+  fi
+fi
+umount "$T"
+log_end_msg
+exit 0

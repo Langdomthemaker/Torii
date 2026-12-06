@@ -46,6 +46,10 @@
 1@@Software@@sudo apt install <name>@@Install a program.@@Ordering from the catalog. It arrives and unpacks itself.@@-
 1@@Software@@sudo apt upgrade@@Update everything you've installed.@@Taking your car in for its update service.@@-
 1@@Software@@apt search <word>@@Search the catalog for software.@@Browsing the store shelves for one word.@@apt search fastfetch 2>/dev/null | head -n 6
+1@@Torii@@torii-update@@Update EVERYTHING safely: saves a snapshot first, then updates apps, system, drivers and the safe kernel.@@A pit crew: they photograph the car, swap every worn part, and can put the old one back if needed.@@-
+1@@Torii@@torii-drivers@@Scan your CPU + graphics and set up any driver that is missing (like NVIDIA for games).@@A mechanic popping the hood: "ah, this engine needs that part" and fitting it.@@torii-drivers --status
+2@@Torii@@sudo snapper list@@See your time machine: every snapshot Torii saved before installs and updates.@@A photo album of your PC, one picture before every change.@@-
+2@@Torii@@Time machine (boot menu)@@Something broke? Restart, open "Time machine" in the boot menu, pick a time before it broke. Your files in /home stay safe.@@A save point in a game: load it and you are back before the boss fight went wrong.@@-
 1@@Torii@@ezcmd@@This! Your "I forgot the command" button.@@Your cheat-sheet scientist, always one click away.@@ezcmd --stats
 2@@Gaming@@gamemoderun %command%@@Steam launch option: tells the PC to prioritize the game.@@A turbo button for one game.@@-
 2@@Gaming@@mangohud %command%@@Steam launch option: shows FPS and temps on screen.@@A speedometer glued to the corner of your screen.@@-

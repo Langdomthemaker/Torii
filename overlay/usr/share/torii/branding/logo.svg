@@ -1,20 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <title>Torii (placeholder logo)</title>
-  <!-- calm palette: paper #f6f4ef, ink #2f3437, sage #7f9c8e, mist #c9d3d6 -->
-  <circle cx="256" cy="256" r="236" fill="#f6f4ef" stroke="#c9d3d6" stroke-width="6"/>
-  <circle cx="256" cy="232" r="96" fill="#7f9c8e" opacity="0.35"/>
+  <title>Torii</title>
+  <!-- minimal torii gate in ink #2f3437: top beam, crossbeam, two posts. Reads at 16px. -->
   <g fill="#2f3437">
-    <!-- kasagi (curved top beam) -->
-    <path d="M92 138 C 170 158 342 158 420 138 L 412 172 C 340 186 172 186 100 172 Z"/>
-    <!-- nuki (second beam) -->
-    <rect x="128" y="206" width="256" height="22" rx="3"/>
-    <!-- gakuzuka (centre strut) -->
-    <rect x="246" y="176" width="20" height="32"/>
-    <!-- hashira (pillars, slight lean) -->
-    <path d="M162 176 L188 176 L196 404 L166 404 Z"/>
-    <path d="M324 176 L350 176 L346 404 L316 404 Z"/>
+    <rect x="56"  y="104" width="400" height="48" rx="6"/>
+    <rect x="104" y="208" width="304" height="32" rx="4"/>
+    <rect x="140" y="152" width="48"  height="264"/>
+    <rect x="324" y="152" width="48"  height="264"/>
   </g>
-  <!-- calm water line -->
-  <rect x="120" y="412" width="272" height="5" rx="2.5" fill="#7f9c8e"/>
-  <rect x="170" y="426" width="172" height="4" rx="2" fill="#c9d3d6"/>
 </svg>

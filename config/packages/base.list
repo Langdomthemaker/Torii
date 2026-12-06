@@ -30,6 +30,10 @@ ufw                       # firewall, blocks incoming by default
 apparmor                  # sandboxing for system programs
 unattended-upgrades       # installs security fixes automatically
 
+# --- time machine ---
+btrfs-progs               # the btrfs filesystem tools (snapshots, compression)
+snapper                   # automatic snapshots before every install/update; restore from the boot menu
+
 # --- speed ---
 systemd-zram-generator    # compressed swap in RAM, keeps things snappy
 earlyoom                  # kills the memory hog before the PC freezes

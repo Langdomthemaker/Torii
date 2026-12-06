@@ -1,0 +1,13 @@
+# NVIDIA's repo is the whole CUDA repo: never let it replace ordinary Debian packages.
+# Only NVIDIA driver packages (anything with "nvidia" in the name: libegl-nvidia0 too) are
+# preferred from it (amd64 and i386 spelled out: apt pins
+# without an arch suffix only match the native one).
+# 995: beats the 990 boost of `apt -t trixie-backports` (Debian's old 550 is in backports too),
+# stays under 1000 so apt never forces downgrades.
+Package: *
+Pin: origin developer.download.nvidia.com
+Pin-Priority: 100
+
+Package: *nvidia* libcuda* libnvcuvid* libnvoptix* libxnvctrl* *nvidia*:i386 libcuda*:i386 libnvcuvid*:i386 libnvoptix*:i386
+Pin: origin developer.download.nvidia.com
+Pin-Priority: 995

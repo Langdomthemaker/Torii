@@ -102,6 +102,13 @@ Package: hyprland* hypr* libhypr* libaquamarine* aquamarine* xdg-desktop-portal-
 Pin: release n=${SUITE}-backports
 Pin-Priority: 600
 EOF
+# NVIDIA's repo (pinned keyring package; pin file keeps it to driver packages only)
+NV_DEB="$ROOT/cache/${NVIDIA_KEYRING_URL##*/}"
+if [ ! -f "$NV_DEB" ]; then curl -fL -o "$NV_DEB.part" "$NVIDIA_KEYRING_URL"; mv "$NV_DEB.part" "$NV_DEB"; fi
+echo "$NVIDIA_KEYRING_SHA256  $NV_DEB" | sha256sum -c --quiet || { rm -f "$NV_DEB"; die "NVIDIA keyring checksum mismatch"; }
+cp "$NV_DEB" "$ROOTFS/tmp/cuda-keyring.deb"
+inchroot dpkg -i /tmp/cuda-keyring.deb
+install -D -m644 "$ROOT/overlay/etc/apt/preferences.d/torii-nvidia" "$ROOTFS/etc/apt/preferences.d/torii-nvidia"
 inchroot dpkg --add-architecture i386
 inchroot apt-get update
 
@@ -143,6 +150,9 @@ log "Cleaning chroot"
 inchroot apt-get clean
 rm -rf "$ROOTFS"/var/lib/apt/lists/* "$ROOTFS"/tmp/* "$ROOTFS"/var/cache/apt/*.bin
 rm -f "$ROOTFS/usr/sbin/policy-rc.d" "$ROOTFS/etc/resolv.conf"
+# dkms made a module-signing key during the build: never ship one private key to every install
+# (each machine makes its own on its next driver build)
+rm -f "$ROOTFS"/var/lib/dkms/mok.key "$ROOTFS"/var/lib/dkms/mok.pub
 : > "$ROOTFS/etc/machine-id"
 rm -f "$ROOTFS/var/lib/dbus/machine-id"
 
@@ -162,7 +172,7 @@ mksquashfs "$ROOTFS" "$ISODIR/live/filesystem.squashfs" \
 
 cp "$LIMINE"/limine-bios.sys "$LIMINE"/limine-bios-cd.bin "$LIMINE"/limine-uefi-cd.bin "$ISODIR/boot/limine/"
 cp "$LIMINE/BOOTX64.EFI" "$ISODIR/EFI/BOOT/"
-cp "$ROOT/overlay/usr/share/torii/branding/grub-background.png" "$ISODIR/boot/limine/background.png"
+cp "$ROOT/overlay/usr/share/torii/branding/boot-background.png" "$ISODIR/boot/limine/background.png"
 # nox11autologin: live-config writes /etc/sddm.conf with an empty Session= (it only knows Plasma/LXQt),
 # which overrides our sddm.conf.d autologin into Hyprland. This skips that live-config step.
 LIVE="boot=live components nox11autologin username=$LIVE_USER"
@@ -175,6 +185,7 @@ interface_help_hidden: yes
 term_foreground: 2f3437
 term_background: 30f6f4ef
 term_palette: 2f3437;b0524a;7f9c8e;a68a4e;5f7f99;8a6f8f;6f9a9a;c9d3d6
+term_palette_bright: 4b5a5e;c0625a;7f9c8e;b69a5e;6f8fa9;9a7f9f;7faaaa;f6f4ef
 term_margin: 64
 
 /$DISTRO_NAME $DISTRO_VERSION (Live)

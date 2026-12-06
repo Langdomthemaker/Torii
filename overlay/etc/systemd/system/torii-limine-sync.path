@@ -1,0 +1,8 @@
+[Unit]
+Description=Refresh the Torii boot menu when snapshots change
+
+[Path]
+PathChanged=/.snapshots
+
+[Install]
+WantedBy=paths.target

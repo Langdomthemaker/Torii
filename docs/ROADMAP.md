@@ -5,17 +5,24 @@
 - Third-party kernel (XanMod / Liquorix) for lower latency: more speed, but a third-party apt repo to maintain.
 
 ## Next up
-- Secure-Boot-capable live ISO (shim + signed GRUB on the media)
+- Secure Boot with Limine: sign it with our own key + guided key enrollment (needed only for Windows anti-cheat dual-boot)
 - Real `.deb` packages (`torii-base`, `torii-gaming`, `torii-branding`) and our own apt repo, replacing the overlay copy
-- `noatime` on installed filesystems via a Calamares `mount.conf` override
 - Opt-in `torii-boost` toggle (e.g. `mitigations=off`) with a clear security warning, off by default
 - Final AI-generated Torii logo (branding/LOGO-PROMPT.md)
-- Light SDDM login theme to match
+- SDDM login theme (installed system shows the bare default theme)
+- `brightnessctl` / `playerctl`: stock Hyprland binds laptop brightness + media keys to them (awaiting OK)
 - Measure idle RAM / boot time vs Windows, put the numbers in the README
 - CI: build the ISO on every change, run a QEMU boot smoke test
 
+## Done in v0.1 testing
+Limine (USB + installed), btrfs + snapper time machine, gaming + safe kernel, torii-update, torii-drivers,
+NVIDIA 620 preinstalled (removed on non-NVIDIA installs), EZCMD as a GTK4 app, stock Hyprland (Lua),
+noatime + zstd compression on btrfs.
+
 ## Known risks in v0.1
-- ISO build is untested (could fail on a package name or a hook)
-- Calamares branding / slideshow are untested against the exact trixie Calamares version
-- Hyprland config syntax checked against no specific version; must be tested on the backports Hyprland
-- SDDM autologin into Hyprland for the live user is unverified, and so is its removal on the installed system
+- The installer path (Calamares partition/mount/unpackfs overrides, torii-boot-install, ESP at /boot) is
+  untested end to end
+- Time machine restore (initramfs script) untested on a real snapshot
+- Calamares "install alongside Windows" reuses Windows' EFI partition (often 100 MB): too small for two
+  kernels + initrds. Wipe-install or a bigger ESP needed
+- NVIDIA 620 + dkms on the 7.3 backports kernel: builds in the image, untested on hardware

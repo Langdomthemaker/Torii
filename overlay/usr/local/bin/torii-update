@@ -1,0 +1,53 @@
+#!/bin/bash
+# torii-update: update everything on Torii with one command, safely.
+#   1. snapshot first (the boot menu's Time machine can undo the whole update)
+#   2. apps + system updates (never removes anything you installed)
+#   3. keep the safe kernel current, tidy up, refresh the boot menu
+set -euo pipefail
+[ "$(id -u)" -eq 0 ] || exec sudo "$0" "$@"
+
+G=$'\033[1;32m'; D=$'\033[2m'; Z=$'\033[0m'
+step() { printf '\n%s==> %s%s\n' "$G" "$*" "$Z"; }
+
+step "Saving a snapshot first, so this update can be undone from the boot menu"
+if [ -e /etc/snapper/configs/root ]; then
+  snapper -c root create -t single -c number -d "before torii-update" && echo "snapshot saved"
+else
+  echo "${D}(no time machine on this system, skipping)${Z}"
+fi
+
+step "Checking for updates"
+apt-get update
+
+step "Installing updates"
+# --with-new-pkgs lets new kernels in; plain "upgrade" never removes packages you chose
+DEBIAN_FRONTEND=noninteractive apt-get -y --with-new-pkgs upgrade
+
+step "Keeping the safe kernel up to date"
+torii-safe-kernel
+
+step "Cleaning up"
+DEBIAN_FRONTEND=noninteractive apt-get -y autoremove --purge
+apt-get clean
+# systems set aside by a time-machine restore: keep only the newest one
+if findmnt -no FSTYPE / | grep -qx btrfs; then
+  top="$(mktemp -d)"
+  if mount -o subvolid=5 "$(findmnt -no SOURCE / | sed 's/\[.*//')" "$top" 2>/dev/null; then
+    ls -1dt "$top"/@broken-before-* 2>/dev/null | tail -n +2 | while read -r old; do
+      echo "removing old restore leftover ${old##*/}"
+      btrfs subvolume delete -R "$old" >/dev/null || true
+    done
+    umount "$top"
+  fi
+  rmdir "$top"
+fi
+
+step "Refreshing the boot menu"
+torii-limine-sync && echo "boot menu up to date"
+
+newest="$(ls -1 /boot/vmlinuz-* 2>/dev/null | sed 's|.*/vmlinuz-||' | sort -V | tail -n1)"
+if [ -e /run/reboot-required ] || { [ -n "$newest" ] && [ "$newest" != "$(uname -r)" ]; }; then
+  printf '\n%sAll done! Restart when you are ready to finish the update.%s\n' "$G" "$Z"
+else
+  printf '\n%sAll done! Torii is up to date.%s\n' "$G" "$Z"
+fi

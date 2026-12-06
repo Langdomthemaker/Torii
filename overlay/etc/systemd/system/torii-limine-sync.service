@@ -1,0 +1,12 @@
+[Unit]
+Description=Refresh the Torii boot menu (kernels + time machine snapshots)
+ConditionPathIsDirectory=/boot/limine
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/torii-limine-sync
+Nice=19
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=multi-user.target

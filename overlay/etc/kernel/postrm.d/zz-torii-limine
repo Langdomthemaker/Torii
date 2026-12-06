@@ -1,0 +1,3 @@
+#!/bin/sh
+# Kernel installed or removed: refresh the Limine boot menu (no-op unless Limine is installed)
+exec /usr/sbin/torii-limine-sync

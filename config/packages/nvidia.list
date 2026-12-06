@@ -1,0 +1,5 @@
+# NVIDIA graphics (from NVIDIA's repo, see distro.conf). Built for both kernels at build time,
+# so NVIDIA PCs work straight from the USB. The installer removes all of this on non-NVIDIA PCs.
+linux-headers-amd64        # the driver is compiled per kernel; this follows gaming-kernel updates
+nvidia-open                # NVIDIA's open kernel module + driver (RTX 20 / GTX 16 and newer)
+nvidia-driver-libs:i386    # 32-bit OpenGL/Vulkan for Steam

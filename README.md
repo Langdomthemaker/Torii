@@ -1,11 +1,10 @@
 # Torii
 
-A bare-bones, gaming-tuned Debian 13 ("trixie") remix. A calm white look, no bloat,
-and one custom tool: EZCMD, the "I forgot the command" button.
+A bare-bones, gaming-tuned Debian 13 ("trixie") remix: stock Hyprland to rice, Limine boot menu with a
+time machine, NVIDIA ready, no bloat. Built for a first-time Linux user who games.
 
-> **Status: v0.1 build kit. Nothing in here has been built or booted yet.** The scripts are
-> syntax-checked and ezcmd was run, but the ISO build itself
-> needs a machine with podman. See `docs/TESTING.md` before this goes on a friend's laptop.
+> **Status: v0.1 in testing.** The ISO builds and the live session boots to Hyprland (BIOS + UEFI, QEMU).
+> The installer (Limine + btrfs + snapper) is written but not yet test-installed. See `docs/TESTING.md`.
 
 ## Build it (on CachyOS or any Linux with podman/docker)
 
@@ -29,25 +28,45 @@ Test boot in QEMU first (BIOS):
 | `config/packages/*.list` | package lists (`pkg?` = optional, skipped if missing) |
 | `build/` | `podman-build.sh` wrapper, `build-iso.sh` (bootstrap, squashfs, ISO), chroot hooks |
 | `overlay/` | files copied into the image: tuning, branding, tools, desktop launchers |
-| `branding/` | logo SVG + generator; `render.sh` makes every PNG the OS needs |
+| `branding/` | logo SVG + generator, `wallpaper.jpg`; `render.sh` makes every PNG the OS needs |
+| `tools/` | `check-packages.sh` (pre-flight), `test-limine-sync.sh` (boot menu self-check) |
 | `docs/` | testing checklist + roadmap |
 
-## The one tool: EZCMD
+## Torii's own tools
 
-`ezcmd` (top-bar button, `Super+F1`, or type `ezcmd`): every command explained in plain English, with a
-picture to remember it by, a safe "run it" button, rank-ups and hype.
+| Command | What it does |
+|---|---|
+| `ezcmd` | The app (GTK4/libadwaita, `Super+F1` or the app launcher): every command in plain English with a memory trick, a safe "Try it" button, ranks, and a **Make it yours** ricing guide (backup/restore, wallpaper, config). `ezcmd <word>` / `ezcmd --cli` = terminal version. |
+| `torii-update` | Snapshot, then update everything (apps, system, drivers, safe kernel), tidy up, refresh the boot menu. |
+| `torii-drivers` | Detects CPU + GPUs from `/sys`, sets up NVIDIA (NVIDIA's repo for RTX 20+, Debian 550 for GTX 900/1000). EZCMD shows a banner when something's missing. |
+
+Behind the scenes: `torii-boot-install` (installer: Limine + snapper), `torii-limine-sync` (writes the boot
+menu), `torii-safe-kernel` (keeps one Debian stable kernel next to the gaming kernel), and the
+`torii-restore` initramfs script (the time machine).
+
+## Boot menu + time machine (Limine)
+
+Limine (built from a pinned, checksummed release) on the USB and the installed system. The EFI partition is
+mounted at `/boot` because Limine reads FAT, not btrfs. Menu: **Torii** (backports gaming kernel),
+**Torii (safe kernel)** (Debian stable), **Time machine** (snapper snapshots, taken before every apt run
+and by `torii-update`). Picking a snapshot swaps the root subvolume `@` for it inside the initramfs, before
+anything mounts; the old system is kept as `@broken-before-<N>`. `/home` is its own subvolume, so a
+restore never touches personal files. UEFI installs only (no legacy BIOS).
 
 ## Desktop: Hyprland
 
-Animated tiling Wayland, from Debian's official trixie-backports. Calm light theme; blur and shadows are
-off for speed and FPS; snappy animations stay on. Keys: `Super+Enter` terminal, `Super+D` apps,
-`Super+Q` close, `Super+F` fullscreen, `Super+L` lock, `Super+F1` EZCMD. Configs in `overlay/etc/skel/.config/`.
+Stock Hyprland 0.55 config (Lua) from trixie-backports, so every tutorial matches while he learns to rice.
+Torii only adds a clearly marked block at the bottom: wallpaper, polkit agent, idle lock, game tearing
+rule, shader cache sizes, `Super+F1` for EZCMD. Stock keys: `Super+Q` terminal, `Super+R` apps,
+`Super+C` close, `Super+M` exit.
 
 ## Performance tuning (all in `overlay/`)
 
 zram swap (zstd), gaming sysctls (`vm.max_map_count`, dirty-page limits, BBR), per-disk I/O schedulers,
 earlyoom, fast systemd timeouts, no wait-online delay, nothing installs "Recommends", no boot splash,
-Steam + GameMode + MangoHud, backports kernel + Mesa. Security stays on: AppArmor, ufw, automatic security updates, no `mitigations=off`.
+Steam + GameMode + MangoHud, backports kernel + Mesa. Gaming extras: ntsync (Proton thread sync),
+`split_lock_mitigate=0`, GameMode config (renice + performance power profile), tearing for fullscreen
+games, no man-db/e2scrub timers firing mid-game. Security stays on: AppArmor, ufw, automatic security updates, no `mitigations=off`.
 
 ## Rebranding
 

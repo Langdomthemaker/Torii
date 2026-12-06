@@ -1,0 +1,33 @@
+#!/bin/bash
+# torii-safe-kernel: keep exactly one Debian *stable* kernel installed next to the backports
+# gaming kernel, so the boot menu always has a well-tested fallback. Used by the ISO build and
+# by torii-update (which keeps it on the latest stable security release).
+set -euo pipefail
+
+# newest linux-image-amd64 that is NOT from backports, and the versioned image it points to
+ver="$(apt-cache madison linux-image-amd64 | awk -F'|' '$3 !~ /backports/ {gsub(/ /,"",$2); print $2; exit}')"
+[ -n "$ver" ] || { echo "torii-safe-kernel: no stable kernel found in apt sources" >&2; exit 1; }
+pkg="$(apt-cache show "linux-image-amd64=$ver" | sed -n 's/^Depends: \(linux-image-[^ ,]*\).*/\1/p' | head -n1)"
+[ -n "$pkg" ] || { echo "torii-safe-kernel: could not read the stable kernel package name" >&2; exit 1; }
+
+want=("$pkg")
+# an NVIDIA (dkms) driver is built per kernel: without matching headers the safe kernel boots without it
+if dpkg-query -W -f '${Status}' nvidia-kernel-dkms nvidia-kernel-open-dkms 2>/dev/null | grep -q "ok installed"; then
+  want+=("${pkg/linux-image-/linux-headers-}")
+fi
+missing=()
+for p in "${want[@]}"; do
+  dpkg-query -W -f '${Status}' "$p" 2>/dev/null | grep -q "ok installed" || missing+=("$p")
+done
+if [ "${#missing[@]}" -gt 0 ]; then
+  echo "Installing safe kernel: ${missing[*]}"
+  apt-get install -y --no-install-recommends "${missing[@]}"
+fi
+
+# drop older stable kernels (never backports ones, never the one that is running right now)
+dpkg-query -W -f '${Package} ${Version} ${Status}\n' 'linux-image-[0-9]*' 2>/dev/null |
+  awk '$2 !~ /bpo/ && $NF == "installed" {print $1}' | while read -r old; do
+    [ "$old" = "$pkg" ] || [ "$old" = "linux-image-$(uname -r)" ] && continue
+    echo "Removing old safe kernel: $old"
+    apt-get purge -y "$old"
+  done

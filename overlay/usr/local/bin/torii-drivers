@@ -1,0 +1,132 @@
+#!/bin/bash
+# torii-drivers: find out what CPU + graphics this PC has and set up the right drivers.
+#   torii-drivers            explain what was found, offer to install what's missing
+#   torii-drivers --status   one line for the top bar (empty = nothing to do)
+#   torii-drivers --tidy     remove CPU microcode for the brand this PC doesn't have (installer)
+# Once installed, drivers are normal apt packages: torii-update keeps them up to date.
+set -uo pipefail
+
+# ---------- detection (straight from the kernel, no extra tools) ----------
+cpu_vendor() { awk -F': ' '/^vendor_id/{print $2; exit}' /proc/cpuinfo; }
+cpu_name()   { awk -F': ' '/^model name/{print $2; exit}' /proc/cpuinfo; }
+
+NV=(); AMD=0; INTEL=0
+for d in /sys/bus/pci/devices/*; do
+  case "$(cat "$d/class")" in 0x0300*|0x0302*|0x0380*) ;; *) continue ;; esac
+  case "$(cat "$d/vendor")" in
+    0x10de) NV+=("$(cat "$d/device")") ;;
+    0x1002) AMD=1 ;;
+    0x8086) INTEL=1 ;;
+  esac
+done
+
+# NVIDIA generation from the PCI device id: 0x1e00+ = Turing (RTX 20/GTX 16) and newer,
+# 0x1340-0x1dff = Maxwell/Pascal/Volta (GTX 900/1000), below = too old for current drivers.
+nv_plan() {
+  local id=$(( ${NV[0]} ))
+  if   [ "$id" -ge $((0x1e00)) ]; then echo repo
+  elif [ "$id" -ge $((0x1340)) ]; then echo debian
+  else echo legacy; fi
+}
+nv_loaded() { [ -d /sys/module/nvidia ]; }
+
+# ---------- --status: for the waybar button (JSON; empty text hides it) ----------
+if [ "${1:-}" = --status ]; then
+  if [ "${#NV[@]}" -gt 0 ] && ! nv_loaded && [ "$(nv_plan)" != legacy ]; then
+    echo '{"text":"⚡ Set up NVIDIA","tooltip":"Your NVIDIA graphics need a driver for games. Click to set it up."}'
+  else
+    echo '{"text":""}'
+  fi
+  exit 0
+fi
+
+need_root() { [ "$(id -u)" -eq 0 ] || exec sudo "$0" "$@"; }   # re-runs this script as root
+
+# ---------- --tidy: drop the other brand's microcode (keeps the image lean) ----------
+if [ "${1:-}" = --tidy ]; then
+  need_root "$@"
+  case "$(cpu_vendor)" in
+    AuthenticAMD) other=intel-microcode ;;
+    GenuineIntel) other=amd64-microcode ;;
+    *) exit 0 ;;
+  esac
+  dpkg-query -W -f '${Status}' "$other" 2>/dev/null | grep -q "ok installed" && \
+    DEBIAN_FRONTEND=noninteractive apt-get -y purge "$other"
+  # no NVIDIA card: the preinstalled NVIDIA driver, its compiler toolchain and headers are dead weight
+  if [ "${#NV[@]}" -eq 0 ] && dpkg-query -W -f '${Status}' nvidia-open 2>/dev/null | grep -q "ok installed"; then
+    mapfile -t junk < <(dpkg-query -W -f '${Package}:${Architecture} ${Status}\n' 2>/dev/null |
+      awk '$NF == "installed" {print $1}' | grep -E '^(nvidia-|libnvidia-|linux-headers-|dkms:|cuda-keyring:)')
+    DEBIAN_FRONTEND=noninteractive apt-get -y purge "${junk[@]}"
+    DEBIAN_FRONTEND=noninteractive apt-get -y autoremove --purge
+  fi
+  exit 0
+fi
+
+# ---------- interactive ----------
+G=$'\033[1;32m'; Y=$'\033[1;33m'; B=$'\033[1m'; D=$'\033[2m'; Z=$'\033[0m'
+ask() { local a; read -r -p "$1 [Y/n] " a; [[ -z "$a" || "$a" =~ ^[Yy] ]]; }
+
+echo "${B}🔍 Scanning your hardware...${Z}"
+echo "  CPU:      $(cpu_name)"
+[ "$AMD" -eq 1 ]   && echo "  Graphics: AMD    ${D}(driver built in: Mesa)${Z}"
+[ "$INTEL" -eq 1 ] && echo "  Graphics: Intel  ${D}(driver built in: Mesa)${Z}"
+for id in "${NV[@]}"; do echo "  Graphics: NVIDIA ${D}(device $id)${Z}"; done
+[ "${#NV[@]}" -gt 0 ] && { [ "$AMD" -eq 1 ] || [ "$INTEL" -eq 1 ]; } && \
+  echo "  ${D}Laptop with switchable graphics: the desktop runs on the built-in chip (saves battery),"\
+       "games use NVIDIA.${Z}"
+echo
+
+if [ "${#NV[@]}" -eq 0 ]; then
+  echo "${G}✅ Nothing to install: your graphics drivers are already built into Torii. Genius hardware.${Z}"
+  exit 0
+fi
+if nv_loaded; then
+  echo "${G}✅ The NVIDIA driver is installed and running. torii-update keeps it current.${Z}"
+  exit 0
+fi
+
+kernels_headers() {   # headers for every installed kernel (driver builds for both) + the metapackage
+  echo linux-headers-amd64  # so every FUTURE gaming kernel gets headers too, or the driver vanishes
+  ls -1 /boot/vmlinuz-* 2>/dev/null | sed 's|.*/vmlinuz-|linux-headers-|'
+}
+finish_nvidia() {
+  # modesetting is needed for Wayland/Hyprland; keep video memory across suspend
+  if [ -f /etc/kernel/cmdline ] && ! grep -q nvidia-drm.modeset /etc/kernel/cmdline; then
+    sed -i 's/$/ nvidia-drm.modeset=1 nvidia-drm.fbdev=1/' /etc/kernel/cmdline
+  fi
+  echo "options nvidia NVreg_PreserveVideoMemoryAllocations=1" > /etc/modprobe.d/torii-nvidia.conf
+  systemctl enable nvidia-suspend.service nvidia-resume.service nvidia-hibernate.service 2>/dev/null || true
+  torii-limine-sync 2>/dev/null || true
+  echo
+  echo "${G}🧪 Driver installed! Restart and your NVIDIA card is ready for games.${Z}"
+}
+
+[ "$(nv_plan)" = legacy ] || need_root   # ask for the password once, before any questions
+
+case "$(nv_plan)" in
+  repo)
+    echo "Your NVIDIA card needs a newer driver than Debian ships (Hyprland needs 555+, Debian has 550)."
+    echo "Torii can add ${B}NVIDIA's official Debian 13 repository${Z} (developer.download.nvidia.com)"
+    echo "and install their current open driver. Updates then come with torii-update."
+    ask "Add NVIDIA's repository and install the driver?" || exit 0
+    tmp="$(mktemp -d)"
+    curl -fsSL -o "$tmp/cuda-keyring.deb" \
+      https://developer.download.nvidia.com/compute/cuda/repos/debian13/x86_64/cuda-keyring_1.1-1_all.deb \
+      && dpkg -i "$tmp/cuda-keyring.deb" || { echo "Could not reach NVIDIA (are you online?)"; exit 1; }
+    rm -rf "$tmp"
+    apt-get update
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      $(kernels_headers) nvidia-open nvidia-driver-libs:i386 || exit 1
+    finish_nvidia ;;
+  debian)
+    echo "Your NVIDIA card (GTX 900/1000 era) uses Debian's driver 550, the newest that supports it."
+    echo "${Y}Heads-up: Hyprland prefers driver 555+, so you may see some flicker.${Z}"
+    ask "Install the NVIDIA driver?" || exit 0
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends -t trixie-backports \
+      $(kernels_headers) nvidia-kernel-dkms nvidia-driver nvidia-driver-libs:i386 \
+      nvidia-suspend-common firmware-misc-nonfree || exit 1
+    finish_nvidia ;;
+  legacy)
+    echo "Your NVIDIA card is older than current drivers support, so Torii keeps the open"
+    echo "'nouveau' driver that's already built in. Light games and the desktop work fine." ;;
+esac
