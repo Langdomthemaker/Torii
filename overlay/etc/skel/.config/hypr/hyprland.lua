@@ -368,6 +368,26 @@ hl.on("hyprland.start", function()
     hl.exec_cmd([[sh -c '[ "$USER" = live ] || exec hypridle']])  -- no auto-lock on the live USB
 end)
 
+-- Laptop + external monitor: closing the lid turns the laptop screen off and keeps going on the monitor
+-- (logind ignores the lid while a monitor is plugged in). Opening it brings the laptop screen back.
+local lidPanel = nil
+hl.bind("switch:on:Lid Switch", function()
+    local mons = hl.get_monitors()
+    if #mons < 2 then return end   -- no external screen: logind handles the lid (sleep)
+    for _, m in ipairs(mons) do
+        if m.name:match("^eDP") or m.name:match("^LVDS") then
+            lidPanel = m.name
+            hl.monitor({ output = m.name, disabled = true })
+        end
+    end
+end, { locked = true })
+hl.bind("switch:off:Lid Switch", function()
+    if lidPanel then
+        hl.monitor({ output = lidPanel, mode = "highrr", position = "auto", scale = "auto" })
+        lidPanel = nil
+    end
+end, { locked = true })
+
 -- Games: keep compiled shaders between runs = fewer stutters the second time (Mesa + NVIDIA)
 hl.env("MESA_SHADER_CACHE_MAX_SIZE", "12G")
 hl.env("__GL_SHADER_DISK_CACHE_SIZE", "12000000000")
