@@ -2,8 +2,8 @@
 # Torii ISO builder.  Run as root inside a Debian trixie environment
 # (use build/podman-build.sh, which sets that up for you).
 #
-# Pipeline: mmdebstrap -> add backports/i386 -> install package lists -> copy overlay
-#           -> run hooks -> squashfs -> grub-mkrescue (hybrid BIOS+UEFI ISO)
+# Pipeline: build Limine -> mmdebstrap -> add backports/i386 -> install package lists -> overlay
+#           -> hooks -> squashfs -> xorriso + limine bios-install (hybrid BIOS+UEFI ISO)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -21,7 +21,7 @@ log()  { printf '\n\033[1;35m==> %s\033[0m\n' "$*"; }
 die()  { printf '\033[1;31mERROR: %s\033[0m\n' "$*" >&2; exit 1; }
 
 [ "$(id -u)" -eq 0 ] || die "run as root (podman-build.sh does this for you)"
-for c in mmdebstrap mksquashfs grub-mkrescue xorriso; do
+for c in mmdebstrap mksquashfs xorriso curl make clang; do
   command -v "$c" >/dev/null || die "missing tool: $c"
 done
 
@@ -46,11 +46,26 @@ inchroot() {
     PATH=/usr/sbin:/usr/bin:/sbin:/bin "$@"
 }
 
-# ---------- 1. bootstrap ----------------------------------------------------
-log "Bootstrapping Debian $SUITE ($ARCH)"
 umount_chroot
 rm -rf "$WORK"
-mkdir -p "$WORK" "$OUT"
+mkdir -p "$WORK" "$OUT" "$ROOT/cache"
+
+# ---------- 0. Limine (not in Debian: build the pinned release) -------------
+LIMINE_TAR="$ROOT/cache/limine-$LIMINE_VERSION.tar.xz"
+LIMINE="$WORK/limine-$LIMINE_VERSION/bin"
+log "Building Limine $LIMINE_VERSION"
+if [ ! -f "$LIMINE_TAR" ]; then
+  curl -fL -o "$LIMINE_TAR.part" \
+    "https://github.com/limine-bootloader/limine/releases/download/v$LIMINE_VERSION/limine-$LIMINE_VERSION.tar.xz"
+  mv "$LIMINE_TAR.part" "$LIMINE_TAR"
+fi
+echo "$LIMINE_SHA256  $LIMINE_TAR" | sha256sum -c --quiet || { rm -f "$LIMINE_TAR"; die "Limine checksum mismatch"; }
+tar -xf "$LIMINE_TAR" -C "$WORK"
+( cd "$WORK/limine-$LIMINE_VERSION" && ./configure --prefix=/usr --enable-bios --enable-bios-cd \
+    --enable-uefi-x86-64 --enable-uefi-cd >/dev/null && make -j"$(nproc)" >/dev/null ) || die "Limine build failed"
+
+# ---------- 1. bootstrap ----------------------------------------------------
+log "Bootstrapping Debian $SUITE ($ARCH)"
 mmdebstrap --mode=root --variant=minbase --architectures="$ARCH" \
   --components="$COMPONENTS" --include=ca-certificates,gnupg,apt-utils \
   "$SUITE" "$ROOTFS" "$MIRROR"
@@ -118,6 +133,9 @@ run_hooks pre
 log "Copying overlay"
 cp -a "$ROOT/overlay/." "$ROOTFS/"
 chmod 755 "$ROOTFS"/usr/local/bin/* 2>/dev/null || true
+# Limine for the installed system (the installer and torii-update use these)
+install -D -m755 "$LIMINE/limine" "$ROOTFS/usr/bin/limine"
+install -D -m644 -t "$ROOTFS/usr/share/limine" "$LIMINE/limine-bios.sys" "$LIMINE/limine-bios-hdd.bin" "$LIMINE/BOOTX64.EFI"
 run_hooks post
 
 # ---------- 5. clean up -----------------------------------------------------
@@ -136,40 +154,55 @@ umount_chroot
 
 # ---------- 6. squashfs + ISO tree -----------------------------------------
 log "Building squashfs (zstd level $SQUASH_LEVEL) for kernel $KVER"
-mkdir -p "$ISODIR/live" "$ISODIR/boot/grub"
+mkdir -p "$ISODIR/live" "$ISODIR/boot/limine" "$ISODIR/EFI/BOOT"
 cp "$KERNEL" "$ISODIR/live/vmlinuz"
 cp "$INITRD" "$ISODIR/live/initrd.img"
 mksquashfs "$ROOTFS" "$ISODIR/live/filesystem.squashfs" \
   -comp zstd -Xcompression-level "$SQUASH_LEVEL" -b 1M -noappend
 
-cp "$ROOT/overlay/usr/share/torii/branding/grub-background.png" "$ISODIR/boot/grub/background.png"
-cat > "$ISODIR/boot/grub/grub.cfg" <<EOF
-set default=0
-set timeout=6
-insmod all_video
-insmod gfxterm
-insmod png
-set gfxmode=auto
-terminal_output gfxterm
-background_image /boot/grub/background.png
-set menu_color_normal=black/light-gray
-set menu_color_highlight=white/dark-gray
+cp "$LIMINE"/limine-bios.sys "$LIMINE"/limine-bios-cd.bin "$LIMINE"/limine-uefi-cd.bin "$ISODIR/boot/limine/"
+cp "$LIMINE/BOOTX64.EFI" "$ISODIR/EFI/BOOT/"
+cp "$ROOT/overlay/usr/share/torii/branding/grub-background.png" "$ISODIR/boot/limine/background.png"
+# nox11autologin: live-config writes /etc/sddm.conf with an empty Session= (it only knows Plasma/LXQt),
+# which overrides our sddm.conf.d autologin into Hyprland. This skips that live-config step.
+LIVE="boot=live components nox11autologin username=$LIVE_USER"
+cat > "$ISODIR/boot/limine/limine.conf" <<LIMINECONF
+timeout: 6
+wallpaper: boot():/boot/limine/background.png
+interface_branding: $DISTRO_NAME $DISTRO_VERSION
+interface_branding_colour: 7f9c8e
+interface_help_hidden: yes
+term_foreground: 2f3437
+term_background: 30f6f4ef
+term_palette: 2f3437;b0524a;7f9c8e;a68a4e;5f7f99;8a6f8f;6f9a9a;c9d3d6
+term_margin: 64
 
-menuentry "$DISTRO_NAME $DISTRO_VERSION (Live)" {
-  linux /live/vmlinuz boot=live components quiet username=$LIVE_USER
-  initrd /live/initrd.img
-}
-menuentry "$DISTRO_NAME $DISTRO_VERSION (Live, safe graphics)" {
-  linux /live/vmlinuz boot=live components nomodeset username=$LIVE_USER
-  initrd /live/initrd.img
-}
-menuentry "$DISTRO_NAME $DISTRO_VERSION (Live, load into RAM)" {
-  linux /live/vmlinuz boot=live components toram quiet username=$LIVE_USER
-  initrd /live/initrd.img
-}
-EOF
+/$DISTRO_NAME $DISTRO_VERSION (Live)
+    protocol: linux
+    path: boot():/live/vmlinuz
+    module_path: boot():/live/initrd.img
+    cmdline: $LIVE quiet
+
+/$DISTRO_NAME $DISTRO_VERSION (Live, safe graphics)
+    comment: Use this if the screen stays black or glitches.
+    protocol: linux
+    path: boot():/live/vmlinuz
+    module_path: boot():/live/initrd.img
+    cmdline: $LIVE nomodeset
+
+/$DISTRO_NAME $DISTRO_VERSION (Live, load into RAM)
+    comment: Copies the whole system to RAM: faster, and you can unplug the USB after boot.
+    protocol: linux
+    path: boot():/live/vmlinuz
+    module_path: boot():/live/initrd.img
+    cmdline: $LIVE toram quiet
+LIMINECONF
 
 log "Writing ISO"
-grub-mkrescue -o "$OUT/$ISO_NAME" "$ISODIR" -- -volid TORII 2>&1 | tail -n 5
+xorriso -as mkisofs -R -r -J -V TORII -b boot/limine/limine-bios-cd.bin \
+  -no-emul-boot -boot-load-size 4 -boot-info-table -hfsplus -apm-block-size 2048 \
+  --efi-boot boot/limine/limine-uefi-cd.bin -efi-boot-part --efi-boot-image \
+  --protective-msdos-label "$ISODIR" -o "$OUT/$ISO_NAME" 2>&1 | tail -n 3
+"$LIMINE/limine" bios-install "$OUT/$ISO_NAME"
 ( cd "$OUT" && sha256sum "$ISO_NAME" > "$ISO_NAME.sha256" )
 log "Done: $OUT/$ISO_NAME  ($(du -h "$OUT/$ISO_NAME" | cut -f1))"

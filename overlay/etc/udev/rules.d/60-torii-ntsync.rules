@@ -1,0 +1,2 @@
+# /dev/ntsync is root-only by default, so Proton silently can't use it. Give the logged-in user access.
+KERNEL=="ntsync", MODE="0660", TAG+="uaccess"

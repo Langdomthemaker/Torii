@@ -55,3 +55,7 @@ grep -q torii/bashrc.sh /etc/bash.bashrc || \
 systemctl mask NetworkManager-wait-online.service 2>/dev/null || true
 systemctl enable earlyoom 2>/dev/null || echo "  [warn] could not enable earlyoom"
 
+# --- no surprise background work (a disk/CPU spike mid-game) ---
+systemctl mask man-db.timer 2>/dev/null || true        # man index is rebuilt on install anyway
+systemctl disable e2scrub_all.timer 2>/dev/null || true  # only for LVM, which Torii doesn't use
+
