@@ -55,3 +55,4 @@
 2@@Gaming@@gamemoderun %command%@@Steam launch option: tells the PC to prioritize the game.@@A turbo button for one game.@@-
 2@@Gaming@@mangohud %command%@@Steam launch option: shows FPS and temps on screen.@@A speedometer glued to the corner of your screen.@@-
 1@@Gaming@@torii-drivers@@Can this PC play Fortnite? Checks Secure Boot, TPM and the rest, and says exactly what to switch on if something's missing.@@A bouncer with a checklist: shows you which box isn't ticked yet.@@-
+3@@Gaming@@torii-sinch-setup@@Installs what Sinch (the Switch-to-PC recompiler) needs: Python and the clang compiler, about 500 MB. Nothing is installed until you run it.@@Calling in the translators only when there's a book to translate.@@torii-sinch-setup --check
