@@ -14,6 +14,10 @@ libmpv2                      # Prism video wallpapers: mpv's library for mpvpape
 ffmpeg                       # Prism: video thumbnails (its libraries already come with libmpv2)
 xwayland                     # runs older X11 apps + many games
 foot                         # tiny, fast terminal
+dolphin                      # file manager (Super+E); the user's pick, ~94 MB of KDE libraries
+grim                         # screenshots (Print / Shift+Print)
+slurp                        # screenshots: drag to pick an area
+wl-clipboard                 # copy/paste from the terminal (wl-copy); screenshots go to the clipboard
 # rofi 2.x (app launcher, Super+R) is compiled by the build (Debian's is X11-only); its libraries:
 libcairo2
 libgdk-pixbuf-2.0-0
