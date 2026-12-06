@@ -41,22 +41,26 @@ Test disk + firmware for reruns: `~/.cache/torii-vm/inst/` (serial.py + scripts 
    Python scripts (`~/dotfiles/config/hypr/scripts`), matugen + awww (not in Debian), pywal16, 4 AUR fonts
    (Material Symbols Rounded = 292 icons); weather is wired into 19 files. In Debian: quickshell 0.3.0
    (backports), cava, ffmpeg, mpv, wf-recorder, jq, playerctl. LICENSE is in `~/dotfiles/LICENSE`.
-3. **Prism in Rust** (user's Electron app `~/prism-wallpaper`, MIT, ~1500 lines): GTK4 UI, exits when closed;
-   renderers: mpvpaper (compile pinned release in the build, like rofi) for video, swaybg for images;
-   keep gamewatch (pause wallpaper during fullscreen games), hardware decode, fps cap. Steam Workshop via the
-   Steam client (lib/steam_ugc.py logic), MotionBGs/MoeWalls sources. linux-wallpaperengine later (huge).
+3. ~~Prism in Rust~~ v1 DONE (7cd2346): `apps/prism` (GTK4, exits when closed) picks pictures/videos in
+   `~/Wallpapers` (+ button copies files in; folder is watched), ffmpeg thumbnails, swaybg for pictures,
+   mpvpaper (built from pinned 1.9 in build step 0) for videos with a swaybg still underneath, 30 fps cap,
+   hwdec auto-safe, `-p` auto-pause. Settings: video sound, pause during games, fill/fit
+   (`~/.config/prism/settings`, key=value). `prism --restore` runs at login (does nothing if Prism was never
+   used, so a hand-edited swaybg line survives); `--stop`; `--gamewatch` = game mode on Hyprland's socket2
+   (kills mpvpaper while a game is on a visible workspace, back 4 s after). EZCMD wallpaper card opens Prism.
+   libmpv2 + ffmpeg added (approved). UI checked headless (Broadway + headless chromium).
+   LATER: Steam Workshop (lib/steam_ugc.py), MotionBGs/MoeWalls sources, span, linux-wallpaperengine.
 4. **Storii** (the user's name for the Torii store): Rust GTK4 app on Debian AppStream + apt (pkexec),
    for apps AND game launchers (Steam, Heroic/Lutris if in Debian, Epic launcher .deb for Fortnite).
    Needs the `appstream` package: ASK first.
-5. **Laptop + external monitor + keyboard/mouse gaming** (friend's setup): monitor rule already
-   `highrr, auto` for every output; add a lid-switch bind that disables the laptop panel when an external
-   monitor is connected (check Hyprland 0.55 Lua syntax for switch binds in
-   `/usr/share/hypr/stubs/hl.meta.lua`), keep logind `HandleLidSwitchDocked=ignore` (default), consider
-   flat mouse accel for mice only, test hotplug. NVIDIA laptops: HDMI is often wired to the dGPU, so check
-   Hyprland multi-GPU (AQ_DRM_DEVICES) on real hardware.
-6. **Sinch support** (user's Switch->PC recompiler, `~/Downloads/sinch-xlate`): runtime needs python3 +
-   python3-cryptography, clang + lld + llvm (generates and compiles C), SDL2, Vulkan. Compiler toolchain is
-   big: propose an on-demand install (EZCMD Gaming card / `torii-sinch-setup`), ASK before adding packages.
-7. Daily-driver gaps to propose (packages, ASK): notification daemon (unless Iridium), screenshots
-   (grim + slurp + wl-clipboard), file manager, Bluetooth/audio GUI, xdg-desktop-portal-gtk.
+5. Laptop + external monitor: lid bind DONE (1971e31): `switch:on:Lid Switch` disables eDP/LVDS when
+   another monitor is on, `switch:off` re-enables it (logind default HandleLidSwitchDocked=ignore kept).
+   Lua parses; NOT tested on a real lid. Still open: flat mouse accel for mice (needs device names),
+   hotplug test, NVIDIA laptop HDMI-on-dGPU (AQ_DRM_DEVICES) on real hardware.
+6. ~~Sinch~~ DONE on demand (86b6ee1): `torii-sinch-setup [--check]` installs python3 python3-cryptography
+   clang lld llvm libvulkan-dev libsdl2-2.0-0 libpulse0 (~650 MB on bare trixie); EZCMD Gaming entry.
+7. Daily-driver gaps (cdd2c91): user picked Dolphin (+94 MB; `/etc/xdg/menus/applications.menu` so Open
+   With isn't empty off-Plasma) and "whatever screenshotter" -> grim + slurp + wl-clipboard (Print = area to
+   clipboard, Shift+Print = full screen to ~/Pictures/Screenshots). NOT chosen: notifications (mako),
+   pavucontrol/blueman, xdg-desktop-portal-gtk. Spectacle is `kde-spectacle` in Debian (+54 MB) if wanted.
 8. Then: Calamares GUI install test, NVIDIA MOK flow on real hardware, boot-time measurement, docs.
