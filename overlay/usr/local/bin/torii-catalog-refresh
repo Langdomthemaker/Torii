@@ -1,0 +1,8 @@
+#!/bin/sh
+# torii-catalog-refresh: download the newest app lists (Debian's + Flathub's) for Storii. One password.
+[ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
+rc=1
+apt-get update && rc=0
+flatpak update --appstream --noninteractive && rc=0
+appstreamcli refresh-cache --force >/dev/null 2>&1 || true
+exit $rc

@@ -179,12 +179,9 @@ fn run(argv: &[String]) -> bool {
     !argv.is_empty() && Command::new(&argv[0]).args(&argv[1..]).stdin(Stdio::null()).status().is_ok_and(|s| s.success())
 }
 
-/// Fetch both catalogs: apt update (needs the password) and Flathub's list (no password).
+/// Fetch both catalogs with one password: torii-catalog-refresh runs apt update + Flathub's list as root.
 fn refresh() -> bool {
-    let apt = run(&["pkexec".into(), "apt-get".into(), "update".into()]);
-    let flat = run(&["flatpak".into(), "update".into(), "--appstream".into()]);
-    let _ = Command::new("appstreamcli").arg("refresh-cache").stdout(Stdio::null()).stderr(Stdio::null()).status();
-    apt || flat
+    run(&["pkexec".into(), "/usr/local/bin/torii-catalog-refresh".into()])
 }
 
 // ---------- UI ----------
@@ -271,7 +268,7 @@ fn show_home(ui: &std::rc::Rc<Ui>) {
         let page = adw::StatusPage::builder()
             .icon_name("system-software-install-symbolic")
             .title("Let's get the app lists")
-            .description("Storii needs to download the list of apps once (Debian's and Flathub's). It asks for your password for the Debian part.")
+            .description("Storii needs to download the list of apps once (Debian's and Flathub's). It asks for your password once.")
             .build();
         let b = gtk::Button::builder().label("Get app lists").css_classes(["suggested-action", "pill"]).halign(gtk::Align::Center).build();
         let u = ui.clone();
