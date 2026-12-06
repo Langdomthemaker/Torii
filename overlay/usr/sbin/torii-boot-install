@@ -8,6 +8,9 @@ say() { echo " * $*"; }
 [ -d /sys/firmware/efi ] || { echo "Torii installs need a UEFI PC (no legacy BIOS/CSM). Switch the firmware to UEFI mode and try again." >&2; exit 1; }
 [ "$(findmnt -no FSTYPE /boot)" = vfat ] || { echo "/boot must be the EFI partition (FAT32)" >&2; exit 1; }
 
+# --- faster boot: the initramfs only carries the drivers THIS PC needs (USB keeps all of them) ---
+echo "MODULES=dep" > /etc/initramfs-tools/conf.d/torii-modules.conf
+
 # --- encrypted root: the initramfs must be able to unlock it (from Debian's calamares helper) ---
 if [ "$(findmnt -no SOURCE / | cut -c -16)" = "/dev/mapper/luks" ]; then
   say "Encrypted disk: adding unlock support to the initramfs"

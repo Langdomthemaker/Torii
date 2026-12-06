@@ -3,6 +3,12 @@
 #   ezcmd            open the EZCMD app (terminal version if there's no desktop)
 #   ezcmd <word>     look up a command right in the terminal, e.g.  ezcmd copy
 #   ezcmd --cli      browse in the terminal instead of the app
+if [ "${1:-}" = --welcome ]; then   # first login only (Hyprland autostart)
+  m="${XDG_STATE_HOME:-$HOME/.local/state}/torii/welcomed"
+  [ -e "$m" ] && exit 0
+  mkdir -p "${m%/*}" && touch "$m"
+  exec python3 /usr/share/torii/ezcmd/ezcmd-app.py
+fi
 if [ "${1:-}" = --cli ]; then shift; exec /usr/share/torii/ezcmd/ezcmd-cli "$@"; fi
 if [ $# -eq 0 ] && [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]; then
   exec python3 /usr/share/torii/ezcmd/ezcmd-app.py

@@ -17,7 +17,7 @@
 -- See https://wiki.hypr.land/Configuring/Basics/Monitors/
 hl.monitor({
     output   = "",
-    mode     = "preferred",
+    mode     = "highrr",   -- Torii: highest refresh rate (stock "preferred" often means 60 Hz on 144 Hz laptops)
     position = "auto",
     scale    = "auto",
 })
@@ -146,18 +146,18 @@ hl.animation({ leaf = "global",        enabled = true,  speed = 10,   bezier = "
 hl.animation({ leaf = "border",        enabled = true,  speed = 5.39, bezier = "easeOutQuint" })
 hl.animation({ leaf = "windows",       enabled = true,  speed = 4.79, spring = "easy" })
 hl.animation({ leaf = "windowsIn",     enabled = true,  speed = 4.1,  spring = "easy",         style = "popin 87%" })
-hl.animation({ leaf = "windowsOut",    enabled = true,  speed = 1.49, bezier = "linear",       style = "popin 87%" })
+hl.animation({ leaf = "windowsOut",    enabled = true,  speed = 2.5,  bezier = "easeOutQuint", style = "popin 87%" })  -- Torii: eases out instead of a linear stop
 hl.animation({ leaf = "fadeIn",        enabled = true,  speed = 1.73, bezier = "almostLinear" })
 hl.animation({ leaf = "fadeOut",       enabled = true,  speed = 1.46, bezier = "almostLinear" })
 hl.animation({ leaf = "fade",          enabled = true,  speed = 3.03, bezier = "quick" })
 hl.animation({ leaf = "layers",        enabled = true,  speed = 3.81, bezier = "easeOutQuint" })
 hl.animation({ leaf = "layersIn",      enabled = true,  speed = 4,    bezier = "easeOutQuint", style = "fade" })
-hl.animation({ leaf = "layersOut",     enabled = true,  speed = 1.5,  bezier = "linear",       style = "fade" })
+hl.animation({ leaf = "layersOut",     enabled = true,  speed = 2.5,  bezier = "easeOutQuint", style = "fade" })
 hl.animation({ leaf = "fadeLayersIn",  enabled = true,  speed = 1.79, bezier = "almostLinear" })
 hl.animation({ leaf = "fadeLayersOut", enabled = true,  speed = 1.39, bezier = "almostLinear" })
-hl.animation({ leaf = "workspaces",    enabled = true,  speed = 1.94, bezier = "almostLinear", style = "fade" })
-hl.animation({ leaf = "workspacesIn",  enabled = true,  speed = 1.21, bezier = "almostLinear", style = "fade" })
-hl.animation({ leaf = "workspacesOut", enabled = true,  speed = 1.94, bezier = "almostLinear", style = "fade" })
+hl.animation({ leaf = "workspaces",    enabled = true,  speed = 4,    bezier = "easeOutQuint", style = "slide" })  -- Torii: glide between workspaces
+hl.animation({ leaf = "workspacesIn",  enabled = true,  speed = 4,    bezier = "easeOutQuint", style = "slide" })
+hl.animation({ leaf = "workspacesOut", enabled = true,  speed = 4,    bezier = "easeOutQuint", style = "slide" })
 hl.animation({ leaf = "zoomFactor",    enabled = true,  speed = 7,    bezier = "quick" })
 
 -- Ref https://wiki.hypr.land/Configuring/Basics/Workspace-Rules/
@@ -374,6 +374,15 @@ hl.env("__GL_SHADER_DISK_CACHE_SKIP_CLEANUP", "1")
 
 -- Steam games (Proton windows are "steam_app_<id>"): draw frames immediately, no compositor wait
 hl.window_rule({ name = "torii-games-no-wait", match = { class = "^(steam_app_.*)$" }, immediate = true })
+
+-- Smoothness for games: variable refresh rate + direct scanout when a game is fullscreen
+hl.config({
+    misc   = { vrr = 2 },             -- 2 = VRR only for fullscreen apps (no desktop flicker)
+    render = { direct_scanout = 2 },  -- 2 = let fullscreen games skip compositing automatically
+})
+
+-- First login: EZCMD opens once as a welcome (like CachyOS Hello)
+hl.on("hyprland.start", function() hl.exec_cmd("ezcmd --welcome") end)
 
 -- EZCMD: the "I forgot the command" app
 hl.bind(mainMod .. " + F1", hl.dsp.exec_cmd("ezcmd"))

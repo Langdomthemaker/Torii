@@ -5,6 +5,7 @@
 # --- boot ---
 linux-image-amd64         # the kernel (backports version, see build-iso.sh pin)
 initramfs-tools           # builds the early-boot image
+zstd                      # initramfs compressed with zstd: unpacks much faster at boot than gzip
 sudo                      # admin powers for the main user
 locales                   # language settings
 

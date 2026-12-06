@@ -177,16 +177,17 @@ cp "$ROOT/overlay/usr/share/torii/branding/boot-background.png" "$ISODIR/boot/li
 # which overrides our sddm.conf.d autologin into Hyprland. This skips that live-config step.
 LIVE="boot=live components nox11autologin username=$LIVE_USER"
 cat > "$ISODIR/boot/limine/limine.conf" <<LIMINECONF
-timeout: 6
+timeout: 5
 wallpaper: boot():/boot/limine/background.png
 interface_branding: $DISTRO_NAME $DISTRO_VERSION
-interface_branding_colour: 7f9c8e
+interface_branding_colour: c9d6e2
 interface_help_hidden: yes
-term_foreground: 2f3437
-term_background: 30f6f4ef
-term_palette: 2f3437;b0524a;7f9c8e;a68a4e;5f7f99;8a6f8f;6f9a9a;c9d3d6
-term_palette_bright: 4b5a5e;c0625a;7f9c8e;b69a5e;6f8fa9;9a7f9f;7faaaa;f6f4ef
-term_margin: 64
+term_font_scale: 2x2
+term_foreground: e8eef3
+term_background: 60141c26
+term_palette: 141c26;d08770;a3be8c;ebcb8b;81a1c1;b48ead;88c0d0;c9d6e2
+term_palette_bright: 4c566a;d08770;a3be8c;ebcb8b;8fbcbb;b48ead;8fbcbb;eceff4
+term_margin: 48
 
 /$DISTRO_NAME $DISTRO_VERSION (Live)
     protocol: linux

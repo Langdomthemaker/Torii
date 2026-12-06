@@ -37,7 +37,12 @@ ICONS = {  # symbolic icons that ship with GTK/Adwaita
 RICE = "Make it yours"
 
 CSS = b"""
-.cmd { font-family: monospace; font-size: 1.15em; font-weight: bold; }
+/* Torii accent: the slate blue of the torii photo (sea + sky) */
+@define-color accent_bg_color #5e81ac;
+@define-color accent_color #4c6f99;
+@define-color accent_fg_color #ffffff;
+window { font-size: 11pt; }
+.cmd { font-family: monospace; font-size: 1.2em; font-weight: bold; }
 .levelpill { font-size: 0.8em; padding: 1px 8px; border-radius: 99px;
         background: alpha(@accent_bg_color, 0.15); color: @accent_color; }
 .tried { color: @success_color; font-weight: bold; font-size: 0.85em; }

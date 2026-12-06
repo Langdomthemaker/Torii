@@ -6,6 +6,8 @@ hyprlock                     # lock screen
 xdg-desktop-portal-hyprland  # screen sharing, file pickers
 gir1.2-gtk-4.0               # EZCMD app (GTK4 itself is already pulled in by other packages)
 gir1.2-adw-1                 # EZCMD app look (libadwaita, also already present)
+brightnessctl                # laptop brightness keys (stock Hyprland binds them)
+playerctl                    # media keys: play/pause/next (stock Hyprland binds them)
 swaybg                       # wallpaper (tiny, works on any Wayland WM)
 xwayland                     # runs older X11 apps + many games
 foot                         # tiny, fast terminal
