@@ -30,6 +30,10 @@ in an emulated VM (no KVM). DNS-over-TLS to Quad9 works. apt install made snappe
 systemd-boot menu shows Torii, safe kernel and Time machine entries. Log: `~/.cache/torii-vm/inst/post-sb.log`.
 Test disk + firmware for reruns: `~/.cache/torii-vm/inst/` (serial.py + scripts in `~/.cache/torii-vm/`).
 
+## Verified 2026-12-06 (live ISO, Hyprland 0.55)
+Prism restore + game mode stop/resume + --stop, apply lock (4 parallel restores = 1 renderer), no config
+errors, lid + Print binds registered, Dolphin/grim/slurp present. Test scripts: `~/.cache/torii-vm/live/`.
+
 ## Next, in order
 1. ~~Wire Rust EZCMD into the build~~ DONE (f048053): podman-build installs cargo/rustc/gtk/adw dev
    packages, build-iso.sh step 0 runs `cargo build --release --locked` (cache in `cache/cargo*`), installs
@@ -50,18 +54,15 @@ Test disk + firmware for reruns: `~/.cache/torii-vm/inst/` (serial.py + scripts 
    (kills mpvpaper while a game is on a visible workspace, back 4 s after). EZCMD wallpaper card opens Prism.
    libmpv2 + ffmpeg added (approved). UI checked headless (Broadway + headless chromium).
    LATER: Steam Workshop (lib/steam_ugc.py), MotionBGs/MoeWalls sources, span, linux-wallpaperengine.
-4. **Storii** (NEXT, no code yet). 2026-12-06: `appstream` APPROVED; user chose **Flatpak after all**
-   (flatpak approved; Debian lacks Discord/Spotify/Heroic/Lutris). `appstreamcli search TERM --details` covers
-   Debian AND Flathub (records split by `---`; Package: (Debian) or `Bundle: flatpak:app/ID/...`, Icon:).
-   Debian icons need apt conf `Acquire::IndexTargets::deb::DEP-11-icons::DefaultEnabled "true";`
-   (-> /var/lib/swcatalog/icons/*/64x64/). Flathub icons: /var/lib/flatpak/appstream/flathub/x86_64/active/
-   icons/64x64/. Flathub appstream is 112 MB: fetch on first launch, not in the ISO. Build hook adds the flathub
-   remote. Plan: Rust GTK4 `apps/storii`, search + curated shelf (Heroic, Lutris, Discord, Spotify, OBS, VLC),
-   install via `pkexec apt-get install -y --no-install-recommends` / `flatpak install -y flathub ID`.
-   ASK FIRST: xdg-desktop-portal-gtk (Flatpak file pickers need it).
-   Pending: live-VM test `~/.cache/torii-vm/live/prism-test.txt` (Prism restore + game mode, lid/Print binds
-   via `hyprctl configerrors`, Dolphin) on the latest ISO; boot with kernel/initrd extracted from the ISO and
-   append `boot=live components nox11autologin username=live console=ttyS0`.
+4. ~~Storii~~ v1 DONE (60027e7 + 8d2a8c6): `apps/storii`. Packages (approved): appstream, flatpak,
+   xdg-desktop-portal-gtk; apt conf enables DEP-11 64px icons; Flathub remote added in post-10 from the
+   pinned `overlay/usr/share/torii/flathub.flatpakrepo` (no download at build; its ~110 MB catalog is fetched
+   on the user's PC by Storii's "Get app lists" / refresh button: `pkexec apt-get update` +
+   `flatpak update --appstream`). Search + home shelves (games/launchers, chat & music, create, everyday)
+   via `appstreamcli --details`; Debian wins when an app is in both; installs via
+   `pkexec apt-get install -y --no-install-recommends` or `flatpak install -y flathub ID`; names validated
+   before reaching root. 3 tests; UI checked headless on the host (Flathub catalog). NOT yet tested: an
+   actual install inside Torii (needs the GUI password prompt), screenshots, updates page.
 5. Laptop + external monitor: lid bind DONE (1971e31): `switch:on:Lid Switch` disables eDP/LVDS when
    another monitor is on, `switch:off` re-enables it (logind default HandleLidSwitchDocked=ignore kept).
    Lua parses; NOT tested on a real lid. Still open: flat mouse accel for mice (needs device names),
