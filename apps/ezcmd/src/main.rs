@@ -153,14 +153,6 @@ fn copy_dir(src: &Path, dst: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Point the config's `swaybg -i <path>` at a new picture. Returns false if no swaybg line exists.
-fn set_swaybg_path(conf: &str, new_path: &str) -> Option<String> {
-    let key = "swaybg -i ";
-    let start = conf.find(key)? + key.len();
-    let end = conf[start..].find([' ', '"', '\'']).map(|i| start + i).unwrap_or(conf.len());
-    Some(format!("{}{}{}", &conf[..start], new_path, &conf[end..]))
-}
-
 /// `torii-drivers --status` prints {"text":"...","tooltip":"..."}: pull one field out.
 fn json_field(json: &str, key: &str) -> Option<String> {
     let k = format!("\"{key}\":\"");
@@ -507,7 +499,7 @@ fn rice_cards(ui: &Rc<Ui>) -> Vec<gtk::Widget> {
         .wrap(true)
         .css_classes(["dim-label"])
         .build();
-    let (u1, u2, u3, u4, u5, u6, u7) = (ui.clone(), ui.clone(), ui.clone(), ui.clone(), ui.clone(), ui.clone(), ui.clone());
+    let (u1, u3, u4, u5, u6, u7) = (ui.clone(), ui.clone(), ui.clone(), ui.clone(), ui.clone(), ui.clone());
     vec![
         hero.upcast(),
         sub.upcast(),
@@ -519,8 +511,9 @@ fn rice_cards(ui: &Rc<Ui>) -> Vec<gtk::Widget> {
         ),
         rice_card(
             "2 · Change the wallpaper",
-            "Pick any picture. EZCMD copies it to <tt>~/.config/hypr/</tt> and updates your config.",
-            Some(("Choose a picture…", Box::new(move || pick_wallpaper(&u2)))),
+            "Prism sets pictures <i>or</i> live video wallpapers, and pauses the videos while you game. \
+             Your wallpapers live in <tt>~/Wallpapers</tt>.",
+            Some(("Open Prism", Box::new(|| spawn(&["prism"])))),
             "image-x-generic-symbolic",
         ),
         rice_card(
@@ -633,34 +626,6 @@ fn restore(ui: &Rc<Ui>) {
     toast(ui, &format!("Restored ~/{}. Hyprland reloads by itself.", last.file_name().unwrap_or_default().to_string_lossy()));
 }
 
-fn pick_wallpaper(ui: &Rc<Ui>) {
-    let filt = gtk::FileFilter::new();
-    filt.set_name(Some("Pictures"));
-    for m in ["image/png", "image/jpeg", "image/webp"] {
-        filt.add_mime_type(m);
-    }
-    let store = gio::ListStore::new::<gtk::FileFilter>();
-    store.append(&filt);
-    let dlg = gtk::FileDialog::builder().title("Pick a wallpaper").filters(&store).build();
-    let u = ui.clone();
-    dlg.open(Some(&ui.win), None::<&gio::Cancellable>, move |res| {
-        let Some(src) = res.ok().and_then(|f| f.path()) else { return }; // cancelled
-        let ext = src.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_else(|| "jpg".into());
-        let dest = hypr().join(format!("wallpaper.{ext}"));
-        if std::fs::copy(&src, &dest).is_err() {
-            toast(&u, "Couldn't copy that picture.");
-            return;
-        }
-        let conf = hypr().join("hyprland.lua");
-        if let Some(new) = std::fs::read_to_string(&conf).ok().and_then(|t| set_swaybg_path(&t, &dest.to_string_lossy())) {
-            let _ = std::fs::write(&conf, new);
-        }
-        let _ = std::process::Command::new("pkill").args(["-x", "swaybg"]).status();
-        spawn(&["swaybg", "-i", &dest.to_string_lossy(), "-m", "fill"]);
-        toast(&u, "New wallpaper! It stays after a restart too.");
-    });
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -680,13 +645,6 @@ mod tests {
         assert_eq!(rank_for(10), "Mad Scientist");
         assert_eq!(rank_for(25), "Certified Genius");
         assert_eq!(rank_for(99), "Galactic Genius");
-    }
-
-    #[test]
-    fn swaps_wallpaper_path() {
-        let c = "hl.exec_cmd(\"swaybg -i /usr/share/torii/branding/wallpaper.jpg -m fill\")";
-        assert_eq!(set_swaybg_path(c, "/h/w.png").unwrap(), "hl.exec_cmd(\"swaybg -i /h/w.png -m fill\")");
-        assert!(set_swaybg_path("no bg here", "/x").is_none());
     }
 
     #[test]

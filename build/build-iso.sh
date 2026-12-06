@@ -64,11 +64,24 @@ tar -xf "$ROFI_TAR" -C "$WORK"
     -Dcheck=disabled -Dwindow=false >/dev/null &&
   ninja -C b >/dev/null && DESTDIR="$WORK/rofi-root" meson install -C b >/dev/null ) || die "rofi build failed"
 
+# mpvpaper (video wallpapers for Prism; not in Debian): pinned tag, checksum-verified
+MPVP_TAR="$ROOT/cache/mpvpaper-$MPVPAPER_VERSION.tar.gz"
+log "Building mpvpaper $MPVPAPER_VERSION"
+if [ ! -f "$MPVP_TAR" ]; then
+  curl -fL -o "$MPVP_TAR.part" "https://github.com/GhostNaN/mpvpaper/archive/refs/tags/$MPVPAPER_VERSION.tar.gz"
+  mv "$MPVP_TAR.part" "$MPVP_TAR"
+fi
+echo "$MPVPAPER_SHA256  $MPVP_TAR" | sha256sum -c --quiet || { rm -f "$MPVP_TAR"; die "mpvpaper checksum mismatch"; }
+tar -xzf "$MPVP_TAR" -C "$WORK"
+( cd "$WORK/mpvpaper-$MPVPAPER_VERSION" && meson setup b --prefix=/usr --buildtype=release >/dev/null &&
+  ninja -C b >/dev/null && DESTDIR="$WORK/apps-root" meson install -C b >/dev/null ) || die "mpvpaper build failed"
+
 # Torii apps (Rust workspace in apps/), built with Debian's own toolchain; cache/ keeps crates + objects
 log "Building Torii apps"
 ( cd "$ROOT/apps" && CARGO_HOME="$ROOT/cache/cargo" CARGO_TARGET_DIR="$ROOT/cache/cargo-target" \
   cargo build --release --locked ) || die "Torii apps build failed"
 install -Dm755 "$ROOT/cache/cargo-target/release/ezcmd" "$WORK/apps-root/usr/lib/torii/ezcmd-app"
+install -Dm755 "$ROOT/cache/cargo-target/release/prism" "$WORK/apps-root/usr/local/bin/prism"
 
 # ---------- 1. bootstrap ----------------------------------------------------
 log "Bootstrapping Debian $SUITE ($ARCH)"

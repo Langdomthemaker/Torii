@@ -10,6 +10,8 @@ libadwaita-1-0               # EZCMD app look (libadwaita, also already present)
 brightnessctl                # laptop brightness keys (stock Hyprland binds them)
 playerctl                    # media keys: play/pause/next (stock Hyprland binds them)
 swaybg                       # wallpaper (tiny, works on any Wayland WM)
+libmpv2                      # Prism video wallpapers: mpv's library for mpvpaper (compiled by the build)
+ffmpeg                       # Prism: video thumbnails (its libraries already come with libmpv2)
 xwayland                     # runs older X11 apps + many games
 foot                         # tiny, fast terminal
 # rofi 2.x (app launcher, Super+R) is compiled by the build (Debian's is X11-only); its libraries:

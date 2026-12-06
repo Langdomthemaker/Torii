@@ -24,7 +24,8 @@ $SUDO "$ENGINE" run --rm "${TTY[@]}" --privileged \
       ca-certificates curl xz-utils dosfstools mtools \
       meson ninja-build gcc pkg-config flex bison libglib2.0-dev libgdk-pixbuf-2.0-dev \
       libcairo2-dev libpango1.0-dev libxkbcommon-dev libwayland-dev wayland-protocols \
-      cargo rustc libgtk-4-dev libadwaita-1-dev   # rofi 2.x, then Torii apps (Rust)
+      libmpv-dev libegl-dev \
+      cargo rustc libgtk-4-dev libadwaita-1-dev   # rofi 2.x, mpvpaper, Torii apps (Rust)
     rc=0; ./build/build-iso.sh || rc=$?
     # hand output back to you, not root; -xdev so a leftover /dev bind mount is never touched
     find out work cache -xdev -exec chown -h "$HOST_ID" {} + 2>/dev/null || true

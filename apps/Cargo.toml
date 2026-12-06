@@ -1,6 +1,6 @@
 # All Torii apps build as one Rust workspace (one lockfile, one shared build cache)
 [workspace]
-members = ["ezcmd"]
+members = ["ezcmd", "prism"]
 resolver = "3"      # picks crate versions that still build on Debian 13's rustc
 
 [profile.release]

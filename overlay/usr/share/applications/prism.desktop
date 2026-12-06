@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Prism
+GenericName=Wallpapers
+Comment=Pictures and live video wallpapers
+Exec=prism
+Icon=preferences-desktop-wallpaper
+Terminal=false
+Categories=Settings;DesktopSettings;
+Keywords=wallpaper;background;live;video;desktop;
