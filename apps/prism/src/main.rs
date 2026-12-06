@@ -205,6 +205,11 @@ fn swaybg(file: &str, fill: bool) {
 
 /// Show the saved wallpaper. Videos get a still frame underneath (no black flash, and it stays while paused).
 fn apply(s: &Settings) {
+    // one apply at a time: login's --restore and fast clicks can overlap, and each would start its own renderers
+    let _lock = std::fs::File::create(cache().join("apply.lock")).inspect(|f| {
+        use std::os::fd::AsRawFd;
+        unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_EX) };
+    });
     let cur = s.current.as_ref().filter(|p| p.exists());
     match cur.and_then(|p| kind(p).map(|k| (p, k))) {
         Some((p, Kind::Image)) => {
