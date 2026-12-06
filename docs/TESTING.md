@@ -8,7 +8,7 @@
 
 ## 2. Does it boot? (QEMU first, then real hardware)
 - [x] UEFI boot with Secure Boot ON (OVMF + Microsoft keys): shim -> systemd-boot menu -> kernel
-- [ ] Secure Boot live session reaches the desktop
+- [x] Secure Boot live session reaches the desktop (firmware boot, OVMF + Microsoft keys, 2026-12-06)
 - [x] UEFI boot (OVMF, Limine era) reaches the live desktop
 - [ ] "safe graphics" and "load into RAM" entries work
 - [x] Live user lands on the desktop without a login prompt (needed `user-setup` + `nox11autologin`)
@@ -22,6 +22,8 @@
 
 ## 3. Does it install?
 - [ ] Calamares launches and is branded Torii (if it falls back to Debian branding, check `/etc/calamares/settings.conf`)
+  (2026-12-06: Debian's launcher could NOT open it on Hyprland (needs xhost/X11); fixed with `torii-install`
+  + qt6-wayland; branding confirmed "Welcome to the Torii 0.1 installer". Full GUI install still to do.)
 - [x] Scripted install (same steps as Calamares) in a UEFI VM: EFI partition at /boot (2 GB, FAT), btrfs @, @home, @snapshots, @log, @cache (Limine era)
 - [x] Installed system boots to login, no failed units, ufw + AppArmor on, snapshots + time machine entries appear (Limine era)
 - [x] Same with Secure Boot ON: systemd-boot menu (Torii, safe kernel, time machine), lockdown = integrity, DoT DNS, apt pre/post snapshots (2026-12-06)

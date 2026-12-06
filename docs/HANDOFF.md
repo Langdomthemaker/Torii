@@ -74,4 +74,8 @@ errors, lid + Print binds registered, Dolphin/grim/slurp present. Test scripts: 
    With isn't empty off-Plasma) and "whatever screenshotter" -> grim + slurp + wl-clipboard (Print = area to
    clipboard, Shift+Print = full screen to ~/Pictures/Screenshots). NOT chosen: notifications (mako),
    pavucontrol/blueman, xdg-desktop-portal-gtk. Spectacle is `kde-spectacle` in Debian (+54 MB) if wanted.
-8. Then: Calamares GUI install test, NVIDIA MOK flow on real hardware, boot-time measurement, docs.
+8. Calamares GUI test IN PROGRESS (cb15676): live GUI test found + fixed: installer couldn't open on
+   Hyprland (now `torii-install`, qt6-wayland live-only, autostarts in the live session, floats), broken SVG
+   icons everywhere (librsvg2-common was missing), no emoji font (fonts-noto-color-emoji). Drive the VM with
+   `~/.cache/torii-vm/qmp.py` (screendump/keys/click; type slowly, the emulated VM autorepeats).
+   Then: rest of the Calamares GUI install test, NVIDIA MOK flow on real hardware, boot-time measurement, docs.
