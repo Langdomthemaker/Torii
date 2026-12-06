@@ -16,13 +16,16 @@ TTY=(); [ -t 1 ] && TTY=(-it)
 
 $SUDO "$ENGINE" run --rm "${TTY[@]}" --privileged \
   -v "$ROOT":/torii -w /torii \
-  -e SQUASH_LEVEL="${SQUASH_LEVEL:-15}" \
+  -e SQUASH_LEVEL="${SQUASH_LEVEL:-15}" -e HOST_ID="$(id -u):$(id -g)" \
   docker.io/library/debian:trixie bash -c '
     set -e
     apt-get update
     apt-get install -y --no-install-recommends mmdebstrap squashfs-tools \
       grub-common grub-pc-bin grub-efi-amd64-bin xorriso mtools dosfstools \
       ca-certificates
-    ./build/build-iso.sh
+    rc=0; ./build/build-iso.sh || rc=$?
+    # hand output back to you, not root; -xdev so a leftover /dev bind mount is never touched
+    find out work -xdev -exec chown -h "$HOST_ID" {} + 2>/dev/null || true
+    exit $rc
   '
 echo "ISO is in $ROOT/out/"

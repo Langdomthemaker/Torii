@@ -76,9 +76,10 @@ Suites: ${SUITE}-security
 Components: $COMPONENTS
 Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
 EOF
-# Prefer newer kernel + Mesa + firmware from backports (needs to exist BEFORE the first install)
+# Prefer newer kernel + Mesa + firmware from backports (needs to exist BEFORE the first install).
+# Pins without an arch suffix only match amd64; Steam needs the same Mesa as :i386 too.
 cat > "$ROOTFS/etc/apt/preferences.d/torii-backports" <<EOF
-Package: linux-image-amd64 linux-headers-amd64 linux-image-* linux-headers-* linux-kbuild-* mesa-* libgl1-mesa-dri libglx-mesa0 libegl-mesa0 libgbm1 libvulkan1 firmware-*
+Package: linux-* mesa-* libgl1-mesa-dri libglx-mesa0 libegl-mesa0 libgbm1 libvulkan1 firmware-* mesa-*:i386 libgl1-mesa-dri:i386 libglx-mesa0:i386 libegl-mesa0:i386 libgbm1:i386 libvulkan1:i386
 Pin: release n=${SUITE}-backports
 Pin-Priority: 600
 
