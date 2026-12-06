@@ -1,0 +1,3 @@
+# Kill the biggest hog BEFORE the system freezes under memory pressure (zram makes the whole PC snappier).
+# -r 0: no periodic reports.  --avoid keeps the desktop and Steam alive if something else can be killed.
+EARLYOOM_ARGS="-r 0 -m 4 -s 10 --avoid '(^|/)(Hyprland|waybar|sddm|Xwayland|systemd|steam)$'"

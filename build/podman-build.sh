@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Build the Torii ISO inside a throwaway Debian trixie container.
+# Works from CachyOS/Arch/anything with podman (or docker). Needs root-ish container
+# privileges for mounts, so it uses sudo unless you are already root.
+#
+#   ./build/podman-build.sh            # full build -> out/torii-*.iso
+#   SQUASH_LEVEL=3 ./build/podman-build.sh   # quicker test build, bigger ISO
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ENGINE="${ENGINE:-$(command -v podman || command -v docker || true)}"
+[ -n "$ENGINE" ] || { echo "install podman (or docker) first" >&2; exit 1; }
+SUDO=""; [ "$(id -u)" -eq 0 ] || SUDO="sudo"
+TTY=(); [ -t 1 ] && TTY=(-it)
+
+$SUDO "$ENGINE" run --rm "${TTY[@]}" --privileged \
+  -v "$ROOT":/torii -w /torii \
+  -e SQUASH_LEVEL="${SQUASH_LEVEL:-15}" \
+  docker.io/library/debian:trixie bash -c '
+    set -e
+    apt-get update
+    apt-get install -y --no-install-recommends mmdebstrap squashfs-tools \
+      grub-common grub-pc-bin grub-efi-amd64-bin xorriso mtools dosfstools \
+      ca-certificates
+    ./build/build-iso.sh
+  '
+echo "ISO is in $ROOT/out/"

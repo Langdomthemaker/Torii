@@ -1,0 +1,4 @@
+Vendor: Torii
+Vendor-URL: https://www.debian.org/
+Bugs: debian-bts://bugs.debian.org
+Parent: Debian

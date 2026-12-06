@@ -1,0 +1,29 @@
+---
+componentName:  torii
+
+strings:
+    productName:         Torii
+    shortProductName:    Torii
+    version:             "0.1"
+    shortVersion:        "0.1"
+    versionedName:       Torii 0.1
+    shortVersionedName:  Torii 0.1
+    bootloaderEntryName: Torii
+    productUrl:          https://www.debian.org/
+    supportUrl:          https://www.debian.org/support
+    knownIssuesUrl:      https://www.debian.org/releases/stable/
+    releaseNotesUrl:     https://www.debian.org/releases/stable/releasenotes
+
+images:
+    productLogo:    "logo.png"
+    productIcon:    "logo.png"
+    productWelcome: "welcome.png"
+
+slideshow:      "show.qml"
+slideshowAPI:   1
+
+style:
+    sidebarBackground:    "#f6f4ef"
+    sidebarText:          "#2f3437"
+    sidebarTextSelect:    "#5f7f6f"
+    sidebarTextHighlight: "#c9d3d6"

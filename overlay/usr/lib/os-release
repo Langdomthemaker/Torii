@@ -1,0 +1,10 @@
+PRETTY_NAME="Torii 0.1"
+NAME="Torii"
+VERSION_ID="0.1"
+VERSION="0.1 (built on Debian 13 trixie)"
+VERSION_CODENAME=trixie
+ID=torii
+ID_LIKE=debian
+HOME_URL="https://www.debian.org/"
+LOGO=torii
+ANSI_COLOR="0;32"

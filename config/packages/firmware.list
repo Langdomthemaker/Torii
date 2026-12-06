@@ -1,0 +1,12 @@
+# Firmware + CPU microcode. Big on disk but nothing runs unless the hardware needs it.
+# Keep until we know your friend's laptop, then we can cut the ones it doesn't use.
+firmware-linux-free
+firmware-misc-nonfree      # NVIDIA + misc chips
+firmware-amd-graphics      # AMD GPUs
+firmware-intel-graphics?   # Intel GPUs
+firmware-iwlwifi           # Intel WiFi (most laptops)
+firmware-realtek           # Realtek WiFi/ethernet
+firmware-atheros           # Atheros/Qualcomm WiFi
+firmware-sof-signed        # laptop speakers/mics on newer Intel/AMD
+intel-microcode            # CPU bug fixes (Intel)
+amd64-microcode            # CPU bug fixes (AMD)

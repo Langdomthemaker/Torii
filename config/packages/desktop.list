@@ -1,0 +1,16 @@
+# Desktop: Hyprland (animated tiling Wayland). Debian 13 only has it in trixie-backports,
+# so this list is installed with backports preferred (BACKPORTS_LISTS in distro.conf).
+hyprland                     # the window manager
+hypridle                     # screen off / lock when idle
+hyprlock                     # lock screen
+xdg-desktop-portal-hyprland  # screen sharing, file pickers
+swaybg                       # wallpaper (tiny, works on any Wayland WM)
+xwayland                     # runs older X11 apps + many games
+foot                         # tiny, fast terminal
+fuzzel                       # app launcher (Super+D)
+waybar                       # top bar, holds the EZCMD button
+lxpolkit?                    # password pop-up when apps need admin (the installer needs it)
+sddm                         # login screen
+fonts-noto-core              # readable font
+fonts-font-awesome           # icons in the bar
+firefox-esr                  # web browser

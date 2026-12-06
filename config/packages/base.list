@@ -1,0 +1,36 @@
+# Core system: the bare minimum to boot, get online, update, and be safe.
+# "pkg?" = optional (skipped if this Debian version doesn't have it).
+# Installed WITHOUT Recommends, so nothing sneaks in.
+
+# --- boot ---
+linux-image-amd64         # the kernel (backports version, see build-iso.sh pin)
+initramfs-tools           # builds the early-boot image
+sudo                      # admin powers for the main user
+locales                   # language settings
+
+# --- shell (what EZCMD teaches) ---
+bash-completion           # Tab-completion
+nano                      # beginner text editor
+less                      # page through long output
+man-db                    # `man <command>` manuals
+fzf                       # EZCMD's searchable menu (it falls back to numbers without it)
+curl                      # download things from the terminal
+htop                      # live task manager in the terminal
+fastfetch?                # system info card (EZCMD has a lesson on it)
+
+# --- network, sound, bluetooth ---
+network-manager           # WiFi/ethernet; `nmcli` and `nmtui` to connect
+wpasupplicant             # WiFi security
+pipewire-audio            # sound (also handles game audio + mic)
+wireplumber               # pipewire's session manager
+bluez                     # bluetooth (controllers, headsets)
+
+# --- security ---
+ufw                       # firewall, blocks incoming by default
+apparmor                  # sandboxing for system programs
+unattended-upgrades       # installs security fixes automatically
+
+# --- speed ---
+zram-generator            # compressed swap in RAM, keeps things snappy
+earlyoom                  # kills the memory hog before the PC freezes
+power-profiles-daemon     # battery vs performance mode (laptops)

@@ -1,0 +1,7 @@
+* { font-family: "Noto Sans", "Font Awesome 6 Free"; font-size: 13px; border: none; }
+window#waybar { background: rgba(246, 244, 239, 0.94); color: #2f3437; border-bottom: 1px solid #d9d4c7; }
+#custom-ezcmd { background: #7f9c8e; color: #ffffff; font-weight: bold; padding: 0 12px; margin: 4px 6px; border-radius: 8px; }
+#custom-ezcmd:hover { background: #5f7f6f; }
+#workspaces button { color: #9aa1a3; padding: 0 8px; }
+#workspaces button.active { color: #2f3437; border-bottom: 2px solid #7f9c8e; }
+#clock, #network, #pulseaudio, #battery { padding: 0 10px; }

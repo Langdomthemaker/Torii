@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=EZCMD
+GenericName=Command cheat sheet
+Comment=Forgot a command? Tap here.
+Exec=ezcmd
+Icon=ezcmd
+Terminal=true
+Categories=System;Utility;
+Keywords=terminal;commands;help;cheatsheet;linux;

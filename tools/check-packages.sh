@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Pre-flight: does every package in config/packages/*.list exist in trixie (+contrib,
+# non-free, backports, i386)?  Takes about a minute, saves a failed 20-minute build.
+#   ./tools/check-packages.sh
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+. "$ROOT/config/distro.conf"
+ENGINE="${ENGINE:-$(command -v podman || command -v docker || true)}"
+[ -n "$ENGINE" ] || { echo "install podman (or docker) first" >&2; exit 1; }
+SUDO=""; [ "$(id -u)" -eq 0 ] || SUDO="sudo"
+
+$SUDO "$ENGINE" run --rm \
+  -v "$ROOT":/torii:ro -e SUITE="$SUITE" -e COMPONENTS="$COMPONENTS" -e LISTS="$PACKAGE_LISTS" \
+  docker.io/library/debian:trixie bash -c '
+    set -e
+    dpkg --add-architecture i386
+    rm -f /etc/apt/sources.list.d/*
+    cat > /etc/apt/sources.list.d/d.sources <<EOF
+Types: deb
+URIs: http://deb.debian.org/debian
+Suites: $SUITE $SUITE-updates $SUITE-backports
+Components: $COMPONENTS
+EOF
+    apt-get update -qq
+    rc=0
+    for l in $LISTS; do
+      echo "[$l]"
+      bash /torii/build/chroot-install.sh /torii/config/packages/$l.list no --check || rc=1
+    done
+    exit $rc
+  '

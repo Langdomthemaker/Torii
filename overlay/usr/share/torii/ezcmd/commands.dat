@@ -1,0 +1,51 @@
+# EZCMD command book.  One entry per line, fields separated by @@
+# level@@category@@command@@what it does@@picture it (memory trick)@@safe try-it (or - if best done live)
+# level: 1 = starter, 2 = builder, 3 = power move
+1@@Look around@@pwd@@Print Working Directory: tells you which folder you're standing in.@@The red "YOU ARE HERE" dot on a mall map.@@pwd
+1@@Look around@@ls@@List what's inside the current folder.@@Opening the fridge door and looking at the shelves.@@ls /usr
+1@@Look around@@ls -la@@List EVERYTHING (even hidden files) with sizes, owners and dates.@@The fridge again, but you check the back shelf and read every label.@@ls -la /etc | head -n 12
+1@@Look around@@cd <folder>@@Change Directory: walk into another folder.@@Stepping through a portal into another room. Your whole view changes.@@cd /tmp && pwd
+1@@Look around@@cd ..@@Go up one folder.@@One step back out of the room into the hallway.@@cd /usr/share && pwd && cd .. && pwd
+1@@Look around@@cd ~@@Jump straight back to your home folder from anywhere.@@The "go home" button on a game map.@@cd ~ && pwd
+2@@Look around@@tree -L 1 <folder>@@Draw a folder as a branching tree (1 level deep).@@A family tree, but for files.@@tree -L 1 /usr
+1@@Files@@mkdir <name>@@Make a new folder.@@Unfolding a fresh cardboard box and writing a label on it.@@mkdir -p /tmp/ezcmd-lab && ls -d /tmp/ezcmd-lab
+1@@Files@@touch <file>@@Create a new empty file.@@Slapping a blank sticky note on the desk.@@mkdir -p /tmp/ezcmd-lab && touch /tmp/ezcmd-lab/note.txt && ls /tmp/ezcmd-lab
+1@@Files@@cp <from> <to>@@Copy a file. The original stays put.@@A photocopier: you keep the paper AND get a twin.@@mkdir -p /tmp/ezcmd-lab && touch /tmp/ezcmd-lab/a && cp /tmp/ezcmd-lab/a /tmp/ezcmd-lab/b && ls /tmp/ezcmd-lab
+1@@Files@@mv <from> <to>@@Move a file, or rename it (same command, two jobs).@@Carrying a box to another room, or just slapping a new label on it.@@mkdir -p /tmp/ezcmd-lab && touch /tmp/ezcmd-lab/old && mv /tmp/ezcmd-lab/old /tmp/ezcmd-lab/new && ls /tmp/ezcmd-lab
+1@@Files@@rm <file>@@Delete a file FOR REAL. No trash can, no undo.@@A paper shredder. Powerful, so aim before you press.@@mkdir -p /tmp/ezcmd-lab && touch /tmp/ezcmd-lab/trash && rm /tmp/ezcmd-lab/trash && echo "gone forever"
+1@@Files@@cat <file>@@Print a whole file on screen.@@Lifting the lid off a box so you can read what's inside.@@cat /etc/os-release
+1@@Files@@head -n 5 <file>@@Show just the first few lines of a file.@@Peeking at the top card of the deck.@@head -n 5 /etc/os-release
+1@@Files@@less <file>@@Read a long file one page at a time. Press q to quit.@@Unrolling a scroll slowly. Space = next page, q = roll it back up.@@-
+1@@Files@@nano <file>@@A friendly text editor right in the terminal.@@A notepad. Ctrl+O saves, Ctrl+X leaves (the bottom bar tells you).@@-
+2@@Search@@grep <word> <file>@@Find lines that contain a word.@@A metal detector that beeps on every line with your word.@@grep NAME /etc/os-release
+2@@Search@@find <where> -name <name>@@Hunt for files by name.@@A search party sweeping every room for one name.@@find /etc -name 'os-release' 2>/dev/null
+2@@Search@@rg <word>@@Super-fast search through a whole folder of files.@@grep after three energy drinks.@@rg -l NAME /etc/os-release
+1@@Power moves@@sudo <command>@@Run something with admin powers (asks for your password).@@A master keycard. It opens every door, so scan it on purpose.@@-
+1@@Power moves@@man <command>@@Open the manual for any command. q to quit.@@The instruction booklet that came in the box.@@man ls | head -n 15
+1@@Power moves@@clear@@Wipe the screen clean (Ctrl+L does the same).@@Erasing the whiteboard. Your notes still exist in history.@@clear
+1@@Power moves@@Ctrl+C@@STOP whatever is running right now.@@The big red emergency button. Press it any time something goes weird.@@-
+1@@Power moves@@Tab key@@Start typing a name, press Tab, and the terminal finishes it.@@A cheat code: half a word in, the computer completes your sentence.@@-
+1@@Power moves@@Up arrow@@Bring back the last command you typed.@@The rewind button on a tape.@@-
+1@@Power moves@@history@@List the commands you've run before.@@A replay tape of everything you did.@@-
+2@@Power moves@@chmod +x <file>@@Make a file allowed to run as a program.@@Handing a file a permission slip to run.@@mkdir -p /tmp/ezcmd-lab && touch /tmp/ezcmd-lab/run.sh && chmod +x /tmp/ezcmd-lab/run.sh && ls -l /tmp/ezcmd-lab/run.sh
+2@@Power moves@@ls -l@@The long list: the first letters show who may read, write or run each file.@@Reading the lock-and-key labels on every door in a hallway.@@ls -l /etc/os-release
+1@@Your computer@@whoami@@Prints the name of the account you're using.@@Looking in the mirror.@@whoami
+1@@Your computer@@fastfetch@@A pretty summary card of your system (OS, CPU, RAM, GPU...).@@Your PC as a trading card with all its stats.@@fastfetch
+1@@Your computer@@htop@@Live view of what's running and what's eating CPU/RAM. q to quit.@@Your car's dashboard: engine temp, fuel, and who's hogging the gas.@@-
+1@@Your computer@@df -h@@How much disk space is used and free.@@The fuel gauge for your storage.@@df -h /
+1@@Your computer@@free -h@@How much memory (RAM) is used and free.@@How full the backpack is right now.@@free -h
+1@@Your computer@@uname -a@@Shows the kernel version, the engine under the hood.@@The engine's name tag.@@uname -a
+2@@Your computer@@lsblk@@List your drives and partitions.@@An X-ray of your storage drives.@@lsblk
+1@@Network@@ip -br a@@Show your network addresses in a short table.@@Your computer's home address on the network.@@ip -br a
+1@@Network@@ping <host>@@Check whether another machine answers (Ctrl+C to stop).@@Sonar: send a ping, listen for the echo.@@ping -c 3 1.1.1.1
+1@@Network@@nmcli device status@@Show your WiFi/ethernet connections.@@A control panel showing which cables and antennas are live.@@nmcli device status
+2@@Network@@ss -tuln@@Show which network "doors" (ports) are open on your machine.@@Walking the building and checking which doors are unlocked.@@ss -tuln
+3@@Network@@ssh <user>@<host>@@Log in to another computer's terminal over the network.@@A secret tunnel straight into someone else's control room (with permission!).@@-
+3@@Network@@sudo ufw status@@See what your firewall is doing.@@The bouncer at the club door: who gets in and who doesn't.@@-
+1@@Software@@sudo apt update@@Refresh the list of available software.@@Refreshing the store catalog so it shows today's stock.@@-
+1@@Software@@sudo apt install <name>@@Install a program.@@Ordering from the catalog. It arrives and unpacks itself.@@-
+1@@Software@@sudo apt upgrade@@Update everything you've installed.@@Taking your car in for its update service.@@-
+1@@Software@@apt search <word>@@Search the catalog for software.@@Browsing the store shelves for one word.@@apt search fastfetch 2>/dev/null | head -n 6
+1@@Torii@@ezcmd@@This! Your "I forgot the command" button.@@Your cheat-sheet scientist, always one click away.@@ezcmd --stats
+2@@Gaming@@gamemoderun %command%@@Steam launch option: tells the PC to prioritize the game.@@A turbo button for one game.@@-
+2@@Gaming@@mangohud %command%@@Steam launch option: shows FPS and temps on screen.@@A speedometer glued to the corner of your screen.@@-

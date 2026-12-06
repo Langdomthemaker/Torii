@@ -1,0 +1,11 @@
+# Only needed for the USB stick + installer.
+live-boot                 # boots the system from the USB
+live-config               # sets up the live user
+calamares                 # graphical installer
+calamares-settings-debian # its Debian defaults (we rebrand it)
+grub-efi-amd64-bin        # bootloader, UEFI
+grub-pc-bin               # bootloader, older BIOS
+efibootmgr                # UEFI boot entries
+cryptsetup                # optional disk encryption in the installer
+dosfstools                # EFI partition format
+e2fsprogs                 # ext4 format
