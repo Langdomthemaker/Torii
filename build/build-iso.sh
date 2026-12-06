@@ -64,6 +64,12 @@ tar -xf "$ROFI_TAR" -C "$WORK"
     -Dcheck=disabled -Dwindow=false >/dev/null &&
   ninja -C b >/dev/null && DESTDIR="$WORK/rofi-root" meson install -C b >/dev/null ) || die "rofi build failed"
 
+# Torii apps (Rust workspace in apps/), built with Debian's own toolchain; cache/ keeps crates + objects
+log "Building Torii apps"
+( cd "$ROOT/apps" && CARGO_HOME="$ROOT/cache/cargo" CARGO_TARGET_DIR="$ROOT/cache/cargo-target" \
+  cargo build --release --locked ) || die "Torii apps build failed"
+install -Dm755 "$ROOT/cache/cargo-target/release/ezcmd" "$WORK/apps-root/usr/lib/torii/ezcmd-app"
+
 # ---------- 1. bootstrap ----------------------------------------------------
 log "Bootstrapping Debian $SUITE ($ARCH)"
 mmdebstrap --mode=root --variant=minbase --architectures="$ARCH" \
@@ -143,6 +149,7 @@ log "Copying overlay"
 # root:root, never the host user's uid: otherwise the first user on every install would own /etc and /usr
 cp -a --no-preserve=ownership "$ROOT/overlay/." "$ROOTFS/"
 cp -a --no-preserve=ownership "$WORK/rofi-root/." "$ROOTFS/"   # rofi 2.x built in step 0
+cp -a --no-preserve=ownership "$WORK/apps-root/." "$ROOTFS/"   # Torii apps built in step 0
 chmod 755 "$ROOTFS"/usr/local/bin/* 2>/dev/null || true
 # Limine for the installed system (the installer and torii-update use these)
 run_hooks post

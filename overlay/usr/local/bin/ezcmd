@@ -7,10 +7,10 @@ if [ "${1:-}" = --welcome ]; then   # first login only (Hyprland autostart)
   m="${XDG_STATE_HOME:-$HOME/.local/state}/torii/welcomed"
   [ -e "$m" ] && exit 0
   mkdir -p "${m%/*}" && touch "$m"
-  exec python3 /usr/share/torii/ezcmd/ezcmd-app.py
+  exec /usr/lib/torii/ezcmd-app
 fi
 if [ "${1:-}" = --cli ]; then shift; exec /usr/share/torii/ezcmd/ezcmd-cli "$@"; fi
 if [ $# -eq 0 ] && [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]; then
-  exec python3 /usr/share/torii/ezcmd/ezcmd-app.py
+  exec /usr/lib/torii/ezcmd-app
 fi
 exec /usr/share/torii/ezcmd/ezcmd-cli "$@"
