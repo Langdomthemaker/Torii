@@ -1,0 +1,19 @@
+#!/bin/sh
+# torii-dns: encrypted DNS on/off. "off" is only for Wi-Fi login pages (hotels, airports, trains).
+#   torii-dns          show the state     torii-dns off    plain DNS until "on" or a restart
+#   torii-dns on       back to encrypted
+set -e
+case "${1:-}" in
+  off) [ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
+       mkdir -p /run/systemd/resolved.conf.d
+       printf '[Resolve]\nDNSOverTLS=no\nDomains=\n' > /run/systemd/resolved.conf.d/zz-torii-portal.conf
+       systemctl restart systemd-resolved
+       echo "Plain DNS for now (your network can see lookups). Log in to the Wi-Fi page, then: torii-dns on" ;;
+  on)  [ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
+       rm -f /run/systemd/resolved.conf.d/zz-torii-portal.conf
+       systemctl restart systemd-resolved
+       echo "Encrypted DNS is back on." ;;
+  "")  if [ -e /run/systemd/resolved.conf.d/zz-torii-portal.conf ]; then echo "DNS: plain (Wi-Fi login mode). Turn it back: torii-dns on"
+       else echo "DNS: encrypted (DNS-over-TLS to Quad9)"; fi ;;
+  *)   sed -n '2,4p' "$0"; exit 1 ;;
+esac

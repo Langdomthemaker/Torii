@@ -39,6 +39,7 @@
 1@@Network@@ip -br a@@Show your network addresses in a short table.@@Your computer's home address on the network.@@ip -br a
 1@@Network@@ping <host>@@Check whether another machine answers (Ctrl+C to stop).@@Sonar: send a ping, listen for the echo.@@ping -c 3 1.1.1.1
 1@@Network@@nmcli device status@@Show your WiFi/ethernet connections.@@A control panel showing which cables and antennas are live.@@nmcli device status
+2@@Network@@torii-dns off@@Hotel/airport Wi-Fi login page won't load? Encrypted DNS blocks it: turn it off, log in, then torii-dns on.@@Taking off your sunglasses to read the sign at the door, then putting them back on.@@torii-dns
 2@@Network@@ss -tuln@@Show which network "doors" (ports) are open on your machine.@@Walking the building and checking which doors are unlocked.@@ss -tuln
 3@@Network@@ssh <user>@<host>@@Log in to another computer's terminal over the network.@@A secret tunnel straight into someone else's control room (with permission!).@@-
 3@@Network@@sudo ufw status@@See what your firewall is doing.@@The bouncer at the club door: who gets in and who doesn't.@@-

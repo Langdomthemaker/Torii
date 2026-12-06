@@ -122,6 +122,8 @@ for L in $PACKAGE_LISTS; do
   log "Installing package list: $L (recommends: $recs${target:+, from $target})"
   cp "$f" "$ROOTFS/tmp/$L.list"
   inchroot env APT_TARGET="$target" bash /tmp/chroot-install.sh "/tmp/$L.list" "$recs"
+  # systemd-resolved swaps resolv.conf for a symlink to a stub that isn't running in the chroot
+  [ -L "$ROOTFS/etc/resolv.conf" ] && { rm -f "$ROOTFS/etc/resolv.conf"; cp /etc/resolv.conf "$ROOTFS/etc/resolv.conf"; }
 done
 
 # ---------- 4. pre-hooks, overlay, post-hooks -------------------------------
@@ -151,6 +153,7 @@ log "Cleaning chroot"
 inchroot apt-get clean
 rm -rf "$ROOTFS"/var/lib/apt/lists/* "$ROOTFS"/tmp/* "$ROOTFS"/var/cache/apt/*.bin
 rm -f "$ROOTFS/usr/sbin/policy-rc.d" "$ROOTFS/etc/resolv.conf"
+ln -s ../run/systemd/resolve/stub-resolv.conf "$ROOTFS/etc/resolv.conf"   # all DNS goes through systemd-resolved
 # dkms made a module-signing key during the build: never ship one private key to every install
 # (each machine makes its own on its next driver build)
 rm -f "$ROOTFS"/var/lib/dkms/mok.key "$ROOTFS"/var/lib/dkms/mok.pub

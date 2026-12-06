@@ -36,6 +36,7 @@ btrfs-progs               # the btrfs filesystem tools (snapshots, compression)
 snapper                   # automatic snapshots before every install/update; restore from the boot menu
 
 # --- speed ---
+systemd-resolved          # encrypted DNS (DNS-over-TLS to Quad9), see /etc/systemd/resolved.conf.d
 systemd-zram-generator    # compressed swap in RAM, keeps things snappy
 earlyoom                  # kills the memory hog before the PC freezes
 power-profiles-daemon     # battery vs performance mode (laptops)
