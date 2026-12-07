@@ -13,22 +13,19 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 const RICE: &str = "Make it yours";
+/// Ezcmd's own pieces; the shared Torii look comes from torii-kit.
 const CSS: &str = r#"
-/* Torii accent: the slate blue of the torii photo (sea + sky) */
-@define-color accent_bg_color #5e81ac;
-@define-color accent_color #4c6f99;
-@define-color accent_fg_color #ffffff;
-window { font-size: 11pt; }
-.cmd { font-family: monospace; font-size: 1.2em; font-weight: bold; }
-.levelpill { font-size: 0.8em; padding: 1px 8px; border-radius: 99px;
-        background: alpha(@accent_bg_color, 0.15); color: @accent_color; }
-.tried { color: @success_color; font-weight: bold; font-size: 0.85em; }
-.picture { font-style: italic; opacity: 0.85; }
-.output { font-family: monospace; font-size: 0.9em; padding: 10px;
-          background: alpha(@view_fg_color, 0.06); border-radius: 8px; }
-.cmdcard { padding: 16px 18px; }
-.rank { font-weight: bold; }
-.hero { font-size: 1.3em; font-weight: bold; }
+.cmd { font-family: monospace; font-size: 15px; font-weight: 600; }
+.levelpill { font-size: 12px; padding: 2px 8px; border-radius: 6px; font-weight: 500;
+        background: alpha(@accent_bg_color, 0.14); color: @accent_color; }
+.tried { color: @success_color; font-weight: 500; font-size: 13px; }
+.picture { opacity: 0.85; }
+.output { font-family: monospace; font-size: 13px; padding: 12px;
+          background: alpha(@window_fg_color, 0.05); border-radius: 8px; }
+.cmdcard { padding: 16px 20px; }
+.rank { font-weight: 600; }
+.hero { font-size: 20px; font-weight: 500; }
+.action { min-height: 36px; padding: 0 16px; border-radius: 10px; font-weight: 500; }
 "#;
 
 #[derive(Clone)]
@@ -195,13 +192,7 @@ fn main() -> glib::ExitCode {
 }
 
 fn build(app: &adw::Application) -> Rc<Ui> {
-    let prov = gtk::CssProvider::new();
-    prov.load_from_string(CSS);
-    gtk::style_context_add_provider_for_display(
-        &gtk::gdk::Display::default().expect("display"),
-        &prov,
-        gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
-    );
+    torii_kit::style(CSS);
     let entries = parse_entries(&std::fs::read_to_string(share().join("ezcmd/commands.dat")).unwrap_or_default());
     let mut cats: Vec<String> = Vec::new();
     for e in &entries {
@@ -375,7 +366,7 @@ fn cmd_card(ui: &Rc<Ui>, e: &Entry) -> gtk::Box {
     if e.tryit != "-" {
         let run = gtk::Button::builder()
             .label("Try it")
-            .css_classes(["suggested-action", "pill"])
+            .css_classes(["suggested-action", "action"])
             .tooltip_text(format!("Runs a safe example:  {}", e.tryit))
             .build();
         let (u, e2, out2, tried2) = (ui.clone(), e.clone(), out.clone(), tried.clone());
@@ -440,9 +431,9 @@ fn try_it(ui: &Rc<Ui>, e: &Entry, out: &gtk::Label, tried_label: &gtk::Label, bu
             let after = rank_for(tried_set().len());
             tried_label.set_visible(true);
             update_rank(&u);
-            toast(&u, &if after != before { format!("⭐ RANK UP: {after}!") } else { praise() });
+            toast(&u, &if after != before { format!("New rank: {after}") } else { praise() });
         } else {
-            toast(&u, "That one errored here. Errors are just feedback: try another!");
+            toast(&u, "That one failed here. The error above says why, and errors are how you learn");
         }
     });
 }
@@ -479,7 +470,7 @@ fn rice_card(title: &str, body: &str, button: Option<(&str, Box<dyn Fn() + 'stat
     card.append(&top);
     card.append(&gtk::Label::builder().label(body).xalign(0.0).wrap(true).use_markup(true).build());
     if let Some((label, action)) = button {
-        let b = gtk::Button::builder().label(label).css_classes(["suggested-action", "pill"]).halign(gtk::Align::End).build();
+        let b = gtk::Button::builder().label(label).css_classes(["suggested-action", "action"]).halign(gtk::Align::End).build();
         b.connect_clicked(move |_| action());
         card.append(&b);
     }
@@ -511,7 +502,7 @@ fn rice_cards(ui: &Rc<Ui>) -> Vec<gtk::Widget> {
         ),
         rice_card(
             "2 · Change the wallpaper",
-            "Decorii sets pictures <i>or</i> live video wallpapers, and pauses the videos while you game. \
+            "Decorii sets pictures or live video wallpapers, and pauses the videos while you game. \
              Your wallpapers live in <tt>~/Wallpapers</tt>.",
             Some(("Open Decorii", Box::new(|| spawn(&["decorii"])))),
             "image-x-generic-symbolic",
@@ -519,7 +510,7 @@ fn rice_cards(ui: &Rc<Ui>) -> Vec<gtk::Widget> {
         rice_card(
             "3 · Edit your desktop config",
             "Everything about the look lives in <tt>~/.config/hypr/hyprland.lua</tt>: gaps, colors, corners, blur, \
-             animations, keys. Change a number, save with <b>Ctrl+O</b>, and Hyprland updates <i>instantly</i>. \
+             animations, keys. Change a number, save with <b>Ctrl+O</b>, and Hyprland updates instantly. \
              Try <tt>rounding = 10</tt> → <tt>20</tt> first. The launcher's look is in <tt>~/.config/rofi/config.rasi</tt>.",
             Some((
                 "Open the config",

@@ -11,3 +11,4 @@ gtk = { package = "gtk4", version = "0.10", features = ["v4_14"] }          # De
 adw = { package = "libadwaita", version = "0.8", features = ["v1_5"] }      # Debian 13 ships libadwaita 1.7
 serde_json = "1"    # reads `hyprctl -j` (game mode)
 libc = "0.2"        # kill(): already pulled in by GTK
+torii-kit = { path = "../kit" }

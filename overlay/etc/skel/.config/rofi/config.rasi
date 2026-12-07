@@ -5,8 +5,11 @@ configuration {
     show-icons:         true;
     icon-theme:         "Adwaita";
     display-drun:       "Apps";
-    drun-display-format: "{name}";
-    font:               "Noto Sans Bold 12.5";
+    /* the app's name, then what it is in quiet text ("Mendii  Fix problems"), so new names still make sense */
+    drun-display-format: "{name}[  <span weight='light' alpha='55%'>{generic}</span>]";
+    /* typing "settings", "fix" or "undo" finds the app, not only its name */
+    drun-match-fields:  "name,generic,keywords,categories";
+    font:               "Noto Sans Medium 12.5";
     hover-select:       true;
     me-select-entry:    "";
     me-accept-entry:    "MousePrimary";

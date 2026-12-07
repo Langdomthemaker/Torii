@@ -55,6 +55,7 @@ dependencies = [
  "libadwaita",
  "libc",
  "serde_json",
+ "torii-kit",
 ]
 
 [[package]]
@@ -69,6 +70,7 @@ version = "0.2.0"
 dependencies = [
  "gtk4",
  "libadwaita",
+ "torii-kit",
 ]
 
 [[package]]
@@ -645,6 +647,7 @@ version = "0.1.0"
 dependencies = [
  "gtk4",
  "libadwaita",
+ "torii-kit",
 ]
 
 [[package]]

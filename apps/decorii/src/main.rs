@@ -19,12 +19,10 @@ const VIDEO_EXT: [&str; 4] = ["mp4", "webm", "mkv", "mov"];
 const IMAGE_EXT: [&str; 4] = ["jpg", "jpeg", "png", "webp"];
 // shortcut: fixed 30 fps cap for videos (saves GPU for games), make it a setting if anyone asks
 const FPS: u32 = 30;
+/// Decorii's own pieces; the shared Torii look comes from torii-kit.
 const CSS: &str = r#"
-@define-color accent_bg_color #5e81ac;
-@define-color accent_color #4c6f99;
-@define-color accent_fg_color #ffffff;
 .thumb { border-radius: 12px; }
-.badge { font-size: 0.8em; font-weight: bold; padding: 2px 8px; border-radius: 99px; margin: 8px;
+.badge { font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 6px; margin: 8px;
          background: alpha(black, 0.55); color: white; }
 .current { outline: 3px solid @accent_bg_color; outline-offset: 2px; border-radius: 12px; }
 "#;
@@ -402,9 +400,7 @@ fn apply_async(s: Settings, toasts: &adw::ToastOverlay, msg: &str) {
 }
 
 fn build(app: &adw::Application) {
-    let prov = gtk::CssProvider::new();
-    prov.load_from_string(CSS);
-    gtk::style_context_add_provider_for_display(&gtk::gdk::Display::default().expect("display"), &prov, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
+    torii_kit::style(CSS);
 
     let toasts = adw::ToastOverlay::new();
     let header = adw::HeaderBar::new();

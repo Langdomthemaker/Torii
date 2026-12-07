@@ -10,14 +10,13 @@ use gtk::{gio, glib};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+/// Storii's own pieces; the shared Torii look comes from torii-kit.
 const CSS: &str = r#"
-@define-color accent_bg_color #5e81ac;
-@define-color accent_color #4c6f99;
-@define-color accent_fg_color #ffffff;
-.appcard { padding: 12px 14px; }
-.source { font-size: 0.75em; font-weight: bold; padding: 1px 8px; border-radius: 99px;
-          background: alpha(@accent_bg_color, 0.15); color: @accent_color; }
-.shelf { font-size: 1.15em; font-weight: bold; margin-top: 10px; }
+.appcard { padding: 12px 16px; }
+.source { font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 6px;
+          background: alpha(@accent_bg_color, 0.14); color: @accent_color; }
+.shelf { font-size: 17px; font-weight: 500; margin-top: 12px; }
+.action { min-height: 36px; padding: 0 16px; border-radius: 10px; font-weight: 500; }
 "#;
 
 /// Home page shelves: AppStream IDs. Missing ones (catalog not fetched yet, app gone) are skipped.
@@ -205,9 +204,7 @@ fn main() -> glib::ExitCode {
 }
 
 fn build(app: &adw::Application) {
-    let prov = gtk::CssProvider::new();
-    prov.load_from_string(CSS);
-    gtk::style_context_add_provider_for_display(&gtk::gdk::Display::default().expect("display"), &prov, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
+    torii_kit::style(CSS);
 
     let search_entry = gtk::SearchEntry::builder().placeholder_text("Search apps and games").hexpand(true).build();
     let header = adw::HeaderBar::builder().title_widget(&search_entry).build();
@@ -270,7 +267,7 @@ fn show_home(ui: &std::rc::Rc<Ui>) {
             .title("Let's get the app lists")
             .description("Storii needs to download the list of apps once (Debian's and Flathub's). It asks for your password once.")
             .build();
-        let b = gtk::Button::builder().label("Get app lists").css_classes(["suggested-action", "pill"]).halign(gtk::Align::Center).build();
+        let b = gtk::Button::builder().label("Get app lists").css_classes(["suggested-action", "action"]).halign(gtk::Align::Center).build();
         let u = ui.clone();
         b.connect_clicked(move |b| do_refresh(&u, b));
         page.set_child(Some(&b));
@@ -351,7 +348,7 @@ fn show_details(ui: &std::rc::Rc<Ui>, app: &App) {
     };
     names.append(&gtk::Label::builder().label(&src).xalign(0.0).css_classes(["caption"]).build());
     top.append(&names);
-    let action = gtk::Button::builder().css_classes(["pill"]).valign(gtk::Align::Center).build();
+    let action = gtk::Button::builder().css_classes(["action"]).valign(gtk::Align::Center).build();
     top.append(&action);
     body.append(&top);
     if !full.description.is_empty() {
@@ -360,7 +357,7 @@ fn show_details(ui: &std::rc::Rc<Ui>, app: &App) {
 
     let set_state = |b: &gtk::Button, inst: bool| {
         b.set_label(if inst { "Remove" } else { "Install" });
-        b.set_css_classes(if inst { &["pill", "destructive-action"] } else { &["pill", "suggested-action"] });
+        b.set_css_classes(if inst { &["action", "destructive-action"] } else { &["action", "suggested-action"] });
         b.set_sensitive(true);
     };
     set_state(&action, installed(&full));
