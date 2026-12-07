@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Gamii
+GenericName=Game doctor
+Comment=Check your gaming setup and fix games that won't start
+Exec=gamii
+Icon=gamii
+Terminal=false
+Categories=Game;Utility;
+Keywords=games;steam;proton;fps;launch;options;nvidia;driver;mangohud;gamemode;

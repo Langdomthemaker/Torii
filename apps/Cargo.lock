@@ -144,6 +144,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "gamii"
+version = "0.1.0"
+dependencies = [
+ "gtk4",
+ "libadwaita",
+ "torii-kit",
+]
+
+[[package]]
 name = "gdk-pixbuf"
 version = "0.21.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
