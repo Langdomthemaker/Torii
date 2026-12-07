@@ -375,7 +375,7 @@ hl.window_rule({
 -- Wallpaper, password pop-ups for admin tasks, screen lock when idle
 hl.on("hyprland.start", function()
     hl.exec_cmd("swaybg -i /usr/share/torii/branding/wallpaper.jpg -m fill")
-    hl.exec_cmd("prism --restore")   -- the wallpaper picked in Prism (if any) replaces the default
+    hl.exec_cmd("decorii --restore")   -- the wallpaper picked in Decorii (if any) replaces the default
     hl.exec_cmd("lxpolkit")
     hl.exec_cmd([[sh -c '[ "$USER" = live ] || exec hypridle']])  -- no auto-lock on the live USB
     -- tty1 logs in by itself (no login screen), so the session starts locked: hyprlock is the password

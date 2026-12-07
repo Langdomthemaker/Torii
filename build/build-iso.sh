@@ -64,7 +64,7 @@ tar -xf "$ROFI_TAR" -C "$WORK"
     -Dcheck=disabled -Dwindow=false >/dev/null &&
   ninja -C b >/dev/null && DESTDIR="$WORK/rofi-root" meson install -C b >/dev/null ) || die "rofi build failed"
 
-# mpvpaper (video wallpapers for Prism; not in Debian): pinned tag, checksum-verified
+# mpvpaper (video wallpapers for Decorii; not in Debian): pinned tag, checksum-verified
 MPVP_TAR="$ROOT/cache/mpvpaper-$MPVPAPER_VERSION.tar.gz"
 log "Building mpvpaper $MPVPAPER_VERSION"
 if [ ! -f "$MPVP_TAR" ]; then
@@ -81,7 +81,7 @@ log "Building Torii apps"
 ( cd "$ROOT/apps" && CARGO_HOME="$ROOT/cache/cargo" CARGO_TARGET_DIR="$ROOT/cache/cargo-target" \
   cargo build --release --locked ) || die "Torii apps build failed"
 install -Dm755 "$ROOT/cache/cargo-target/release/ezcmd" "$WORK/apps-root/usr/lib/torii/ezcmd-app"
-install -Dm755 "$ROOT/cache/cargo-target/release/prism" "$WORK/apps-root/usr/local/bin/prism"
+install -Dm755 "$ROOT/cache/cargo-target/release/decorii" "$WORK/apps-root/usr/local/bin/decorii"
 install -Dm755 "$ROOT/cache/cargo-target/release/storii" "$WORK/apps-root/usr/local/bin/storii"
 install -Dm755 "$ROOT/cache/cargo-target/release/torii-setup" "$WORK/apps-root/usr/local/bin/torii-setup"
 

@@ -1,5 +1,5 @@
 [package]
-name = "prism"
+name = "decorii"
 version = "0.2.0"
 edition = "2021"
 rust-version = "1.85"      # Debian 13's rustc: the build compiles with Debian's toolchain

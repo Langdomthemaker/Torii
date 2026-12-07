@@ -511,9 +511,9 @@ fn rice_cards(ui: &Rc<Ui>) -> Vec<gtk::Widget> {
         ),
         rice_card(
             "2 · Change the wallpaper",
-            "Prism sets pictures <i>or</i> live video wallpapers, and pauses the videos while you game. \
+            "Decorii sets pictures <i>or</i> live video wallpapers, and pauses the videos while you game. \
              Your wallpapers live in <tt>~/Wallpapers</tt>.",
-            Some(("Open Prism", Box::new(|| spawn(&["prism"])))),
+            Some(("Open Decorii", Box::new(|| spawn(&["decorii"])))),
             "image-x-generic-symbolic",
         ),
         rice_card(

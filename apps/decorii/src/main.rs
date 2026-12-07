@@ -1,9 +1,9 @@
-//! Prism: Torii's wallpaper app. Pictures (swaybg) and live videos (mpvpaper) from ~/Wallpapers.
+//! Decorii: Torii's wallpaper app. Pictures (swaybg) and live videos (mpvpaper) from ~/Wallpapers.
 //!
-//!   prism              open the picker (it closes fully when you close it; wallpapers keep running)
-//!   prism --restore    put the saved wallpaper back (Hyprland runs this at login)
-//!   prism --stop       back to the Torii wallpaper
-//!   prism --gamewatch  pause live wallpapers while a game is on screen (Prism starts this itself)
+//!   decorii            open the picker (it closes fully when you close it; wallpapers keep running)
+//!   decorii --restore  put the saved wallpaper back (Hyprland runs this at login)
+//!   decorii --stop     back to the Torii wallpaper
+//!   decorii --gamewatch pause live wallpapers while a game is on screen (Decorii starts this itself)
 //!
 //! GTK4 + libadwaita, limited to what Debian 13 ships (GTK 4.18, libadwaita 1.7).
 
@@ -34,13 +34,13 @@ fn home() -> PathBuf {
     std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| "/tmp".into())
 }
 fn wallpapers() -> PathBuf {
-    std::env::var_os("PRISM_WALLPAPERS").map(PathBuf::from).unwrap_or_else(|| home().join("Wallpapers"))
+    std::env::var_os("DECORII_WALLPAPERS").map(PathBuf::from).unwrap_or_else(|| home().join("Wallpapers"))
 }
 fn config_file() -> PathBuf {
-    std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|| home().join(".config")).join("prism/settings")
+    std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|| home().join(".config")).join("decorii/settings")
 }
 fn cache() -> PathBuf {
-    let d = std::env::var_os("XDG_CACHE_HOME").map(PathBuf::from).unwrap_or_else(|| home().join(".cache")).join("prism");
+    let d = std::env::var_os("XDG_CACHE_HOME").map(PathBuf::from).unwrap_or_else(|| home().join(".cache")).join("decorii");
     let _ = std::fs::create_dir_all(&d);
     d
 }
@@ -143,7 +143,7 @@ fn frame(p: &Path, width: u32) -> Option<PathBuf> {
 }
 
 // ---------- renderers ----------
-/// Start a program in its own process group so it outlives Prism; low priority (games first).
+/// Start a program in its own process group so it outlives Decorii; low priority (games first).
 fn launch(argv: &[&str]) {
     use std::os::unix::process::CommandExt;
     let mut c = Command::new("nice");
@@ -244,7 +244,7 @@ fn gamewatch_running() -> bool {
     std::fs::read_to_string(gamewatch_pidfile())
         .ok()
         .and_then(|s| s.trim().parse::<i32>().ok())
-        .is_some_and(|pid| std::fs::read_to_string(format!("/proc/{pid}/comm")).is_ok_and(|c| c.trim_end() == "prism"))
+        .is_some_and(|pid| std::fs::read_to_string(format!("/proc/{pid}/comm")).is_ok_and(|c| c.trim_end() == "decorii"))
 }
 
 /// Steam/Proton/Wine/gamescope windows, plus common native games.
@@ -261,7 +261,7 @@ fn is_game(class: &str) -> bool {
 fn is_not_game(class: &str) -> bool {
     let c = class.to_ascii_lowercase();
     let apps = ["zen", "firefox", "chrom", "brave", "vivaldi", "mpv", "vlc", "celluloid", "kitty", "alacritty", "foot", "wezterm", "code",
-        "obsidian", "discord", "vesktop", "spotify", "prism", "ezcmd", "electron", "steamwebhelper", "nautilus", "dolphin", "thunar",
+        "obsidian", "discord", "vesktop", "spotify", "decorii", "prismlauncher", "ezcmd", "electron", "steamwebhelper", "nautilus", "dolphin", "thunar",
         "imv", "feh", "loupe", "okular", "evince", "libreoffice"];
     c.ends_with("steam") || apps.iter().any(|a| c.contains(a))
 }
@@ -358,7 +358,7 @@ fn gamewatch() {
 fn main() -> glib::ExitCode {
     match std::env::args().nth(1).as_deref() {
         Some("--restore") => {
-            // nothing chosen in Prism yet: leave the wallpaper from hyprland.lua alone
+            // nothing chosen in Decorii yet: leave the wallpaper from hyprland.lua alone
             let s = Settings::load();
             if s.current.is_some() {
                 apply(&s);
@@ -378,7 +378,7 @@ fn main() -> glib::ExitCode {
         }
         _ => {}
     }
-    let app = adw::Application::builder().application_id("org.torii.Prism").build();
+    let app = adw::Application::builder().application_id("org.torii.Decorii").build();
     app.connect_activate(|app| {
         if let Some(w) = app.active_window() {
             w.present();
@@ -456,7 +456,7 @@ fn build(app: &adw::Application) {
     body.append(&header);
     body.append(&stack);
     toasts.set_child(Some(&body));
-    let win = adw::ApplicationWindow::builder().application(app).title("Prism").default_width(980).default_height(640).content(&toasts).build();
+    let win = adw::ApplicationWindow::builder().application(app).title("Decorii").default_width(980).default_height(640).content(&toasts).build();
 
     // (re)fill the grid from ~/Wallpapers
     let refill: std::rc::Rc<dyn Fn()> = {
