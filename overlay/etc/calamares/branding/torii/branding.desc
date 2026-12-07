@@ -23,7 +23,8 @@ slideshow:      "show.qml"
 slideshowAPI:   1
 
 style:
-    sidebarBackground:    "#f6f4ef"
-    sidebarText:          "#2f3437"
-    sidebarTextSelect:    "#5f7f6f"
-    sidebarTextHighlight: "#c9d3d6"
+    # Calamares 3.3 key names (the old sidebarText* keys are silently ignored)
+    SidebarBackground:        "#f6f4ef"
+    SidebarText:              "#2f3437"
+    SidebarTextCurrent:       "#f6f4ef"
+    SidebarBackgroundCurrent: "#5f7f6f"
