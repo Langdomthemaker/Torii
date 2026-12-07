@@ -79,3 +79,13 @@ errors, lid + Print binds registered, Dolphin/grim/slurp present. Test scripts: 
    icons everywhere (librsvg2-common was missing), no emoji font (fonts-noto-color-emoji). Drive the VM with
    `~/.cache/torii-vm/qmp.py` (screendump/keys/click; type slowly, the emulated VM autorepeats).
    Then: rest of the Calamares GUI install test, NVIDIA MOK flow on real hardware, boot-time measurement, docs.
+   2026-12-07 GUI install found 5 install-blockers (the scripted test had dodged them), all fixed:
+   every password failed (no cracklib list -> `dictcheck=0`), sidebar unreadable (3.3 renamed the style
+   keys), `@@ROOT@@` -> `${ROOT}` (3.3), squashfs-tools missing (unpackfs; approved, live-only + removed
+   after install), packages.conf removed 5 packages the ISO never had (apt exit 100; build now checks).
+   Slideshow keys fixed (Super+Q terminal, Super+F1 EZCMD). Strong-password check left ON (pwquality,
+   >= 6 chars, not too simple).
+   VM driving: `~/.cache/torii-vm/cal/run.sh fresh|disk`. The emulated VM's key repeat garbles typing:
+   first run `hyprctl eval 'hl.config({ input = { repeat_delay = 30000 } })'` in the VM, or serve a
+   script from the host (`python3 -m http.server --bind 127.0.0.1`, VM: `curl 10.0.2.2:PORT/f | sh`).
+   A failed Calamares run leaves the target mounted (Erase disk disappears): `umount -R /tmp/calamares-root-*`.
