@@ -7,8 +7,10 @@ QGROUP=""
 SPACE_LIMIT="0.5"
 FREE_LIMIT="0.2"
 ALLOW_USERS=""
-ALLOW_GROUPS=""
-SYNC_ACL="no"
+# Torii: admins (sudo group) can list snapshots without a password (Memorii); SYNC_ACL gives that
+# group read access to /.snapshots
+ALLOW_GROUPS="sudo"
+SYNC_ACL="yes"
 BACKGROUND_COMPARISON="yes"
 NUMBER_CLEANUP="yes"
 NUMBER_MIN_AGE="1800"

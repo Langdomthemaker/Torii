@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Memorii
+GenericName=Time machine
+Comment=Go back to how your system was before an install or update
+Exec=memorii
+Icon=memorii
+Terminal=false
+Categories=System;Utility;
+Keywords=undo;restore;snapshot;backup;time;machine;rollback;broken;update;
