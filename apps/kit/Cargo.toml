@@ -1,0 +1,11 @@
+[package]
+name = "torii-kit"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "Shared look and helpers for Torii's apps (one style, one place)"
+license = "MIT"
+
+[dependencies]
+gtk = { package = "gtk4", version = "0.10", features = ["v4_14"] }
+adw = { package = "libadwaita", version = "0.8", features = ["v1_5"] }

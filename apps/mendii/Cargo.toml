@@ -1,0 +1,12 @@
+[package]
+name = "mendii"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"      # Debian 13's rustc: the build compiles with Debian's toolchain
+description = "Torii's fix-it app: finds common problems, fixes them, and shows the commands it used"
+license = "MIT"
+
+[dependencies]
+gtk = { package = "gtk4", version = "0.10", features = ["v4_14"] }
+adw = { package = "libadwaita", version = "0.8", features = ["v1_5"] }
+torii-kit = { path = "../kit" }

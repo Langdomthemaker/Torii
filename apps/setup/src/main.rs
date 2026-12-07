@@ -31,30 +31,14 @@ const APPS: [(&str, &str, &str); 6] = [
 // Design: unslop pass (github.com/heydamir/unslop, CC BY 4.0 by Damir Sokolovsky). Direction: dawn at the sea
 // torii: an "ink" neutral ramp, Torii's slate accent, one rich moment per screen (the photo on Hello, real
 // desktop previews on Look), the gate mark + step count as the signature. 4px grid, weights 400-500.
+/// Setup's own pieces; the shared Torii look comes from torii-kit.
 const CSS: &str = r#"
-@define-color accent_bg_color #4c6f99;
-@define-color accent_color #3f5f86;
-@define-color accent_fg_color #ffffff;
-@define-color window_bg_color #f5f7fa;
-@define-color window_fg_color #111827;
-@define-color view_bg_color #ffffff;
-@define-color card_bg_color #ffffff;
 .step { font-size: 13px; color: alpha(@window_fg_color, 0.56); font-feature-settings: "tnum"; }
-.page-title { font-size: 32px; font-weight: 500; }
-.lead { font-size: 17px; color: alpha(@window_fg_color, 0.68); }
-.fine { font-size: 13px; color: alpha(@window_fg_color, 0.58); }
 .wordmark { font-size: 17px; font-weight: 500; color: #111827; }
 .greeting { font-size: 72px; font-weight: 400; letter-spacing: -0.03em; color: #0b0d14; }
 .hero-lead { font-size: 19px; color: rgba(11, 13, 20, 0.72); }
-.primary { min-height: 44px; min-width: 176px; padding: 0 20px; border-radius: 10px; font-weight: 500; font-size: 15px; }
-.secondary { min-height: 44px; padding: 0 20px; border-radius: 10px; font-weight: 500; font-size: 15px;
-             background: alpha(@window_fg_color, 0.04); box-shadow: inset 0 0 0 1px alpha(@window_fg_color, 0.08); }
-.secondary:hover { background: alpha(@window_fg_color, 0.08); }
-.text-btn { font-size: 14px; font-weight: 500; color: @accent_color; padding: 4px 8px; min-height: 0; }
 .avatar-btn avatar { background-image: none; background-color: alpha(@accent_bg_color, 0.16); color: @accent_color; }
 .avatar-btn { padding: 0; border-radius: 999px; background: none; box-shadow: none; }
-.keycap { font-family: monospace; font-size: 12px; padding: 2px 8px; border-radius: 6px; background: @card_bg_color;
-          box-shadow: inset 0 -1px 0 alpha(@window_fg_color, 0.14), 0 0 0 1px alpha(@window_fg_color, 0.08); }
 .look { padding: 8px; border-radius: 20px; background: none; box-shadow: none; }
 .look:hover { background: alpha(@window_fg_color, 0.04); }
 .look:checked { background: none; box-shadow: inset 0 0 0 2px @accent_bg_color; }
@@ -66,17 +50,6 @@ const CSS: &str = r#"
 .mini-line { min-height: 6px; border-radius: 3px; background: rgba(17, 24, 39, 0.14); }
 .mini-win.dark .mini-line { background: rgba(255, 255, 255, 0.16); }
 .mini-line.short { margin-right: 36px; }
-.error { color: @error_color; font-size: 13px; }
-"#;
-
-/// Dark look: the same roles from the dark "ink" ramp; swapped in when Dark is picked.
-const CSS_DARK: &str = r#"
-@define-color accent_color #9db8db;
-@define-color window_bg_color #0b0d14;
-@define-color window_fg_color #eef0f5;
-@define-color view_bg_color #11141c;
-@define-color card_bg_color #11141c;
-.mark { filter: invert(1); }
 "#;
 
 #[derive(Default, Debug)]
@@ -90,7 +63,6 @@ struct Answers {
     apps: Vec<String>,
 }
 
-/// Account name from a full name: first word, lowercase, a-z/0-9 only ("Álex Smith" -> "lex" is fine to edit).
 /// Latin letters with marks -> plain ASCII, so "José" -> "jose" and "Çağrı" -> "cagri" (not "jos", "ar").
 fn plain(c: char) -> Option<&'static str> {
     Some(match c.to_lowercase().next()? {
@@ -248,24 +220,10 @@ fn run_apply(input: String) -> Result<(), String> {
 }
 
 // ---------- UI ----------
-fn label(text: &str, class: &str) -> gtk::Label {
-    let l = gtk::Label::builder().label(text).wrap(true).justify(gtk::Justification::Center).build();
-    if !class.is_empty() {
-        l.add_css_class(class);
-    }
-    l
-}
+use torii_kit::{keycaps, label};
 
-/// A content page: title, one line under it, then the page's own content. Same rhythm on every step.
 fn page(title: &str, lead: &gtk::Label, content: &gtk::Widget) -> gtk::Widget {
-    let b = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(8).valign(gtk::Align::Center).margin_top(32).margin_bottom(32).build();
-    b.append(&label(title, "page-title"));
-    lead.set_max_width_chars(48);
-    b.append(lead);
-    content.set_margin_top(32);
-    b.append(content);
-    let clamp = adw::Clamp::builder().maximum_size(480).child(&b).margin_start(24).margin_end(24).build();
-    gtk::ScrolledWindow::builder().child(&clamp).hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).build().upcast()
+    torii_kit::page(title, lead, content, 480)
 }
 
 fn lead(text: &str) -> gtk::Label {
@@ -275,14 +233,6 @@ fn lead(text: &str) -> gtk::Label {
 /// The Torii photo, cropped to fill whatever size it gets.
 fn photo() -> gtk::Picture {
     gtk::Picture::builder().file(&gio::File::for_path(WALLPAPER)).content_fit(gtk::ContentFit::Cover).can_shrink(true).build()
-}
-
-fn keycaps(keys: &[&str]) -> gtk::Box {
-    let b = gtk::Box::builder().spacing(4).halign(gtk::Align::End).build();
-    for k in keys {
-        b.append(&label(k, "keycap"));
-    }
-    b
 }
 
 struct Ui {
@@ -355,21 +305,8 @@ fn main() -> glib::ExitCode {
 const GREETINGS: [&str; 10] = ["Hello", "Hola", "Bonjour", "Merhaba", "Hallo", "Ciao", "Olá", "Привет", "Γεια σου", "Hej"];
 
 fn build(app: &adw::Application) {
-    let display = gdk::Display::default().expect("display");
-    let prov = gtk::CssProvider::new();
-    prov.load_from_string(CSS);
-    gtk::style_context_add_provider_for_display(&display, &prov, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
-    let dark = gtk::CssProvider::new();
-    dark.load_from_string(CSS_DARK);
-    let sm = adw::StyleManager::default();
-    sm.set_color_scheme(adw::ColorScheme::ForceLight);
-    sm.connect_dark_notify(move |sm| {
-        if sm.is_dark() {
-            gtk::style_context_add_provider_for_display(&display, &dark, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
-        } else {
-            gtk::style_context_remove_provider_for_display(&display, &dark);
-        }
-    });
+    torii_kit::style(CSS);
+    adw::StyleManager::default().set_color_scheme(adw::ColorScheme::ForceLight);
 
     let stack = gtk::Stack::builder().transition_type(gtk::StackTransitionType::SlideLeft).transition_duration(400).vexpand(true).build();
     // signature: the gate mark and where you are, top left on every step
