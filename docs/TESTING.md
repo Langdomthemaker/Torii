@@ -34,6 +34,16 @@
 - [ ] Time machine: install something, reboot into the earlier snapshot, it's gone; `@broken-before-N` exists
 - [ ] `torii-update` runs clean; `torii-drivers` explains the hardware
 
+## 3b. First boot (Torii Setup)
+- [ ] Live USB boots straight into Hyprland (no login screen), installer opens
+- [ ] Installer has no Users page; install finishes
+- [ ] First boot opens Torii Setup full screen (no login screen, no text flashing)
+- [ ] Wi-Fi page lists networks and connects (real laptop); with a cable it says "You're online"
+- [ ] Account: name -> account name fills in; bad names/passwords explained; photo shows in the circle
+- [ ] Look: light/dark previews live; apps chosen install in the background after setup (`systemctl status torii-setup-apps`)
+- [ ] "Start using Torii" lands on the desktop without a lock screen; next boot shows hyprlock with photo + name
+- [ ] After a reboot `id torii-setup` fails (account removed); `hostnamectl` shows `<user>-torii`
+
 ## 4. Daily-driver checks (use it as your main OS for a week)
 - [ ] Suspend/resume, lid close, brightness keys, WiFi, Bluetooth, audio (speakers + headphones + mic)
 - [ ] Steam installs, logs in, a Proton game runs; `mangohud` and `gamemoderun` launch options work

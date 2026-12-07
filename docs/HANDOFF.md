@@ -34,6 +34,24 @@ Test disk + firmware for reruns: `~/.cache/torii-vm/inst/` (serial.py + scripts 
 Prism restore + game mode stop/resume + --stop, apply lock (4 parallel restores = 1 renderer), no config
 errors, lid + Print binds registered, Dolphin/grim/slurp present. Test scripts: `~/.cache/torii-vm/live/`.
 
+## Torii Setup + no login manager (2026-12-07, fa69f39) — user's call
+User asked for an Apple-style first boot and NO SDDM ("log in automatically, hyprlock is the only
+password screen"). Design:
+- Installer (Calamares) has no Users page. torii-boot-install makes a system account `torii-setup`
+  (home /var/lib/torii-setup, hypr config -> /usr/share/torii/setup/hyprland.lua) and `torii-autologin
+  torii-setup` (getty@tty1 drop-in). /etc/profile.d/torii-session.sh execs start-hyprland on tty1.
+- That session runs `torii-setup` (apps/setup, Rust GTK4) full screen: Hello, Wi-Fi (nmcli), You (name,
+  account, password, photo), Look (light/dark), Apps (6 Flathub picks), All set.
+- "Start using Torii" -> pkexec /usr/lib/torii/torii-setup-apply (polkit rule 50-torii-setup: only the
+  setup account, plus NetworkManager without prompts). Password on stdin. Makes the user (old installer
+  groups), hostname `<user>-torii`, ~/.face (square crop; hyprlock rounds it), gsettings color-scheme,
+  queues apps for torii-setup-apps.service (retries until online), autologin -> new user, restarts tty1.
+- Desktop session starts locked (hyprlock --immediate-render) except once after setup
+  (~/.cache/torii-skip-lock). torii-setup-cleanup.service deletes the setup account on the next boot.
+- Live USB: same tty1 auto-login (drop-in written in post-10 for `live`; live-config has no getty step).
+- Tests: `tools/test-apps.sh -p torii-setup` (4 pass). Helper input checks tested with hostile input.
+  NOT yet tested in a VM: whole flow (build in progress at time of writing).
+
 ## Next, in order
 1. ~~Wire Rust EZCMD into the build~~ DONE (f048053): podman-build installs cargo/rustc/gtk/adw dev
    packages, build-iso.sh step 0 runs `cargo build --release --locked` (cache in `cache/cargo*`), installs
