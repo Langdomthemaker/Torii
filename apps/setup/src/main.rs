@@ -15,6 +15,7 @@ use std::rc::Rc;
 
 const APPLY: &str = "/usr/lib/torii/torii-setup-apply";
 const LOGO: &str = "/usr/share/torii/branding/logo.svg";
+const WALLPAPER: &str = "/usr/share/torii/branding/wallpaper.jpg";
 const PAGES: [&str; 6] = ["hello", "wifi", "you", "look", "apps", "done"];
 
 /// Apps page: (Flathub ID, name, what it is). Keep in sync with APPS in torii-setup-apply (it only takes these).
@@ -27,19 +28,55 @@ const APPS: [(&str, &str, &str); 6] = [
     ("org.videolan.VLC", "VLC", "Plays any video file"),
 ];
 
+// Design: unslop pass (github.com/heydamir/unslop, CC BY 4.0 by Damir Sokolovsky). Direction: dawn at the sea
+// torii: an "ink" neutral ramp, Torii's slate accent, one rich moment per screen (the photo on Hello, real
+// desktop previews on Look), the gate mark + step count as the signature. 4px grid, weights 400-500.
 const CSS: &str = r#"
-@define-color accent_bg_color #5e81ac;
-@define-color accent_color #4c6f99;
+@define-color accent_bg_color #4c6f99;
+@define-color accent_color #3f5f86;
 @define-color accent_fg_color #ffffff;
-.hello { font-size: 64px; font-weight: 300; }
-.dot { min-width: 8px; min-height: 8px; border-radius: 99px; background: alpha(currentColor, 0.2); }
-.dot.on { background: @accent_bg_color; }
-.pill-big { padding: 10px 36px; font-size: 1.1em; }
-.look { padding: 10px; border-radius: 14px; }
-.tile { min-width: 180px; min-height: 112px; border-radius: 10px; border: 1px solid alpha(black, 0.15); }
-.tile.light { background: linear-gradient(#f6f4ef, #dfe6ec); }
-.tile.dark { background: linear-gradient(#2e3440, #1d2128); }
-.error { color: @error_color; }
+@define-color window_bg_color #f5f7fa;
+@define-color window_fg_color #111827;
+@define-color view_bg_color #ffffff;
+@define-color card_bg_color #ffffff;
+.step { font-size: 13px; color: alpha(@window_fg_color, 0.56); font-feature-settings: "tnum"; }
+.page-title { font-size: 32px; font-weight: 500; }
+.lead { font-size: 17px; color: alpha(@window_fg_color, 0.68); }
+.fine { font-size: 13px; color: alpha(@window_fg_color, 0.58); }
+.wordmark { font-size: 17px; font-weight: 500; color: #111827; }
+.greeting { font-size: 72px; font-weight: 400; letter-spacing: -0.03em; color: #0b0d14; }
+.hero-lead { font-size: 19px; color: rgba(11, 13, 20, 0.72); }
+.primary { min-height: 44px; min-width: 176px; padding: 0 20px; border-radius: 10px; font-weight: 500; font-size: 15px; }
+.secondary { min-height: 44px; padding: 0 20px; border-radius: 10px; font-weight: 500; font-size: 15px;
+             background: alpha(@window_fg_color, 0.04); box-shadow: inset 0 0 0 1px alpha(@window_fg_color, 0.08); }
+.secondary:hover { background: alpha(@window_fg_color, 0.08); }
+.text-btn { font-size: 14px; font-weight: 500; color: @accent_color; padding: 4px 8px; min-height: 0; }
+.avatar-btn avatar { background-image: none; background-color: alpha(@accent_bg_color, 0.16); color: @accent_color; }
+.avatar-btn { padding: 0; border-radius: 999px; background: none; box-shadow: none; }
+.keycap { font-family: monospace; font-size: 12px; padding: 2px 8px; border-radius: 6px; background: @card_bg_color;
+          box-shadow: inset 0 -1px 0 alpha(@window_fg_color, 0.14), 0 0 0 1px alpha(@window_fg_color, 0.08); }
+.look { padding: 8px; border-radius: 20px; background: none; box-shadow: none; }
+.look:hover { background: alpha(@window_fg_color, 0.04); }
+.look:checked { background: none; box-shadow: inset 0 0 0 2px @accent_bg_color; }
+.preview { border-radius: 12px; background-image: url("file:///usr/share/torii/branding/wallpaper.jpg"); background-size: cover; background-position: center; }
+.mini-win { border-radius: 6px; background: #ffffff; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); }
+.mini-win.dark { background: #1c1f26; }
+.mini-bar { min-height: 12px; border-radius: 6px 6px 0 0; background: rgba(17, 24, 39, 0.06); }
+.mini-win.dark .mini-bar { background: rgba(255, 255, 255, 0.06); }
+.mini-line { min-height: 6px; border-radius: 3px; background: rgba(17, 24, 39, 0.14); }
+.mini-win.dark .mini-line { background: rgba(255, 255, 255, 0.16); }
+.mini-line.short { margin-right: 36px; }
+.error { color: @error_color; font-size: 13px; }
+"#;
+
+/// Dark look: the same roles from the dark "ink" ramp; swapped in when Dark is picked.
+const CSS_DARK: &str = r#"
+@define-color accent_color #9db8db;
+@define-color window_bg_color #0b0d14;
+@define-color window_fg_color #eef0f5;
+@define-color view_bg_color #11141c;
+@define-color card_bg_color #11141c;
+.mark { filter: invert(1); }
 "#;
 
 #[derive(Default, Debug)]
@@ -185,33 +222,45 @@ fn label(text: &str, class: &str) -> gtk::Label {
     l
 }
 
-/// A centered page: optional icon, title, subtitle, then the page's own content.
-fn page(icon: Option<&str>, title: &str, subtitle: &str, content: Option<&gtk::Widget>) -> gtk::Widget {
-    let b = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(14).valign(gtk::Align::Center).margin_top(24).margin_bottom(24).build();
-    if let Some(i) = icon {
-        b.append(&gtk::Image::builder().icon_name(i).pixel_size(64).css_classes(["dim-label"]).build());
-    }
-    b.append(&label(title, "title-1"));
-    if !subtitle.is_empty() {
-        b.append(&label(subtitle, "dim-label"));
-    }
-    if let Some(c) = content {
-        c.set_margin_top(16);
-        b.append(c);
-    }
-    let clamp = adw::Clamp::builder().maximum_size(560).child(&b).margin_start(24).margin_end(24).build();
+/// A content page: title, one line under it, then the page's own content. Same rhythm on every step.
+fn page(title: &str, lead: &gtk::Label, content: &gtk::Widget) -> gtk::Widget {
+    let b = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(8).valign(gtk::Align::Center).margin_top(32).margin_bottom(32).build();
+    b.append(&label(title, "page-title"));
+    lead.set_max_width_chars(48);
+    b.append(lead);
+    content.set_margin_top(32);
+    b.append(content);
+    let clamp = adw::Clamp::builder().maximum_size(480).child(&b).margin_start(24).margin_end(24).build();
     gtk::ScrolledWindow::builder().child(&clamp).hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).build().upcast()
+}
+
+fn lead(text: &str) -> gtk::Label {
+    label(text, "lead")
+}
+
+/// The Torii photo, cropped to fill whatever size it gets.
+fn photo() -> gtk::Picture {
+    gtk::Picture::builder().file(&gio::File::for_path(WALLPAPER)).content_fit(gtk::ContentFit::Cover).can_shrink(true).build()
+}
+
+fn keycaps(keys: &[&str]) -> gtk::Box {
+    let b = gtk::Box::builder().spacing(4).halign(gtk::Align::End).build();
+    for k in keys {
+        b.append(&label(k, "keycap"));
+    }
+    b
 }
 
 struct Ui {
     win: adw::ApplicationWindow,
     stack: gtk::Stack,
+    header: gtk::Box,
+    step: gtk::Label,
     back: gtk::Button,
     next: gtk::Button,
     bar: gtk::CenterBox,
-    dots: Vec<gtk::Box>,
     you_error: gtk::Label,
-    done_title: gtk::Label,
+    done_lead: gtk::Label,
     a: RefCell<Answers>,
 }
 
@@ -222,19 +271,20 @@ impl Ui {
     }
 
     fn go(&self, i: usize) {
+        self.stack.set_transition_type(if i >= self.index() { gtk::StackTransitionType::SlideLeft } else { gtk::StackTransitionType::SlideRight });
         self.stack.set_visible_child_name(PAGES[i]);
         self.refresh();
     }
 
-    /// Buttons, dots and the "You" page's hint follow the current page and answers.
+    /// Header, buttons and the account page's hint follow the current page and answers.
     fn refresh(&self) {
         let i = self.index();
         let a = self.a.borrow();
+        self.header.set_visible(i > 0);
         self.bar.set_visible(i > 0);
+        self.step.set_label(&format!("{i} of {}", PAGES.len() - 1));
+        self.back.set_opacity(if i > 1 { 1.0 } else { 0.0 }); // keeps its space so Continue never moves
         self.back.set_sensitive(i > 1);
-        for (n, d) in self.dots.iter().enumerate() {
-            if n == i { d.add_css_class("on") } else { d.remove_css_class("on") }
-        }
         let problem = user_problem(&a.user).or_else(|| password_problem(&a.password, &a.confirm, &a.user))
             .or(if a.full_name.trim().is_empty() { Some("Type your name") }
                 else if a.full_name.contains([':', ',', '=']) { Some("Your name can't contain : , or =") } else { None });
@@ -242,8 +292,7 @@ impl Ui {
         self.you_error.set_label(if typed { problem.unwrap_or("") } else { "" });
         self.next.set_sensitive(PAGES[i] != "you" || problem.is_none());
         self.next.set_label(if PAGES[i] == "done" { "Start using Torii" } else { "Continue" });
-        let first = a.full_name.split_whitespace().next().unwrap_or("").to_string();
-        self.done_title.set_label(&if first.is_empty() { "You're all set".to_string() } else { format!("You're all set, {first}") });
+        self.done_lead.set_label(&format!("You're signed in as {}", if a.user.is_empty() { "you" } else { &a.user }));
     }
 }
 
@@ -255,51 +304,84 @@ fn main() -> glib::ExitCode {
     app.run_with_args::<&str>(&[])
 }
 
+/// "Hello" in a few languages, crossfading slowly (Noto Sans covers all of these scripts).
+const GREETINGS: [&str; 10] = ["Hello", "Hola", "Bonjour", "Merhaba", "Hallo", "Ciao", "Olá", "Привет", "Γεια σου", "Hej"];
+
 fn build(app: &adw::Application) {
+    let display = gdk::Display::default().expect("display");
     let prov = gtk::CssProvider::new();
     prov.load_from_string(CSS);
-    gtk::style_context_add_provider_for_display(&gdk::Display::default().expect("display"), &prov, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
-    adw::StyleManager::default().set_color_scheme(adw::ColorScheme::ForceLight);
+    gtk::style_context_add_provider_for_display(&display, &prov, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
+    let dark = gtk::CssProvider::new();
+    dark.load_from_string(CSS_DARK);
+    let sm = adw::StyleManager::default();
+    sm.set_color_scheme(adw::ColorScheme::ForceLight);
+    sm.connect_dark_notify(move |sm| {
+        if sm.is_dark() {
+            gtk::style_context_add_provider_for_display(&display, &dark, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
+        } else {
+            gtk::style_context_remove_provider_for_display(&display, &dark);
+        }
+    });
 
-    let stack = gtk::Stack::builder().transition_type(gtk::StackTransitionType::SlideLeftRight).transition_duration(350).vexpand(true).build();
-    let back = gtk::Button::builder().label("Back").css_classes(["flat"]).build();
-    let next = gtk::Button::builder().label("Continue").css_classes(["suggested-action", "pill", "pill-big"]).build();
-    let dots_box = gtk::Box::builder().spacing(8).valign(gtk::Align::Center).build();
-    let dots: Vec<gtk::Box> = PAGES.iter().map(|_| { let d = gtk::Box::builder().css_classes(["dot"]).build(); dots_box.append(&d); d }).collect();
-    let bar = gtk::CenterBox::builder().margin_start(32).margin_end(32).margin_bottom(28).margin_top(8).build();
+    let stack = gtk::Stack::builder().transition_type(gtk::StackTransitionType::SlideLeft).transition_duration(400).vexpand(true).build();
+    // signature: the gate mark and where you are, top left on every step
+    let header = gtk::Box::builder().spacing(12).margin_start(40).margin_top(32).build();
+    header.append(&gtk::Image::builder().file(LOGO).pixel_size(20).css_classes(["mark"]).build());
+    let step = label("", "step");
+    header.append(&step);
+    let back = gtk::Button::builder().label("Back").css_classes(["secondary"]).build();
+    let next = gtk::Button::builder().label("Continue").css_classes(["suggested-action", "primary"]).build();
+    let bar = gtk::CenterBox::builder().margin_start(40).margin_end(40).margin_bottom(40).margin_top(16).build();
     bar.set_start_widget(Some(&back));
-    bar.set_center_widget(Some(&dots_box));
     bar.set_end_widget(Some(&next));
     let body = gtk::Box::builder().orientation(gtk::Orientation::Vertical).build();
+    body.append(&header);
     body.append(&stack);
     body.append(&bar);
     let win = adw::ApplicationWindow::builder().application(app).title("Torii Setup").content(&body).default_width(1100).default_height(720).build();
 
     let ui = Rc::new(Ui {
-        win, stack, back, next, bar, dots,
+        win, stack, header, step, back, next, bar,
         you_error: label("", "error"),
-        done_title: label("You're all set", "title-1"),
+        done_lead: lead(""),
         a: RefCell::new(Answers::default()),
     });
 
-    // 1. Hello
-    let hello = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(18).valign(gtk::Align::Center).halign(gtk::Align::Center).build();
-    hello.append(&gtk::Image::builder().file(LOGO).pixel_size(120).build());
-    hello.append(&label("Hello", "hello"));
-    hello.append(&label("Let's set up your new computer. It only takes a minute.", "dim-label"));
-    let start = gtk::Button::builder().label("Get started").css_classes(["suggested-action", "pill", "pill-big"]).halign(gtk::Align::Center).margin_top(24).build();
-    hello.append(&start);
+    // 1. Hello: the Torii photo, the greeting on its calm sky, the gate off to the right
+    let hello = gtk::Overlay::new();
+    hello.set_child(Some(&photo()));
+    let words = gtk::Stack::builder().transition_type(gtk::StackTransitionType::Crossfade).transition_duration(900).hhomogeneous(false).build();
+    for w in GREETINGS {
+        let l = label(w, "greeting");
+        l.set_xalign(0.0);
+        words.add_named(&l, Some(w));
+    }
+    let n = std::cell::Cell::new(0usize);
+    let w = words.clone();
+    glib::timeout_add_local(std::time::Duration::from_millis(3000), move || {
+        n.set((n.get() + 1) % GREETINGS.len());
+        w.set_visible_child_name(GREETINGS[n.get()]);
+        glib::ControlFlow::Continue
+    });
+    let wordmark = gtk::Box::builder().spacing(8).halign(gtk::Align::Start).valign(gtk::Align::Start).margin_start(40).margin_top(32).build();
+    wordmark.append(&gtk::Image::builder().file(LOGO).pixel_size(20).build());
+    wordmark.append(&label("Torii", "wordmark"));
+    hello.add_overlay(&wordmark);
+    let text = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(12).halign(gtk::Align::Start).valign(gtk::Align::Start).margin_start(96).margin_top(136).build();
+    text.append(&words);
+    let sub = label("Let's get your computer ready. It takes about a minute.", "hero-lead");
+    sub.set_xalign(0.0);
+    text.append(&sub);
+    let start = gtk::Button::builder().label("Get started").css_classes(["suggested-action", "primary"]).halign(gtk::Align::Start).margin_top(32).build();
+    text.append(&start);
+    hello.add_overlay(&text);
     ui.stack.add_named(&hello, Some("hello"));
     let u = ui.clone();
     start.connect_clicked(move |_| u.go(1));
 
-    // 2. Wi-Fi
     ui.stack.add_named(&wifi_page(&ui), Some("wifi"));
-
-    // 3. You
     ui.stack.add_named(&you_page(&ui), Some("you"));
-
-    // 4. Look
     ui.stack.add_named(&look_page(&ui), Some("look"));
 
     // 5. Apps
@@ -314,20 +396,29 @@ fn build(app: &adw::Application) {
         });
         group.add(&row);
     }
-    ui.stack.add_named(&page(Some("folder-download-symbolic"), "Get some apps", "Steam and Firefox are already here. Pick anything else you want: it installs in the background once you're in. More later in Storii.", Some(group.upcast_ref())), Some("apps"));
+    let apps = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(16).build();
+    apps.append(&group);
+    let more = label("Steam and Firefox come with Torii. Storii has thousands more.", "fine");
+    apps.append(&more);
+    ui.stack.add_named(&page("Add your apps", &lead("They download in the background after setup"), apps.upcast_ref()), Some("apps"));
 
-    // 6. All set
-    let done = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(14).valign(gtk::Align::Center).halign(gtk::Align::Center).build();
-    done.append(&gtk::Image::builder().icon_name("emblem-ok-symbolic").pixel_size(72).css_classes(["accent"]).build());
-    done.append(&ui.done_title);
-    done.append(&label("Super + R opens your apps. Super + F1 opens EZCMD whenever you forget how to do something.", "dim-label"));
-    let status = gtk::Box::builder().spacing(10).halign(gtk::Align::Center).margin_top(12).build();
+    // 6. Ready
+    let keys = gtk::Grid::builder().column_spacing(16).row_spacing(12).halign(gtk::Align::Center).build();
+    for (r, (k, what)) in [(&["Super", "R"][..], "Open your apps"), (&["Super", "F1"][..], "Help with anything"), (&["Super", "L"][..], "Lock your computer")].into_iter().enumerate() {
+        keys.attach(&keycaps(k), 0, r as i32, 1, 1);
+        let l = label(what, "fine");
+        l.set_xalign(0.0);
+        keys.attach(&l, 1, r as i32, 1, 1);
+    }
+    let ready = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(24).build();
+    ready.append(&keys);
+    let status = gtk::Box::builder().spacing(8).halign(gtk::Align::Center).build();
     let spinner = gtk::Spinner::new();
-    let status_text = label("", "dim-label");
+    let status_text = label("", "fine");
     status.append(&spinner);
     status.append(&status_text);
-    done.append(&status);
-    ui.stack.add_named(&done, Some("done"));
+    ready.append(&status);
+    ui.stack.add_named(&page("Your Torii is ready", &ui.done_lead, ready.upcast_ref()), Some("done"));
 
     let u = ui.clone();
     ui.back.connect_clicked(move |_| { let i = u.index(); if i > 1 { u.go(i - 1) } });
@@ -343,38 +434,42 @@ fn build(app: &adw::Application) {
         u.back.set_sensitive(false);
         spinner.start();
         status_text.remove_css_class("error");
-        status_text.set_label("Setting things up…");
+        status_text.set_label("Setting up your account");
         let input = apply_input(&u.a.borrow());
         let (u, spinner, status_text) = (u.clone(), spinner.clone(), status_text.clone());
         glib::spawn_future_local(async move {
             let r = gio::spawn_blocking(move || run_apply(input)).await.unwrap_or(Err("crashed".into()));
             match r {
-                Ok(()) => status_text.set_label("Starting your desktop…"), // the helper restarts the login manager
+                Ok(()) => status_text.set_label("Opening your desktop"), // the helper restarts tty1 into the new account
                 Err(e) => {
                     spinner.stop();
                     status_text.add_css_class("error");
-                    status_text.set_label(&format!("Something went wrong: {e}"));
+                    status_text.set_label(&format!("Setup stopped: {e}"));
                     u.refresh();
                 }
             }
         });
     });
 
-    ui.go(0);
+    // dev: TORII_SETUP_PAGE=look opens on that page (screenshots); TORII_SETUP_DARK=1 previews the dark look
+    let first = std::env::var("TORII_SETUP_PAGE").ok().and_then(|p| PAGES.iter().position(|x| *x == p)).unwrap_or(0);
+    if std::env::var_os("TORII_SETUP_DARK").is_some() {
+        adw::StyleManager::default().set_color_scheme(adw::ColorScheme::ForceDark);
+    }
+    ui.go(first);
     ui.win.fullscreen();
     ui.win.present();
 }
 
 fn wifi_page(ui: &Rc<Ui>) -> gtk::Widget {
-    let content = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(12).build();
-    let state = label("Looking for networks…", "dim-label");
-    let list = gtk::ListBox::builder().css_classes(["boxed-list"]).selection_mode(gtk::SelectionMode::None).build();
-    let pw = adw::PasswordEntryRow::builder().title("Wi-Fi password").build();
+    let content = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(16).build();
+    let state = lead("Looking for networks");
+    let list = gtk::ListBox::builder().visible(false).css_classes(["boxed-list"]).selection_mode(gtk::SelectionMode::None).build();
+    let pw = adw::PasswordEntryRow::builder().title("Password").show_apply_button(true).build();
     let pw_group = adw::PreferencesGroup::new();
     pw_group.add(&pw);
     pw_group.set_visible(false);
-    let rescan = gtk::Button::builder().label("Look again").css_classes(["flat"]).halign(gtk::Align::Center).build();
-    content.append(&state);
+    let rescan = gtk::Button::builder().label("Scan again").css_classes(["flat", "text-btn"]).halign(gtk::Align::Center).build();
     content.append(&list);
     content.append(&pw_group);
     content.append(&rescan);
@@ -385,7 +480,7 @@ fn wifi_page(ui: &Rc<Ui>) -> gtk::Widget {
         Rc::new(move || {
             let Some(net) = chosen.borrow().clone() else { return };
             let password = pw.text().to_string();
-            state.set_label(&format!("Connecting to {}…", net.ssid));
+            state.set_label(&format!("Joining {}", net.ssid));
             let (state, pw_group, ui) = (state.clone(), pw_group.clone(), ui.clone());
             glib::spawn_future_local(async move {
                 let ssid = net.ssid.clone();
@@ -395,36 +490,36 @@ fn wifi_page(ui: &Rc<Ui>) -> gtk::Widget {
                         pw_group.set_visible(false);
                         ui.go(2);
                     }
-                    Err(e) => state.set_label(&format!("Couldn't connect: {e}")),
+                    Err(e) => state.set_label(&format!("Couldn't join {}: {e}", net.ssid)),
                 }
             });
         })
     };
     let c = connect.clone();
     pw.connect_apply(move |_| c());
-    pw.set_show_apply_button(true);
 
     let scan = {
-        let (state, list, ui, chosen, pw, pw_group, connect) = (state.clone(), list.clone(), ui.clone(), chosen.clone(), pw.clone(), pw_group.clone(), connect.clone());
+        let (state, list, chosen, pw, pw_group, connect) = (state.clone(), list.clone(), chosen.clone(), pw.clone(), pw_group.clone(), connect.clone());
         Rc::new(move || {
-            let (state, list, ui, chosen, pw, pw_group, connect) = (state.clone(), list.clone(), ui.clone(), chosen.clone(), pw.clone(), pw_group.clone(), connect.clone());
-            state.set_label("Looking for networks…");
+            let (state, list, chosen, pw, pw_group, connect) = (state.clone(), list.clone(), chosen.clone(), pw.clone(), pw_group.clone(), connect.clone());
+            state.set_label("Looking for networks");
             glib::spawn_future_local(async move {
                 let (on, nets) = gio::spawn_blocking(|| (online(), wifi_list())).await.unwrap_or((false, vec![]));
                 list.remove_all();
                 list.set_visible(!nets.is_empty());
                 state.set_label(match (on, nets.is_empty()) {
-                    (true, _) => "You're online. You can also pick a Wi-Fi network for later.",
-                    (false, true) => "No Wi-Fi found. Plug in a network cable, or set it up later.",
-                    (false, false) => "Choose your Wi-Fi network",
+                    (true, true) => "You're online through a cable",
+                    (true, false) => "You're online. Add Wi-Fi for when you unplug.",
+                    (false, true) => "No networks found. Plug in a cable, or skip this for now.",
+                    (false, false) => "Choose your network",
                 });
                 for n in nets {
                     let row = adw::ActionRow::builder().title(glib::markup_escape_text(&n.ssid).as_str()).activatable(true).build();
-                    row.add_suffix(&gtk::Image::from_icon_name(signal_icon(n.signal)));
                     if n.secure {
-                        row.add_suffix(&gtk::Image::from_icon_name("system-lock-screen-symbolic"));
+                        row.add_suffix(&gtk::Image::builder().icon_name("system-lock-screen-symbolic").pixel_size(16).css_classes(["dim-label"]).build());
                     }
-                    let (chosen, pw, pw_group, connect, _ui) = (chosen.clone(), pw.clone(), pw_group.clone(), connect.clone(), ui.clone());
+                    row.add_suffix(&gtk::Image::builder().icon_name(signal_icon(n.signal)).pixel_size(16).css_classes(["dim-label"]).build());
+                    let (chosen, pw, pw_group, connect) = (chosen.clone(), pw.clone(), pw_group.clone(), connect.clone());
                     row.connect_activated(move |_| {
                         *chosen.borrow_mut() = Some(n.clone());
                         pw.set_text("");
@@ -444,7 +539,7 @@ fn wifi_page(ui: &Rc<Ui>) -> gtk::Widget {
     };
     let s = scan.clone();
     rescan.connect_clicked(move |_| s());
-    // scan when the page is first shown (not at startup: the Hello page should appear instantly)
+    // scan when the page is first shown, so Hello appears instantly
     let s = scan.clone();
     let scanned = std::cell::Cell::new(false);
     ui.stack.connect_visible_child_name_notify(move |st| {
@@ -452,24 +547,31 @@ fn wifi_page(ui: &Rc<Ui>) -> gtk::Widget {
             s();
         }
     });
-    page(Some("network-wireless-symbolic"), "Get online", "", Some(content.upcast_ref()))
+    page("Connect to Wi-Fi", &state, content.upcast_ref())
 }
 
 fn you_page(ui: &Rc<Ui>) -> gtk::Widget {
-    let content = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(14).build();
-    let avatar = adw::Avatar::new(112, None, true);
-    let photo = gtk::Button::builder().label("Choose a photo").css_classes(["flat"]).halign(gtk::Align::Center).build();
-    let name = adw::EntryRow::builder().title("Your name").build();
+    let content = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(16).build();
+    let avatar = adw::Avatar::new(96, None, true);
+    let avatar_btn = gtk::Button::builder().child(&avatar).css_classes(["avatar-btn"]).halign(gtk::Align::Center).tooltip_text("Choose a photo").build();
+    let photo_link = gtk::Button::builder().label("Add photo").css_classes(["flat", "text-btn"]).halign(gtk::Align::Center).build();
+    let top = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(4).build();
+    top.append(&avatar_btn);
+    top.append(&photo_link);
+    let name = adw::EntryRow::builder().title("Full name").build();
     let user = adw::EntryRow::builder().title("Account name").build();
     let pw = adw::PasswordEntryRow::builder().title("Password").build();
-    let confirm = adw::PasswordEntryRow::builder().title("Password again").build();
-    let group = adw::PreferencesGroup::new();
-    for r in [name.upcast_ref::<gtk::Widget>(), user.upcast_ref(), pw.upcast_ref(), confirm.upcast_ref()] {
-        group.add(r);
-    }
-    content.append(&avatar);
-    content.append(&photo);
-    content.append(&group);
+    let confirm = adw::PasswordEntryRow::builder().title("Confirm password").build();
+    let who = adw::PreferencesGroup::new();
+    who.add(&name);
+    who.add(&user);
+    let secret = adw::PreferencesGroup::new();
+    secret.add(&pw);
+    secret.add(&confirm);
+    content.append(&top);
+    content.append(&who);
+    content.append(&secret);
+    ui.you_error.set_xalign(0.0);
     content.append(&ui.you_error);
 
     // account name follows the full name until it's edited by hand
@@ -496,45 +598,70 @@ fn you_page(ui: &Rc<Ui>) -> gtk::Widget {
     let u = ui.clone();
     confirm.connect_changed(move |e| { u.a.borrow_mut().confirm = e.text().to_string(); u.refresh(); });
 
-    let u = ui.clone();
-    photo.connect_clicked(move |_| {
-        let f = gtk::FileFilter::new();
-        f.set_name(Some("Pictures"));
-        for m in ["image/png", "image/jpeg", "image/webp"] { f.add_mime_type(m) }
-        let filters = gio::ListStore::new::<gtk::FileFilter>();
-        filters.append(&f);
-        let dialog = gtk::FileDialog::builder().title("Choose a photo").filters(&filters).build();
-        let (u, av) = (u.clone(), avatar.clone());
-        dialog.open(Some(&u.win.clone()), gio::Cancellable::NONE, move |res| {
-            let Ok(file) = res else { return };
-            if let (Ok(tex), Some(path)) = (gdk::Texture::from_file(&file), file.path()) {
-                av.set_custom_image(Some(&tex));
-                u.a.borrow_mut().photo = Some(path.to_string_lossy().into_owned());
-            }
-        });
-    });
-    page(None, "Create your account", "This is how you'll sign in to Torii.", Some(content.upcast_ref()))
+    let choose = {
+        let (u, av, link) = (ui.clone(), avatar.clone(), photo_link.clone());
+        Rc::new(move || {
+            let f = gtk::FileFilter::new();
+            f.set_name(Some("Pictures"));
+            for m in ["image/png", "image/jpeg", "image/webp"] { f.add_mime_type(m) }
+            let filters = gio::ListStore::new::<gtk::FileFilter>();
+            filters.append(&f);
+            let dialog = gtk::FileDialog::builder().title("Choose a photo").filters(&filters).build();
+            let (u2, av, link) = (u.clone(), av.clone(), link.clone());
+            dialog.open(Some(&u.win), gio::Cancellable::NONE, move |res| {
+                let Ok(file) = res else { return };
+                if let (Ok(tex), Some(path)) = (gdk::Texture::from_file(&file), file.path()) {
+                    av.set_custom_image(Some(&tex));
+                    link.set_label("Change photo");
+                    u2.a.borrow_mut().photo = Some(path.to_string_lossy().into_owned());
+                }
+            });
+        })
+    };
+    let c = choose.clone();
+    avatar_btn.connect_clicked(move |_| c());
+    photo_link.connect_clicked(move |_| choose());
+    page("Create your account", &lead("This password unlocks your computer"), content.upcast_ref())
+}
+
+/// A small, true preview of the desktop: the Torii photo with a window on it, light or dark.
+fn desktop_preview(dark: bool) -> gtk::Widget {
+    let o = gtk::Overlay::builder().css_classes(["preview"]).overflow(gtk::Overflow::Hidden).build();
+    o.set_child(Some(&gtk::Box::builder().width_request(208).height_request(124).build()));
+    let win = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(8).width_request(112).height_request(68)
+        .halign(gtk::Align::Center).valign(gtk::Align::Center).css_classes(["mini-win"]).build();
+    if dark {
+        win.add_css_class("dark");
+    }
+    win.append(&gtk::Box::builder().css_classes(["mini-bar"]).build());
+    for short in [false, true] {
+        let l = gtk::Box::builder().css_classes(["mini-line"]).margin_start(12).margin_end(12).build();
+        if short { l.add_css_class("short") }
+        win.append(&l);
+    }
+    o.add_overlay(&win);
+    o.upcast()
 }
 
 fn look_page(ui: &Rc<Ui>) -> gtk::Widget {
-    let row = gtk::Box::builder().spacing(24).halign(gtk::Align::Center).build();
+    let row = gtk::Box::builder().spacing(16).halign(gtk::Align::Center).homogeneous(true).build();
     let mut first: Option<gtk::ToggleButton> = None;
     for (name, dark) in [("Light", false), ("Dark", true)] {
-        let inner = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(8).build();
-        inner.append(&gtk::Box::builder().css_classes(["tile", if dark { "dark" } else { "light" }]).build());
+        let inner = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(12).build();
+        inner.append(&desktop_preview(dark));
         inner.append(&gtk::Label::new(Some(name)));
-        let b = gtk::ToggleButton::builder().child(&inner).css_classes(["flat", "look"]).active(!dark).build();
+        let b = gtk::ToggleButton::builder().child(&inner).css_classes(["look"]).active(!dark).build();
         if let Some(f) = &first { b.set_group(Some(f)) } else { first = Some(b.clone()) }
         let u = ui.clone();
         b.connect_toggled(move |b| {
             if !b.is_active() { return }
             u.a.borrow_mut().dark = dark;
-            // preview it right here
+            // the whole setup switches too, so the choice is seen at full size
             adw::StyleManager::default().set_color_scheme(if dark { adw::ColorScheme::ForceDark } else { adw::ColorScheme::ForceLight });
         });
         row.append(&b);
     }
-    page(Some("applications-graphics-symbolic"), "Choose your look", "You can change it any time.", Some(row.upcast_ref()))
+    page("Choose your look", &lead("Apps follow it. You can switch any time."), row.upcast_ref())
 }
 
 #[cfg(test)]
