@@ -6,6 +6,7 @@ calamares                 # graphical installer
 squashfs-tools            # unsquashfs: the installer copies Torii off the USB with it (was a Recommends)
 calamares-settings-debian # its Debian defaults (we rebrand it)
 qt6-wayland               # lets the installer draw on Hyprland (Wayland); removed after install
+qml6-module-qtquick-window # the installer slideshow needs it (approved); removed after install
 efibootmgr                # UEFI boot entries
 cryptsetup                # optional disk encryption in the installer
 dosfstools                # EFI partition format
