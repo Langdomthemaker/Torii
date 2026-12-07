@@ -292,11 +292,24 @@ impl Ui {
         self.you_error.set_label(if typed { problem.unwrap_or("") } else { "" });
         self.next.set_sensitive(PAGES[i] != "you" || problem.is_none());
         self.next.set_label(if PAGES[i] == "done" { "Start using Torii" } else { "Continue" });
-        self.done_lead.set_label(&format!("You're signed in as {}", if a.user.is_empty() { "you" } else { &a.user }));
+        self.done_lead.set_label(&format!("Your account name is {}", a.user));
     }
 }
 
 fn main() -> glib::ExitCode {
+    // run by torii-setup-apply as the new user: torii-setup --color-scheme prefer-dark|default
+    let args: Vec<String> = std::env::args().collect();
+    if args.get(1).map(String::as_str) == Some("--color-scheme") {
+        let scheme = args.get(2).map(String::as_str).unwrap_or("");
+        if !["prefer-dark", "default"].contains(&scheme) {
+            eprintln!("usage: torii-setup --color-scheme prefer-dark|default");
+            return glib::ExitCode::FAILURE;
+        }
+        let s = gio::Settings::new("org.gnome.desktop.interface");
+        let ok = s.set_string("color-scheme", scheme).is_ok();
+        gio::Settings::sync(); // dconf writes asynchronously; flush before the bus goes away
+        return if ok { glib::ExitCode::SUCCESS } else { glib::ExitCode::FAILURE };
+    }
     let app = adw::Application::builder().application_id("org.torii.Setup").build();
     app.connect_activate(|app| {
         if let Some(w) = app.active_window() { w.present() } else { build(app) }
@@ -575,21 +588,25 @@ fn you_page(ui: &Rc<Ui>) -> gtk::Widget {
     content.append(&ui.you_error);
 
     // account name follows the full name until it's edited by hand
+    // (set_text emits "changed" for the clear and the insert, so our own updates are flagged by `syncing`)
     let user_edited = Rc::new(std::cell::Cell::new(false));
-    let (u, av, user_row, edited) = (ui.clone(), avatar.clone(), user.clone(), user_edited.clone());
+    let syncing = Rc::new(std::cell::Cell::new(false));
+    let (u, av, user_row, edited, sync) = (ui.clone(), avatar.clone(), user.clone(), user_edited.clone(), syncing.clone());
     name.connect_changed(move |e| {
         let full = e.text().to_string();
         av.set_text(Some(&full));
         u.a.borrow_mut().full_name = full.clone();
         if !edited.get() {
+            sync.set(true);
             user_row.set_text(&suggest_user(&full));
+            sync.set(false);
         }
         u.refresh();
     });
-    let (u, edited, name_row) = (ui.clone(), user_edited.clone(), name.clone());
+    let (u, edited, sync) = (ui.clone(), user_edited.clone(), syncing.clone());
     user.connect_changed(move |e| {
         let t = e.text().to_string();
-        if t != suggest_user(&name_row.text()) { edited.set(true) }
+        if !sync.get() { edited.set(true) }
         u.a.borrow_mut().user = t;
         u.refresh();
     });

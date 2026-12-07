@@ -46,16 +46,20 @@ printf '%s:%s\n' "$user" "$password" | chpasswd
 home="$(getent passwd "$user" | cut -d: -f6)"
 as_user() { runuser -u "$user" -- "$@"; }
 
-# photo: a square crop for the lock screen (hyprlock draws it round). Read as root, written as the user.
+# photo: a square crop for the lock screen (hyprlock draws it round), written as the user.
 if [ -n "$photo" ] && [ -f "$photo" ]; then
-  ffmpeg -v error -y -i "$photo" -vf "crop='min(iw,ih)':'min(iw,ih)',scale=256:256" -frames:v 1 -f image2 -c:v png /tmp/torii-face.png \
-    && install -o "$user" -g "$user" -m644 /tmp/torii-face.png "$home/.face" || echo "photo skipped" >&2
-  rm -f /tmp/torii-face.png
+  # private temp dir: a fixed /tmp name could be a symlink planted by the setup account
+  # read the picture as the account that ran pkexec (setup), so it can't pull in root-only files
+  tmp=$(mktemp -d) && runuser -u "$(id -nu "${PKEXEC_UID:?}")" -- cat "$photo" > "$tmp/in" \
+    && ffmpeg -v error -y -i "$tmp/in" -vf "crop='min(iw,ih)':'min(iw,ih)',scale=256:256" -frames:v 1 -f image2 -c:v png "$tmp/face.png" \
+    && install -o "$user" -g "$user" -m644 "$tmp/face.png" "$home/.face" || echo "photo skipped" >&2
+  rm -rf "$tmp"
 fi
 
 # light/dark for GTK/libadwaita apps (the desktop portal reads this)
-as_user dbus-run-session gsettings set org.gnome.desktop.interface color-scheme \
-  "$([ "$scheme" = dark ] && echo prefer-dark || echo default)" 2>/dev/null || echo "look skipped" >&2
+# (torii-setup writes it with GIO: the gsettings tool isn't installed)
+as_user dbus-run-session /usr/local/bin/torii-setup --color-scheme \
+  "$([ "$scheme" = dark ] && echo prefer-dark || echo default)" || echo "look skipped" >&2
 
 # computer name: "alex-torii"
 hostnamectl set-hostname "$user-torii" 2>/dev/null || echo "$user-torii" > /etc/hostname

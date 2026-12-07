@@ -50,7 +50,20 @@ password screen"). Design:
   (~/.cache/torii-skip-lock). torii-setup-cleanup.service deletes the setup account on the next boot.
 - Live USB: same tty1 auto-login (drop-in written in post-10 for `live`; live-config has no getty step).
 - Tests: `tools/test-apps.sh -p torii-setup` (4 pass). Helper input checks tested with hostile input.
-  NOT yet tested in a VM: whole flow (build in progress at time of writing).
+  VERIFIED in the VM 2026-12-07 (GUI install -> first boot -> setup -> reboot): live USB autologin (no SDDM),
+  installer without Users page, Setup full screen on first boot, nmcli sees the cable, account + groups +
+  hostname sam-torii, lands on the desktop unlocked once, VLC installed by torii-setup-apps.service, reboot ->
+  hyprlock with the full name, torii-setup account + home deleted, no failed units.
+  Fixed from that run: account name stopped following the full name (set_text emits changed twice),
+  dark look was dropped (no gsettings binary: `torii-setup --color-scheme` writes it via GIO), root helper
+  used a fixed /tmp file (symlink attack) and read the photo as root (now read as PKEXEC_UID), Super+L lock
+  bind was missing (the ready page promises it). These fixes are NOT yet re-run in a VM.
+- Polish pass 2026-12-07 (8f44e21) with heydamir/unslop (GitHub; NOT the local Sekram unslop skill): photo-led
+  Hello, gate mark + "n of 5" header, ink ramp + slate accent #4c6f99, weights 400-500, 10px controls, real
+  light/dark desktop previews, keycaps on the ready page, dark palette. Screenshot it without a VM: run the
+  binary in a debian container under `gtk4-broadwayd` and shoot with headless chromium;
+  `TORII_SETUP_PAGE=look TORII_SETUP_DARK=1 torii-setup` opens any page. Mount the target DIR, not the binary
+  file (a file bind-mount pins the old inode after a rebuild). Don't name CSS classes `title` (libadwaita rows use it).
 
 ## Next, in order
 1. ~~Wire Rust EZCMD into the build~~ DONE (f048053): podman-build installs cargo/rustc/gtk/adw dev
@@ -63,7 +76,8 @@ password screen"). Design:
    Python scripts (`~/dotfiles/config/hypr/scripts`), matugen + awww (not in Debian), pywal16, 4 AUR fonts
    (Material Symbols Rounded = 292 icons); weather is wired into 19 files. In Debian: quickshell 0.3.0
    (backports), cava, ffmpeg, mpv, wf-recorder, jq, playerctl. LICENSE is in `~/dotfiles/LICENSE`.
-3. ~~Prism in Rust~~ v1 DONE (7cd2346): `apps/prism` (GTK4, exits when closed) picks pictures/videos in
+3. ~~Prism in Rust~~ v1 DONE (7cd2346), RENAMED to **Decorii** 2026-12-07 (c65a72f, user's pick: matches
+   Torii/Storii, no clash with Prism Launcher; command `decorii`, `~/.config/decorii`): `apps/decorii` (GTK4, exits when closed) picks pictures/videos in
    `~/Wallpapers` (+ button copies files in; folder is watched), ffmpeg thumbnails, swaybg for pictures,
    mpvpaper (built from pinned 1.9 in build step 0) for videos with a swaybg still underneath, 30 fps cap,
    hwdec auto-safe, `-p` auto-pause. Settings: video sound, pause during games, fill/fit
