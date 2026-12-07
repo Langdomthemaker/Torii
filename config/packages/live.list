@@ -3,6 +3,7 @@ live-boot                 # boots the system from the USB
 live-config               # sets up the live user
 user-setup                # live-config needs it to actually create the live user (was a Recommends)
 calamares                 # graphical installer
+squashfs-tools            # unsquashfs: the installer copies Torii off the USB with it (was a Recommends)
 calamares-settings-debian # its Debian defaults (we rebrand it)
 qt6-wayland               # lets the installer draw on Hyprland (Wayland); removed after install
 efibootmgr                # UEFI boot entries
