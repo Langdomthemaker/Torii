@@ -65,6 +65,28 @@ password screen"). Design:
   `TORII_SETUP_PAGE=look TORII_SETUP_DARK=1 torii-setup` opens any page. Mount the target DIR, not the binary
   file (a file bind-mount pins the old inode after a rebuild). Don't name CSS classes `title` (libadwaita rows use it).
 
+## Torii apps (2026-12-07): one look, all Rust, all on torii-kit
+User asked for "storii, decorii and what else to help him learn" -> picked all four, -ii names, unslop UI,
+one theme, very lightweight, newbie-easy. All in `apps/` (workspace), installed by build-iso.sh step 0.
+- `apps/kit` (torii-kit): the shared unslop CSS (light + dark ink ramp, slate accent), label/text/page/
+  keycaps/dot helpers, `run()` (no shell) and `background()` (off the UI thread). Every app uses it, incl.
+  EZCMD, Storii, Decorii, Setup.
+- Mendii (fix-it): internet, sound, disk, half-done dpkg, failed units, Bluetooth; Fix buttons; details show
+  the exact commands. Memorii (time machine): snapper copies with "Before installing X" headlines (dpkg status
+  diff of pre/post), "Go back to this" = pkexec torii-timemachine N (bootctl set-oneshot) + reboot; snapper
+  config now ALLOW_GROUPS=sudo + SYNC_ACL so it lists without a password. Gamii (game doctor): driver incl.
+  NVIDIA-blocked-by-Secure-Boot, 32-bit Vulkan, GameMode, MangoHud; Steam games + Proton from VDF files;
+  launch-option Copy buttons; PROTON_LOG error lines. Tunii (settings): display (15 s revert), sound, Bluetooth,
+  pointer/scroll/layout, power mode, brightness, dark mode; writes ~/.config/hypr/tunii.conf -> tunii.lua
+  (loaded last by hyprland.lua under pcall) + hyprctl reload.
+- Each ~0.5 MB, ~45 MB RSS (mostly shared GTK). Nothing runs in the background.
+- Icons: one family in overlay/usr/share/icons/hicolor/scalable/apps. Rofi shows GenericName and matches
+  keywords, so "settings"/"fix"/"undo"/"games" find them. Tap Super = launcher (release bind).
+- Screenshots without a VM: Broadway container + `cdp-shot.mjs` (CDP; the browser must be attached BEFORE the
+  app starts, Broadway doesn't repaint changes made with no client). Tests: `tools/test-apps.sh` (all pass).
+- NOT yet tested on a real Hyprland session: Tunii display/sound/Bluetooth pages, Memorii's go-back, Gamii on
+  a real Steam library. See TESTING.md 3c. Night light needs `hyprsunset` (not added: ask first).
+
 ## Next, in order
 1. ~~Wire Rust EZCMD into the build~~ DONE (f048053): podman-build installs cargo/rustc/gtk/adw dev
    packages, build-iso.sh step 0 runs `cargo build --release --locked` (cache in `cache/cargo*`), installs

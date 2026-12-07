@@ -43,6 +43,19 @@
 - [ ] Look: light/dark previews live; apps chosen install in the background after setup (`systemctl status torii-setup-apps`)
 - [ ] "Start using Torii" lands on the desktop without a lock screen; next boot shows hyprlock with photo + name
 - [ ] After a reboot `id torii-setup` fails (account removed); `hostnamectl` shows `<user>-torii`
+- [ ] Picked Dark in Setup: Torii apps open dark after login
+- [ ] Keyboard layout picked in the installer is the one you type with on the desktop (not always US)
+
+## 3c. Torii apps (tap Super, type the plain word)
+- [ ] Tap Super opens the launcher; Super+Q etc. do NOT also open it; each Torii app shows what it is
+- [ ] "settings" finds Tunii: change volume, output device, pointer speed, layout, dark mode; Display: change
+      scale, then let the 15 s dialog run out: it goes back by itself
+- [ ] "fix" finds Mendii: mute the sound (`wpctl set-mute @DEFAULT_AUDIO_SINK@ 1`), Unmute fixes it, the
+      details show the commands
+- [ ] "undo" finds Memorii: after `sudo apt install cowsay`, a "Before installing cowsay" copy shows up;
+      "Go back to this" asks for the password, restarts into it, cowsay is gone, `ls /` still has your stuff
+- [ ] "games" finds Gamii: driver row green on the real GPU (NVIDIA: red until MOK is enrolled), Steam games
+      listed after Steam's first sign-in, Copy puts a launch option on the clipboard
 
 ## 4. Daily-driver checks (use it as your main OS for a week)
 - [ ] Suspend/resume, lid close, brightness keys, WiFi, Bluetooth, audio (speakers + headphones + mic)
