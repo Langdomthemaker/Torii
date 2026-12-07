@@ -77,7 +77,7 @@ Torii only adds a clearly marked block at the bottom: wallpaper, polkit agent, i
 rule, shader cache sizes, highest refresh rate, VRR + direct scanout for fullscreen games, smoother
 ease-out/spring animations, `Super+F1` for EZCMD. Launcher: rofi 2.x (native Wayland; Debian only has the
 X11 1.7, so the build compiles the pinned release), themed glass. Terminal foot, lock screen hyprlock, both
-themed from the torii photo. Stock keys: `Super+Q` terminal, `Super+R` apps, `Super+C` close, `Super+M` exit.
+themed from the torii photo. Stock keys: `Super+Q` terminal, `Super` (tap) apps, `Super+C` close, `Super+M` exit.
 
 ## Performance tuning (all in `overlay/`)
 

@@ -1,5 +1,5 @@
-/* Torii launcher (Super+R): glass panel, blurred by the "rofi" layer rule in hyprland.lua.
-   Colors are at the top: change them and press Super+R again. Docs: man rofi-theme */
+/* Torii launcher (tap Super): glass panel, blurred by the "rofi" layer rule in hyprland.lua.
+   Colors are at the top: change them and tap Super again. Docs: man rofi-theme */
 configuration {
     modi:               "drun,run";
     show-icons:         true;

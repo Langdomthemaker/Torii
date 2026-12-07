@@ -18,7 +18,7 @@ Read this first in a new session, then `docs/ROADMAP.md` and `docs/TESTING.md`.
   torii-boot-install, initramfs: all OK.
 - Security: no telemetry (Firefox policy), encrypted DNS (systemd-resolved, DoT to Quad9, `torii-dns`),
   MAC randomization, sysctl + kernel hardening, build fails on user-owned files.
-- Desktop: stock Hyprland 0.55 Lua + Torii block; rofi 2.1.2 compiled in the build (glass theme, Super+R,
+- Desktop: stock Hyprland 0.55 Lua + Torii block; rofi 2.1.2 compiled in the build (glass theme, tap Super,
   spring/popin layer animations); hyprlock themed; brightnessctl/playerctl; hyprland-guiutils (committed,
   not in a build yet).
 - EZCMD rewritten in Rust (`apps/ezcmd`, gtk4-rs 0.10 + libadwaita 0.8, Debian rustc 1.85). 4 tests pass.

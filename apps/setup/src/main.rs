@@ -91,9 +91,36 @@ struct Answers {
 }
 
 /// Account name from a full name: first word, lowercase, a-z/0-9 only ("Álex Smith" -> "lex" is fine to edit).
+/// Latin letters with marks -> plain ASCII, so "José" -> "jose" and "Çağrı" -> "cagri" (not "jos", "ar").
+fn plain(c: char) -> Option<&'static str> {
+    Some(match c.to_lowercase().next()? {
+        'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' | 'ā' | 'ă' | 'ą' => "a",
+        'æ' => "ae",
+        'ç' | 'ć' | 'č' => "c",
+        'ď' | 'đ' | 'ð' => "d",
+        'è' | 'é' | 'ê' | 'ë' | 'ē' | 'ė' | 'ę' | 'ě' => "e",
+        'ğ' => "g",
+        'ì' | 'í' | 'î' | 'ï' | 'ı' | 'ī' | 'į' => "i",
+        'ł' | 'ľ' => "l",
+        'ñ' | 'ń' | 'ň' => "n",
+        'ò' | 'ó' | 'ô' | 'õ' | 'ö' | 'ø' | 'ő' => "o",
+        'œ' => "oe",
+        'ř' => "r",
+        'ś' | 'š' | 'ş' | 'ș' => "s",
+        'ß' => "ss",
+        'ť' | 'ț' => "t",
+        'ù' | 'ú' | 'û' | 'ü' | 'ū' | 'ů' | 'ű' => "u",
+        'ý' | 'ÿ' => "y",
+        'ź' | 'ż' | 'ž' => "z",
+        _ => return None,
+    })
+}
+
 fn suggest_user(full: &str) -> String {
     let first = full.split_whitespace().next().unwrap_or("");
-    let u: String = first.chars().filter(|c| c.is_ascii_alphanumeric()).map(|c| c.to_ascii_lowercase()).collect();
+    let u: String = first.chars().filter_map(|c| {
+        if c.is_ascii_alphanumeric() { Some(c.to_ascii_lowercase().to_string()) } else { plain(c).map(String::from) }
+    }).collect();
     let u = u.trim_start_matches(|c: char| c.is_ascii_digit()).chars().take(32).collect::<String>();
     if u.is_empty() { "user".into() } else { u }
 }
@@ -106,11 +133,18 @@ fn user_problem(u: &str) -> Option<&'static str> {
         Some("Pick an account name")
     } else if !u.starts_with(|c: char| c.is_ascii_lowercase()) || !ok_chars || u.len() > 32 {
         Some("Account names use a–z, 0–9, - and _, and start with a letter")
-    } else if TAKEN.contains(&u) {
+    } else if TAKEN.contains(&u) || on_system(u) {
         Some("That name is taken by the system, try another")
     } else {
         None
     }
+}
+
+/// An existing account or group (useradd also makes a group with the same name).
+fn on_system(u: &str) -> bool {
+    ["/etc/passwd", "/etc/group"].iter().any(|f| {
+        std::fs::read_to_string(f).unwrap_or_default().lines().any(|l| l.split(':').next() == Some(u))
+    })
 }
 
 fn password_problem(p: &str, confirm: &str, user: &str) -> Option<&'static str> {
@@ -417,7 +451,7 @@ fn build(app: &adw::Application) {
 
     // 6. Ready
     let keys = gtk::Grid::builder().column_spacing(16).row_spacing(12).halign(gtk::Align::Center).build();
-    for (r, (k, what)) in [(&["Super", "R"][..], "Open your apps"), (&["Super", "F1"][..], "Help with anything"), (&["Super", "L"][..], "Lock your computer")].into_iter().enumerate() {
+    for (r, (k, what)) in [(&["Super"][..], "Tap to open your apps"), (&["Super", "F1"][..], "Help with anything"), (&["Super", "L"][..], "Lock your computer")].into_iter().enumerate() {
         keys.attach(&keycaps(k), 0, r as i32, 1, 1);
         let l = label(what, "fine");
         l.set_xalign(0.0);
@@ -688,6 +722,11 @@ mod tests {
     #[test]
     fn account_names() {
         assert_eq!(suggest_user("Alex Smith"), "alex");
+        assert_eq!(suggest_user("José García"), "jose");
+        assert_eq!(suggest_user("Çağrı Öz"), "cagri");
+        assert_eq!(suggest_user("Søren"), "soren");
+        assert_eq!(suggest_user("李"), "user");
+        assert!(user_problem("audio").is_some(), "a system group name must be refused (useradd would fail)");
         assert_eq!(suggest_user("  "), "user");
         assert_eq!(suggest_user("2Pac Shakur"), "pac");
         assert_eq!(user_problem("alex"), None);

@@ -376,7 +376,7 @@ fn show_details(ui: &std::rc::Rc<Ui>, app: &App) {
             let now = installed(&app);
             set_state(&b, now);
             let msg = match (ok, install) {
-                (true, true) => format!("{} is installed. Find it with Super+R.", app.name),
+                (true, true) => format!("{} is installed. Tap Super to find it.", app.name),
                 (true, false) => format!("{} was removed.", app.name),
                 (false, _) => "That didn't work (cancelled, or no internet?)".to_string(),
             };

@@ -31,6 +31,7 @@ done
 [[ "$user" =~ ^[a-z][a-z0-9_-]{0,31}$ ]] || die "That account name can't be used"
 case "$user" in root|torii-setup|live|admin|daemon|nobody) die "That account name is taken by the system" ;; esac
 getent passwd "$user" >/dev/null && die "An account called $user already exists"
+getent group "$user" >/dev/null && die "That account name is taken by the system"   # useradd makes a same-name group
 [ "${#password}" -ge 6 ] || die "The password is too short"
 [ -n "${full_name// }" ] || die "Type your name"
 [[ "$full_name" != *[:,=]* ]] || die "Your name can't contain : , or ="
@@ -42,6 +43,8 @@ for a in $apps; do [[ " $APPS " == *" $a "* ]] || die "unknown app: $a"; done
 groups=""
 for g in $GROUPS_WANTED; do getent group "$g" >/dev/null && groups="$groups,$g"; done
 useradd --create-home --shell /bin/bash --comment "$full_name" --groups "${groups#,}" "$user"
+# anything failing from here on takes the half-made account back out, so Setup can simply be retried
+trap 'userdel --remove "$user" >/dev/null 2>&1 || true' ERR
 printf '%s:%s\n' "$user" "$password" | chpasswd
 home="$(getent passwd "$user" | cut -d: -f6)"
 as_user() { runuser -u "$user" -- "$@"; }
@@ -61,9 +64,16 @@ fi
 as_user dbus-run-session /usr/local/bin/torii-setup --color-scheme \
   "$([ "$scheme" = dark ] && echo prefer-dark || echo default)" || echo "look skipped" >&2
 
-# computer name: "alex-torii"
-hostnamectl set-hostname "$user-torii" 2>/dev/null || echo "$user-torii" > /etc/hostname
-sed -i "/^127\.0\.1\.1[[:space:]]/d" /etc/hosts && printf '127.0.1.1\t%s\n' "$user-torii" >> /etc/hosts
+# computer name: "alex-torii" (hostnames can't have "_")
+host="${user//_/-}-torii"
+hostnamectl set-hostname "$host" 2>/dev/null || echo "$host" > /etc/hostname
+sed -i "/^127\.0\.1\.1[[:space:]]/d" /etc/hosts && printf '127.0.1.1\t%s\n' "$host" >> /etc/hosts
+
+# Wi-Fi joined during setup: make sure it isn't tied to the setup account (deleted on the next boot)
+for uuid in $(nmcli -g UUID connection show 2>/dev/null || true); do
+  [ -n "$(nmcli -g connection.permissions connection show "$uuid" 2>/dev/null)" ] \
+    && nmcli connection modify "$uuid" connection.permissions "" >/dev/null 2>&1 || true
+done
 
 # apps: installed in the background by torii-setup-apps.service (retries until online)
 mkdir -p /var/lib/torii
@@ -80,4 +90,5 @@ install -o "$user" -g "$user" -m600 /dev/null "$home/.cache/torii-skip-lock"
 # hand tty1 to the new account; the setup account is deleted on the next boot (it's running right now)
 torii-autologin "$user"
 touch "$DONE"
+trap - ERR
 systemd-run --on-active=2 --unit=torii-setup-switch systemctl restart getty@tty1.service >/dev/null
