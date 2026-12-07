@@ -5,11 +5,10 @@ configuration {
     show-icons:         true;
     icon-theme:         "Adwaita";
     display-drun:       "Apps";
-    /* the app's name, then what it is in quiet text ("Mendii  Fix problems"), so new names still make sense */
-    drun-display-format: "{name}[  <span weight='light' alpha='55%'>{generic}</span>]";
-    /* typing "settings", "fix" or "undo" finds the app, not only its name */
+    drun-display-format: "{name}";
+    /* typing "settings", "fix" or "undo" finds the app too, not only its name */
     drun-match-fields:  "name,generic,keywords,categories";
-    font:               "Noto Sans Medium 12.5";
+    font:               "Noto Sans Bold 12.5";
     hover-select:       true;
     me-select-entry:    "";
     me-accept-entry:    "MousePrimary";
@@ -17,8 +16,8 @@ configuration {
 
 * {
     /* colors from the torii photo: deep sea slate + mist */
-    main-bg:          #141c26c4;
-    main-ex:          #1e2a38a6;
+    main-bg:          #1c1e22d9;
+    main-ex:          #ffffff12;
     accent:           #5e81acff;
     accent-fg:        #ffffffff;
     glass-line:       #ffffff2e;
@@ -34,7 +33,7 @@ window {
     background-color: @main-bg;
     border:           1px solid;
     border-color:     @glass-line;
-    border-radius:    26px;
+    border-radius:    16px;
     padding:          0;
 }
 
@@ -48,9 +47,17 @@ inputbar {
     background-color: @main-ex;
     border:           1px solid;
     border-color:     @glass-line;
-    border-radius:    999px;
-    padding:          11px 18px;
-    children:         [ entry ];
+    border-radius:    16px;
+    padding:          12px 16px;
+    spacing:          12px;
+    children:         [ search-icon, entry ];
+}
+
+search-icon {
+    expand:           false;
+    filename:         "system-search-symbolic";
+    size:             18px;
+    vertical-align:   0.5;
 }
 
 entry {
@@ -63,27 +70,27 @@ entry {
 listview {
     lines:        8;
     columns:      1;
-    spacing:      3px;
+    spacing:      2px;
     fixed-height: false;
     scrollbar:    false;
     cycle:        true;
 }
 
 element {
-    padding:          9px 14px;
-    spacing:          12px;
-    border-radius:    16px;
+    padding:          10px 14px;
+    spacing:          14px;
+    border-radius:    12px;
     background-color: transparent;
 }
 element normal.normal, element alternate.normal, element normal.urgent { background-color: transparent; text-color: #e8eef3ff; }
 element normal.active, element alternate.active { text-color: @accent; }
 element selected.normal, element selected.active {
-    background-color: @accent;
-    text-color:       @accent-fg;
+    background-color: #ffffffc4;
+    text-color:       #1c1e22ff;
 }
 
 element-icon {
-    size:             26px;
+    size:             24px;
     vertical-align:   0.5;
     background-color: transparent;
     text-color:       inherit;

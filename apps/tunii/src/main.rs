@@ -45,6 +45,10 @@ fn lua(c: &Conf) -> String {
     if !input.is_empty() {
         out += &format!("hl.config({{ input = {{ {} }} }})\n", input.join(", "));
     }
+    if let Some(t) = c.get("night_light").and_then(|v| v.parse::<u32>().ok()).filter(|t| (1000..=6500).contains(t)) {
+        // only at login: tunii.lua is read again on every reload, and one hyprsunset is enough
+        out += &format!("hl.on(\"hyprland.start\", function() hl.exec_cmd(\"hyprsunset -t {t}\") end)\n");
+    }
     for (k, v) in c {
         let Some(output) = k.strip_prefix("monitor.") else { continue };
         let Some((mode, scale)) = v.split_once('|') else { continue };
@@ -188,6 +192,7 @@ fn string_list(items: &[String]) -> gtk::StringList {
 // ---------- pages ----------
 fn display_page(win: &adw::ApplicationWindow, conf: &Rc<RefCell<Conf>>) -> Rc<Page> {
     let p = Page::new();
+    night_light(&p, conf);
     let mons = parse_monitors(&run(&["hyprctl", "-j", "monitors"]).unwrap_or_default());
     if mons.is_empty() {
         p.group("Displays", "Couldn't ask Hyprland about your screens");
@@ -219,6 +224,57 @@ fn display_page(win: &adw::ApplicationWindow, conf: &Rc<RefCell<Conf>>) -> Rc<Pa
         });
     }
     p
+}
+
+/// Warmer colors for the evening (hyprsunset). On = running now and at every login; off = not running at all.
+fn night_light(p: &Rc<Page>, conf: &Rc<RefCell<Conf>>) {
+    if !std::path::Path::new("/usr/bin/hyprsunset").exists() { return }
+    let g = p.group("Night light", "Warmer colors are easier on the eyes in the evening");
+    let saved = conf.borrow().get("night_light").and_then(|v| v.parse::<f64>().ok());
+    let on = adw::SwitchRow::builder().title("Night light").active(saved.is_some()).build();
+    let warmth = gtk::Scale::with_range(gtk::Orientation::Horizontal, 2500.0, 5500.0, 250.0);
+    warmth.set_inverted(true); // right = warmer (lower Kelvin)
+    warmth.set_value(saved.unwrap_or(4000.0));
+    warmth.set_hexpand(true);
+    warmth.set_width_request(240);
+    let row = adw::ActionRow::builder().title("Warmth").sensitive(saved.is_some()).build();
+    row.add_suffix(&warmth);
+    g.add(&on);
+    g.add(&row);
+    let apply = {
+        let (p, conf, on, warmth, row) = (p.clone(), conf.clone(), on.clone(), warmth.clone(), row.clone());
+        move || {
+            let t = (warmth.value() / 50.0).round() as u32 * 50;
+            row.set_sensitive(on.is_active());
+            if on.is_active() { conf.borrow_mut().insert("night_light".into(), t.to_string()); } else { conf.borrow_mut().remove("night_light"); }
+            let c = conf.borrow().clone();
+            let p2 = p.clone();
+            let active = on.is_active();
+            background(move || {
+                let d = hypr_dir();
+                std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+                std::fs::write(d.join("tunii.conf"), conf_text(&c)).map_err(|e| e.to_string())?;
+                std::fs::write(d.join("tunii.lua"), lua(&c)).map_err(|e| e.to_string())?;
+                let _ = run(&["pkill", "-x", "hyprsunset"]);
+                if active {
+                    // its own process group (setsid), so it outlives Tunii
+                    std::process::Command::new("setsid").args(["-f", "hyprsunset", "-t", &t.to_string()])
+                        .stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null())
+                        .status().map_err(|e| e.to_string())?;
+                }
+                Ok::<_, String>(if active { format!("Ran: hyprsunset -t {t}  (and at every login, from tunii.lua)") } else { "Ran: pkill -x hyprsunset".into() })
+            }, move |r: Result<String, String>| match r { Ok(m) => p2.note(&m), Err(e) => p2.note(&format!("Couldn't change it: {e}")) });
+        }
+    };
+    let a = apply.clone();
+    on.connect_active_notify(move |_| a());
+    let pending: Rc<RefCell<Option<glib::SourceId>>> = Rc::default();
+    warmth.connect_change_value(move |_, _, _| {
+        if let Some(id) = pending.borrow_mut().take() { id.remove() }
+        let (a, pend) = (apply.clone(), pending.clone());
+        *pending.borrow_mut() = Some(glib::timeout_add_local_once(std::time::Duration::from_millis(300), move || { pend.borrow_mut().take(); a(); }));
+        glib::Propagation::Proceed
+    });
 }
 
 /// Every OS does this for screens: if you can't see the dialog, it goes back by itself.
@@ -540,6 +596,11 @@ mod tests {
         assert!(l.contains("touchpad = { natural_scroll = true }"));
         assert!(l.contains("hl.monitor({ output = \"eDP-1\", mode = \"1920x1080@143.98\", position = \"auto\", scale = 1.25 })"));
         assert!(!l.contains("os.execute"));
+        assert!(!l.contains("hyprsunset"));
+        c.insert("night_light".into(), "3500".into());
+        assert!(lua(&c).contains("hl.exec_cmd(\"hyprsunset -t 3500\")"));
+        c.insert("night_light".into(), "3500; rm".into());
+        assert!(!lua(&c).contains("hyprsunset"));
         assert_eq!(parse_conf(&conf_text(&c)), c);
     }
 
