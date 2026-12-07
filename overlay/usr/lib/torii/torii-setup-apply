@@ -1,0 +1,79 @@
+#!/bin/bash
+# torii-setup-apply: the root half of Torii Setup (first boot). Torii Setup runs it through pkexec; a polkit
+# rule lets ONLY the torii-setup account do that, and only while setup isn't done.
+# Reads key=value lines on stdin (password never on the command line), re-checks every value, then:
+# makes the account, hostname, photo, light/dark, queues the chosen apps, and switches tty1's auto-login
+# from the setup account to the new one, which restarts the session straight into the new desktop.
+set -euo pipefail
+die() { echo "$*" >&2; exit 1; }
+DONE=/var/lib/torii/setup-done
+[ "$(id -u)" -eq 0 ] || die "must run as root"
+[ ! -e "$DONE" ] || die "setup already finished"
+
+# Keep in sync with APPS in apps/setup/src/main.rs
+APPS="com.discordapp.Discord com.spotify.Client org.prismlauncher.PrismLauncher com.heroicgameslauncher.hgl com.obsproject.Studio org.videolan.VLC"
+# Same groups the installer used to give (Calamares users.conf), minus ones Debian doesn't have
+GROUPS_WANTED="cdrom floppy sudo audio dip video plugdev netdev lpadmin scanner bluetooth gamemode"
+
+full_name="" user="" password="" photo="" scheme="light" apps=""
+while IFS= read -r line; do
+  case "$line" in
+    full_name=*) full_name="${line#*=}" ;;
+    user=*)      user="${line#*=}" ;;
+    password=*)  password="${line#*=}" ;;
+    photo=*)     photo="${line#*=}" ;;
+    scheme=*)    scheme="${line#*=}" ;;
+    apps=*)      apps="${line#*=}" ;;
+  esac
+done
+
+# --- checks (same rules as the app; this side is the one that counts) ---
+[[ "$user" =~ ^[a-z][a-z0-9_-]{0,31}$ ]] || die "That account name can't be used"
+case "$user" in root|torii-setup|live|admin|daemon|nobody) die "That account name is taken by the system" ;; esac
+getent passwd "$user" >/dev/null && die "An account called $user already exists"
+[ "${#password}" -ge 6 ] || die "The password is too short"
+[ -n "${full_name// }" ] || die "Type your name"
+[[ "$full_name" != *[:,=]* ]] || die "Your name can't contain : , or ="
+[ "${#full_name}" -le 100 ] || die "That name is too long"
+[[ "$scheme" == light || "$scheme" == dark ]] || die "bad look"
+for a in $apps; do [[ " $APPS " == *" $a "* ]] || die "unknown app: $a"; done
+
+# --- the account ---
+groups=""
+for g in $GROUPS_WANTED; do getent group "$g" >/dev/null && groups="$groups,$g"; done
+useradd --create-home --shell /bin/bash --comment "$full_name" --groups "${groups#,}" "$user"
+printf '%s:%s\n' "$user" "$password" | chpasswd
+home="$(getent passwd "$user" | cut -d: -f6)"
+as_user() { runuser -u "$user" -- "$@"; }
+
+# photo: a square crop for the lock screen (hyprlock draws it round). Read as root, written as the user.
+if [ -n "$photo" ] && [ -f "$photo" ]; then
+  ffmpeg -v error -y -i "$photo" -vf "crop='min(iw,ih)':'min(iw,ih)',scale=256:256" -frames:v 1 -f image2 -c:v png /tmp/torii-face.png \
+    && install -o "$user" -g "$user" -m644 /tmp/torii-face.png "$home/.face" || echo "photo skipped" >&2
+  rm -f /tmp/torii-face.png
+fi
+
+# light/dark for GTK/libadwaita apps (the desktop portal reads this)
+as_user dbus-run-session gsettings set org.gnome.desktop.interface color-scheme \
+  "$([ "$scheme" = dark ] && echo prefer-dark || echo default)" 2>/dev/null || echo "look skipped" >&2
+
+# computer name: "alex-torii"
+hostnamectl set-hostname "$user-torii" 2>/dev/null || echo "$user-torii" > /etc/hostname
+sed -i "/^127\.0\.1\.1[[:space:]]/d" /etc/hosts && printf '127.0.1.1\t%s\n' "$user-torii" >> /etc/hosts
+
+# apps: installed in the background by torii-setup-apps.service (retries until online)
+mkdir -p /var/lib/torii
+if [ -n "$apps" ]; then
+  echo "$apps" > /var/lib/torii/setup-apps
+  systemctl enable torii-setup-apps.service >/dev/null 2>&1 || true
+  systemctl start --no-block torii-setup-apps.service || true
+fi
+
+# just made the password: skip the lock screen this one time
+install -d -o "$user" -g "$user" "$home/.cache"
+install -o "$user" -g "$user" -m600 /dev/null "$home/.cache/torii-skip-lock"
+
+# hand tty1 to the new account; the setup account is deleted on the next boot (it's running right now)
+torii-autologin "$user"
+touch "$DONE"
+systemd-run --on-active=2 --unit=torii-setup-switch systemctl restart getty@tty1.service >/dev/null

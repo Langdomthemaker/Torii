@@ -1,0 +1,12 @@
+[Unit]
+Description=Torii Setup: remove the one-time setup account once setup is done
+ConditionPathExists=/var/lib/torii/setup-done
+ConditionPathExists=/var/lib/torii-setup
+Before=getty@tty1.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/userdel --remove torii-setup
+
+[Install]
+WantedBy=multi-user.target

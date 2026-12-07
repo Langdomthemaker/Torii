@@ -20,7 +20,7 @@ ln -sf torii /etc/dpkg/origins/default
 getent group gamemode >/dev/null || groupadd -r gamemode
 
 # --- services ---
-for u in NetworkManager sddm bluetooth power-profiles-daemon ufw fstrim.timer unattended-upgrades; do
+for u in NetworkManager bluetooth power-profiles-daemon ufw fstrim.timer unattended-upgrades; do
   systemctl enable "$u" 2>/dev/null || echo "  [warn] could not enable $u"
 done
 # firewall: deny incoming by default (Debian's ufw default), turned on at boot
@@ -39,10 +39,13 @@ install -D -m644 "$B/logo.svg" /usr/share/icons/hicolor/scalable/apps/torii.svg
 command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -qtf /usr/share/icons/hicolor || true
 
 
-# --- live session: auto-login straight into Hyprland ---
-mkdir -p /etc/sddm.conf.d
-printf '[Autologin]\nUser=%s\nSession=hyprland.desktop\n' "$LIVE_USER" > /etc/sddm.conf.d/zz-live-autologin.conf
-# (Calamares removes this file on the installed system via its 'removeuser'/'displaymanager' steps: UNVERIFIED)
+# --- live session: tty1 logs the live user in by itself, /etc/profile.d/torii-session.sh starts Hyprland.
+# No login manager anywhere. Same file torii-autologin writes, so the installer simply replaces it
+# (with the one-time Torii Setup account). The user doesn't exist yet: live-config makes it at boot.
+mkdir -p /etc/systemd/system/getty@tty1.service.d
+printf '[Service]\nExecStart=\nExecStart=-/sbin/agetty -o "-p -f -- \\\\u" --noclear --noissue --skip-login --nonewline --autologin %s %%I $TERM\n' "$LIVE_USER" \
+  > /etc/systemd/system/getty@tty1.service.d/torii-autologin.conf
+install -d /etc/skel && touch /etc/skel/.hushlogin   # no "last login" text before the desktop
 
 # --- Calamares installer branding ---
 CB=/etc/calamares/branding/torii

@@ -378,6 +378,9 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("prism --restore")   -- the wallpaper picked in Prism (if any) replaces the default
     hl.exec_cmd("lxpolkit")
     hl.exec_cmd([[sh -c '[ "$USER" = live ] || exec hypridle']])  -- no auto-lock on the live USB
+    -- tty1 logs in by itself (no login screen), so the session starts locked: hyprlock is the password
+    -- screen. Right after Torii Setup it's skipped once (the password was just typed).
+    hl.exec_cmd([[sh -c '[ "$USER" = live ] && exit; f="$HOME/.cache/torii-skip-lock"; [ -e "$f" ] && rm -f "$f" || exec hyprlock --immediate-render']])
     hl.exec_cmd([[sh -c '[ "$USER" != live ] || exec torii-install']])  -- live USB: open the installer
 end)
 

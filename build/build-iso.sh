@@ -83,6 +83,7 @@ log "Building Torii apps"
 install -Dm755 "$ROOT/cache/cargo-target/release/ezcmd" "$WORK/apps-root/usr/lib/torii/ezcmd-app"
 install -Dm755 "$ROOT/cache/cargo-target/release/prism" "$WORK/apps-root/usr/local/bin/prism"
 install -Dm755 "$ROOT/cache/cargo-target/release/storii" "$WORK/apps-root/usr/local/bin/storii"
+install -Dm755 "$ROOT/cache/cargo-target/release/torii-setup" "$WORK/apps-root/usr/local/bin/torii-setup"
 
 # ---------- 1. bootstrap ----------------------------------------------------
 log "Bootstrapping Debian $SUITE ($ARCH)"
@@ -210,8 +211,7 @@ cp "$ROOTFS/usr/lib/shim/mmx64.efi.signed" "$ESPDIR/EFI/BOOT/mmx64.efi"
 cp "$ROOTFS/usr/lib/systemd/boot/efi/systemd-bootx64.efi.signed" "$ESPDIR/EFI/BOOT/grubx64.efi"   # shim starts grubx64.efi
 cp "$KERNEL" "$ESPDIR/live/vmlinuz"
 cp "$INITRD" "$ESPDIR/live/initrd.img"
-# nox11autologin: live-config writes /etc/sddm.conf with an empty Session= (it only knows Plasma/LXQt),
-# which overrides our sddm.conf.d autologin into Hyprland. This skips that live-config step.
+# nox11autologin: no display-manager autologin from live-config (Torii logs in on tty1, see post-10)
 LIVE="boot=live components nox11autologin username=$LIVE_USER"
 printf 'default live.conf\ntimeout 5\neditor no\nconsole-mode keep\n' > "$ESPDIR/loader/loader.conf"
 live_entry() {  # live_entry <file> <title> <sort-key> <options>

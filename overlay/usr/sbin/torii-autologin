@@ -1,0 +1,16 @@
+#!/bin/sh
+# torii-autologin USER: tty1 logs USER in by itself at boot and /etc/profile.d/torii-session.sh starts
+# Hyprland, so no login screen is ever shown. hyprlock (locked at start) is the password screen.
+# torii-autologin --off: back to a normal text login on tty1.
+set -e
+d=/etc/systemd/system/getty@tty1.service.d
+if [ "$1" = --off ]; then
+  rm -f "$d/torii-autologin.conf"
+else
+  id "$1" >/dev/null 2>&1 || { echo "no such user: $1" >&2; exit 1; }
+  mkdir -p "$d"
+  # --skip-login/--noissue/--noclear: no login text flashes up before the desktop
+  printf '[Service]\nExecStart=\nExecStart=-/sbin/agetty -o "-p -f -- \\\\u" --noclear --noissue --skip-login --nonewline --autologin %s %%I $TERM\n' "$1" \
+    > "$d/torii-autologin.conf"
+fi
+systemctl daemon-reload 2>/dev/null || true   # no-op inside the installer's chroot
