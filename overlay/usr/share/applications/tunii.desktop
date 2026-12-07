@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Tunii
+GenericName=Settings
+Comment=Display, sound, Bluetooth, mouse, keyboard, power and dark mode
+Exec=tunii
+Icon=tunii
+Terminal=false
+Categories=Settings;DesktopSettings;
+Keywords=settings;preferences;display;monitor;resolution;sound;volume;bluetooth;mouse;keyboard;layout;brightness;power;dark;

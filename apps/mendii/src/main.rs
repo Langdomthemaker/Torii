@@ -129,9 +129,9 @@ fn check_services() -> Found {
 }
 
 fn check_bluetooth() -> Found {
-    match run(&["bluetoothctl", "show"]) {
+    match run(&["timeout", "4", "bluetoothctl", "show"]) { // waits forever if bluetoothd is down
         Ok(s) if s.contains("Powered: yes") => ok("On"),
-        Ok(s) if s.contains("Powered: no") => found("warn", "Switched off", "Turn on", &[&["bluetoothctl", "power", "on"]]),
+        Ok(s) if s.contains("Powered: no") => found("warn", "Switched off", "Turn on", &[&["timeout", "4", "bluetoothctl", "power", "on"]]),
         _ => none("This computer has no Bluetooth"),
     }
 }

@@ -17,6 +17,7 @@ const CSS: &str = r#"
 @define-color success_color #16a34a;
 @define-color error_color #dc2626;
 .page-title { font-size: 32px; font-weight: 500; }
+.heading { font-weight: 600; }
 .section-title { font-size: 20px; font-weight: 500; }
 .lead { font-size: 17px; color: alpha(@window_fg_color, 0.68); }
 .body { font-size: 15px; color: alpha(@window_fg_color, 0.80); }

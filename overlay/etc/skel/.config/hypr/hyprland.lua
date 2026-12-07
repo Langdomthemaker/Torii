@@ -215,10 +215,22 @@ hl.config({
 ---- INPUT ----
 ---------------
 
+-- Torii: type with the keyboard layout picked in the installer (/etc/default/keyboard); Tunii can change it
+local kb_layout, kb_variant = "us", ""
+local kbf = io.open("/etc/default/keyboard")
+if kbf then
+    for line in kbf:lines() do
+        kb_layout = line:match('^XKBLAYOUT="?([^"]*)"?') or kb_layout
+        kb_variant = line:match('^XKBVARIANT="?([^"]*)"?') or kb_variant
+    end
+    kbf:close()
+end
+if kb_layout == "" then kb_layout = "us" end
+
 hl.config({
     input = {
-        kb_layout  = "us",
-        kb_variant = "",
+        kb_layout  = kb_layout,
+        kb_variant = kb_variant,
         kb_model   = "",
         kb_options = "",
         kb_rules   = "",
@@ -428,3 +440,13 @@ hl.on("hyprland.start", function() hl.exec_cmd("ezcmd --welcome") end)
 
 -- EZCMD: the "I forgot the command" app
 hl.bind(mainMod .. " + F1", hl.dsp.exec_cmd("ezcmd"))
+
+
+-- Torii: Tunii (the settings app) saves your choices in tunii.lua; they go last so they win.
+-- A broken tunii.lua is skipped instead of breaking the desktop (delete it to start over).
+local tunii = (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/hypr/tunii.lua"
+local tf = io.open(tunii)
+if tf then
+    tf:close()
+    pcall(dofile, tunii)
+end
