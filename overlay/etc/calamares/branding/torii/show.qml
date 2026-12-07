@@ -20,7 +20,7 @@ Presentation {
             anchors.centerIn: parent
             horizontalAlignment: Text.AlignHCenter
             color: "#5f7f6f"; font.pixelSize: 26
-            text: "Forgot a command?\nClick EZCMD on the top bar."
+            text: "Forgot a command?\nSuper + F1 opens EZCMD."
         }
     }
     Slide {
@@ -28,7 +28,7 @@ Presentation {
             anchors.centerIn: parent
             horizontalAlignment: Text.AlignHCenter
             color: "#4f6f86"; font.pixelSize: 26
-            text: "Super + Enter opens a terminal.\nThat is where the real power is."
+            text: "Super + Q opens a terminal.\nThat is where the real power is."
         }
     }
 }
