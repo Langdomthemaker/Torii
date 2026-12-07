@@ -180,6 +180,10 @@ rm -f "$ROOTFS"/var/lib/dkms/mok.key "$ROOTFS"/var/lib/dkms/mok.pub
 # safety net: the image must have no files owned by a normal user (uid 1000-59999)
 bad="$(find "$ROOTFS" -xdev \( -uid +999 -a -uid -60000 \) -print -quit)"
 [ -z "$bad" ] || die "file owned by a normal user in the image: ${bad#$ROOTFS}"
+# safety net: the installer's apt remove fails the whole install if it names a package the image lacks
+for p in $(sed -n "s/^ *- '\(.*\)'$/\1/p" "$ROOTFS/etc/calamares/modules/packages.conf"); do
+  inchroot dpkg -s "$p" >/dev/null 2>&1 || die "packages.conf removes '$p', which is not installed"
+done
 : > "$ROOTFS/etc/machine-id"
 rm -f "$ROOTFS/var/lib/dbus/machine-id"
 
