@@ -8,7 +8,7 @@ SPACE_LIMIT="0.5"
 FREE_LIMIT="0.2"
 ALLOW_USERS=""
 # Torii: nobody but root may make or delete copies (ALLOW_GROUPS would let any program you run do it
-# without a password). Memorii only reads them: torii-boot-install makes /.snapshots root:sudo 750.
+# without a password). Mendii only reads them: torii-boot-install makes /.snapshots root:sudo 750.
 ALLOW_GROUPS=""
 SYNC_ACL="no"
 BACKGROUND_COMPARISON="yes"

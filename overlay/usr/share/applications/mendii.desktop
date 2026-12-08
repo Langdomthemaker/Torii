@@ -2,9 +2,9 @@
 Type=Application
 Name=Mendii
 GenericName=Fix problems
-Comment=Find and fix common problems: internet, sound, disk space, updates
+Comment=Find and fix common problems, or go back to before an install or update
 Exec=mendii
 Icon=mendii
 Terminal=false
 Categories=System;Utility;
-Keywords=fix;repair;troubleshoot;problem;broken;sound;wifi;internet;disk;help;
+Keywords=fix;repair;troubleshoot;problem;broken;sound;wifi;internet;disk;help;undo;restore;go back;time machine;snapshot;backup;

@@ -1,6 +1,6 @@
 #!/bin/sh
 # torii-timemachine N: start snapshot N once on the next boot (the boot menu's "Time machine" entry for it).
-# Memorii runs this through pkexec, then reboots. The restore itself is the torii-restore initramfs script,
+# Mendii runs this through pkexec, then reboots. The restore itself is the torii-restore initramfs script,
 # which keeps the current system as @broken-before-N.
 set -eu
 [ "$(id -u)" -eq 0 ] || { echo "must run as root" >&2; exit 1; }

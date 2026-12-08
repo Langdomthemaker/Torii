@@ -45,8 +45,7 @@ type the name, or just what you want ("settings", "fix", "undo", "games"):
 | Tunii | Settings: display (with "keep or go back"), night light, sound, Bluetooth, mouse, keyboard, power, dark mode |
 | Storii | App store: Debian's apps and Flathub (Discord, Spotify, game launchers) in one place |
 | Decorii | Wallpapers, pictures or live videos (paused while you game) |
-| Mendii | Finds and fixes common problems (internet, sound, disk, updates) and shows the commands it ran |
-| Memorii | Time machine: go back to before an install or update; your files are never touched |
+| Mendii | Finds and fixes common problems (internet, sound, disk, updates), shows the commands, and can go back in time to before an install or update (your files are never touched) |
 | Gamii | Game doctor: driver checks, your Steam games and their Proton, launch options, crash errors |
 | Termii | Forgot a command? Every command in plain English, a safe "Try it", and a ricing guide (`Super+F1`) |
 

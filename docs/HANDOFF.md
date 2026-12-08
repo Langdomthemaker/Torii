@@ -87,6 +87,26 @@ one theme, very lightweight, newbie-easy. All in `apps/` (workspace), installed 
 - NOT yet tested on a real Hyprland session: Tunii display/sound/Bluetooth pages, Memorii's go-back, Gamii on
   a real Steam library. See TESTING.md 3c. Night light needs `hyprsunset` (not added: ask first).
 
+## State at 2026-12-07 evening (read this first in a new session)
+- App lineup (user's decisions): Torii Setup, Tunii, Storii, Decorii, Mendii, Gamii, Termii. Memorii was MERGED
+  into Mendii (`apps/mendii/src/timemachine.rs`, "Go back in time" section under the checks; env
+  MENDII_SNAPSHOTS for tests). EZCMD was RENAMED Termii. No "Torii Hub": Termii's first page "Your Torii
+  apps" is the hub (it opens once at first login). Night light = hyprsunset (approved) in Tunii > Display.
+- Security pass done (commit 3b0664e): snapper ALLOW_GROUPS removed (read-only /.snapshots root:sudo 750),
+  NVIDIA keyring checksummed at runtime, untrusted names markup-escaped.
+- out/torii-0.1-amd64.iso (built 2026-12-07) is from BEFORE the Mendii+Memorii merge and the Termii apps
+  page; the next build includes them. User is install-testing that ISO in a visible VM:
+  `~/.cache/torii-vm/you/run.sh fresh|<none>` (no /dev/kvm on this PC -> slow software mode).
+- Portii (was Sinch, the Switch recompiler) ships in the NEXT update. Another Claude session owns it
+  (~/Downloads/sinch-xlate); do not edit there. To integrate: copy `~/Downloads/sinch-xlate/app/portii` ->
+  `apps/portii` (change torii-kit path to "../kit"), add to workspace + build-iso.sh app loop, install its
+  portii.desktop + portii.svg into overlay, ship sinch-xlate minus build/ and app/ at /usr/lib/portii/sinch,
+  user data ~/.local/share/portii. Keep torii-sinch-setup for runtime deps (python3, python3-cryptography,
+  clang, lld, libsdl2, Vulkan loader, libavcodec/libavformat); ask the user before adding any to the ISO.
+  Point Termii's commands.dat Gaming entry + "Your Torii apps" page at Portii.
+- Tooling: screenshots via Broadway container `torii-ui` + CDP (see "Torii apps" above); release build in a
+  debian:trixie container (same as build-iso); `tools/test-apps.sh` runs all app tests.
+
 ## Next, in order
 1. ~~Wire Rust Termii into the build~~ DONE (f048053): podman-build installs cargo/rustc/gtk/adw dev
    packages, build-iso.sh step 0 runs `cargo build --release --locked` (cache in `cache/cargo*`), installs

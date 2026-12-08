@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 const RICE: &str = "Make it yours";
+const APPS: &str = "Your Torii apps";
 /// Termii's own pieces; the shared Torii look comes from torii-kit.
 const CSS: &str = r#"
 .cmd { font-family: monospace; font-size: 15px; font-weight: 600; }
@@ -102,6 +103,7 @@ fn cat_icon(name: &str) -> &'static str {
     match name {
         RICE => "applications-graphics-symbolic",
         "Look around" => "find-location-symbolic",
+        APPS => "view-app-grid-symbolic",
         "Files" => "folder-symbolic",
         "Search" => "system-search-symbolic",
         "Power moves" => "starred-symbolic",
@@ -214,7 +216,7 @@ fn build(app: &adw::Application) -> Rc<Ui> {
     let search = gtk::SearchEntry::builder().placeholder_text("Search: copy, wifi, update...").build();
     side.append(&search);
     let cat_list = gtk::ListBox::builder().css_classes(["navigation-sidebar"]).vexpand(true).build();
-    for name in std::iter::once(RICE.to_string()).chain(cats.iter().cloned()) {
+    for name in [APPS.to_string(), RICE.to_string()].into_iter().chain(cats.iter().cloned()) {
         let row = gtk::ListBoxRow::new();
         row.set_widget_name(&name);
         let h = gtk::Box::builder().spacing(10).margin_top(6).margin_bottom(6).margin_start(6).build();
@@ -308,7 +310,9 @@ fn show_category(ui: &Rc<Ui>, name: &str) {
     if !ui.search.text().is_empty() {
         ui.search.set_text("");
     }
-    if name == RICE {
+    if name == APPS {
+        show(ui, APPS, "tap Super and type a name to open one", app_cards());
+    } else if name == RICE {
         show(ui, RICE, "your desktop, your rules", rice_cards(ui));
     } else {
         let cards: Vec<gtk::Widget> = ui.entries.iter().filter(|e| e.cat == name).map(|e| cmd_card(ui, e).upcast()).collect();
@@ -461,11 +465,27 @@ fn check_drivers(ui: &Rc<Ui>) {
     });
 }
 
+// ---------- "Your Torii apps": what each one is for (first page, so the welcome shows it) ----------
+fn app_cards() -> Vec<gtk::Widget> {
+    [
+        ("Tunii", "tunii", "Settings: screens, night light, sound, Bluetooth, mouse, keyboard, battery, dark mode", "Open Tunii"),
+        ("Storii", "storii", "Get apps and game launchers: Discord, Spotify, Steam games, Heroic and more", "Open Storii"),
+        ("Gamii", "gamii", "Game won't start or runs badly? Checks your drivers and gives Steam launch options that help", "Open Gamii"),
+        ("Mendii", "mendii", "Something not working? Finds the problem and fixes it. Broke something? Go back in time", "Open Mendii"),
+        ("Decorii", "decorii", "Wallpapers: pictures or live videos that pause while you game", "Open Decorii"),
+    ]
+    .into_iter()
+    .map(|(name, cmd, what, open)| rice_card(name, what, Some((open, Box::new(move || spawn(&[cmd])))), cmd))
+    .collect()
+}
+
 // ---------- "Make it yours": ricing ----------
 fn rice_card(title: &str, body: &str, button: Option<(&str, Box<dyn Fn() + 'static>)>, icon: &str) -> gtk::Widget {
     let card = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(8).css_classes(["card", "cmdcard"]).build();
     let top = gtk::Box::builder().spacing(10).build();
-    top.append(&gtk::Image::from_icon_name(icon));
+    let img = gtk::Image::from_icon_name(icon);
+    if !icon.ends_with("-symbolic") { img.set_pixel_size(32) } // a real app icon, not a line symbol
+    top.append(&img);
     top.append(&gtk::Label::builder().label(title).xalign(0.0).css_classes(["heading"]).hexpand(true).build());
     card.append(&top);
     card.append(&gtk::Label::builder().label(body).xalign(0.0).wrap(true).use_markup(true).build());

@@ -84,7 +84,7 @@ install -Dm755 "$ROOT/cache/cargo-target/release/termii" "$WORK/apps-root/usr/li
 install -Dm755 "$ROOT/cache/cargo-target/release/decorii" "$WORK/apps-root/usr/local/bin/decorii"
 install -Dm755 "$ROOT/cache/cargo-target/release/storii" "$WORK/apps-root/usr/local/bin/storii"
 install -Dm755 "$ROOT/cache/cargo-target/release/torii-setup" "$WORK/apps-root/usr/local/bin/torii-setup"
-for app in mendii memorii gamii tunii; do install -Dm755 "$ROOT/cache/cargo-target/release/$app" "$WORK/apps-root/usr/local/bin/$app"; done
+for app in mendii gamii tunii; do install -Dm755 "$ROOT/cache/cargo-target/release/$app" "$WORK/apps-root/usr/local/bin/$app"; done
 
 # ---------- 1. bootstrap ----------------------------------------------------
 log "Bootstrapping Debian $SUITE ($ARCH)"

@@ -46,7 +46,7 @@ if [ "$(findmnt -no FSTYPE /)" = btrfs ] && [ -d /.snapshots ]; then
   if grep -q "^SNAPPER_CONFIGS=" /etc/default/snapper 2>/dev/null; then
     sed -i 's/^SNAPPER_CONFIGS=.*/SNAPPER_CONFIGS="root"/' /etc/default/snapper
   else echo 'SNAPPER_CONFIGS="root"' >> /etc/default/snapper; fi
-  # Memorii (runs as you) only reads the copies: group sudo may look, nobody but root may change them.
+  # Mendii (runs as you) only reads the copies: group sudo may look, nobody but root may change them.
   # snapper accepts this: .snapshots must be owned by root and not group-writable.
   chown root:sudo /.snapshots && chmod 750 /.snapshots
   systemctl disable snapper-timeline.timer 2>/dev/null || true

@@ -7,6 +7,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use torii_kit::{background, dot, label, run, text};
 
+mod timemachine;
+
 /// What a check found.
 #[derive(Clone, Debug, PartialEq)]
 struct Found {
@@ -231,10 +233,15 @@ fn main() -> glib::ExitCode {
         for r in &rows {
             list.append(&r.row);
         }
+        let view = adw::ToolbarView::new();
+        let win = adw::ApplicationWindow::builder().application(app).title("Mendii").default_width(760).default_height(760).content(&view).build();
         let again = gtk::Button::builder().label("Check again").css_classes(["secondary", "big"]).halign(gtk::Align::Center).build();
         let content = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(24).build();
         content.append(&list);
         content.append(&again);
+        let back = timemachine::section(&win);
+        back.set_margin_top(24);
+        content.append(&back);
         let lead = label("Finds common problems, fixes them, and shows you the commands", "lead");
         let body = torii_kit::page("Check this computer", &lead, &content, 600);
 
@@ -245,10 +252,9 @@ fn main() -> glib::ExitCode {
         check_all();
         again.connect_clicked(move |_| check_all());
 
-        let view = adw::ToolbarView::new();
         view.add_top_bar(&adw::HeaderBar::builder().show_title(false).build());
         view.set_content(Some(&body));
-        adw::ApplicationWindow::builder().application(app).title("Mendii").default_width(760).default_height(680).content(&view).build().present();
+        win.present();
     });
     app.run()
 }

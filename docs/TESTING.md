@@ -52,7 +52,7 @@
       scale, then let the 15 s dialog run out: it goes back by itself
 - [ ] "fix" finds Mendii: mute the sound (`wpctl set-mute @DEFAULT_AUDIO_SINK@ 1`), Unmute fixes it, the
       details show the commands
-- [ ] "undo" finds Memorii: after `sudo apt install cowsay`, a "Before installing cowsay" copy shows up;
+- [ ] "undo" finds Mendii's "Go back in time": after `sudo apt install cowsay`, a "Before installing cowsay" copy shows up;
       "Go back to this" asks for the password, restarts into it, cowsay is gone, `ls /` still has your stuff
 - [ ] "games" finds Gamii: driver row green on the real GPU (NVIDIA: red until MOK is enrolled), Steam games
       listed after Steam's first sign-in, Copy puts a launch option on the clipboard

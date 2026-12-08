@@ -1,4 +1,4 @@
-//! Memorii: Torii's time machine. Lists the system copies snapper makes before every install and update,
+//! Mendii's time machine (was the Memorii app). Lists the system copies snapper makes before every install and update,
 //! says in plain words what changed since ("Before installing VLC"), and can start the computer from one.
 //! Restoring is done at boot by the torii-restore initramfs script; the current system is kept, and /home
 //! is a separate subvolume, so personal files are never touched.
@@ -177,6 +177,7 @@ fn go_back(win: &adw::ApplicationWindow, item_n: u32, headline: &str, status: &g
     let status = status.clone();
     d.connect_response(None, move |_, r| {
         if r != "go" { return }
+        status.set_visible(true);
         status.set_label("Getting the copy ready");
         let n = item_n.to_string();
         let status = status.clone();
@@ -189,51 +190,41 @@ fn go_back(win: &adw::ApplicationWindow, item_n: u32, headline: &str, status: &g
     d.present(Some(win));
 }
 
-fn main() -> glib::ExitCode {
-    let app = adw::Application::builder().application_id("org.torii.Memorii").build();
-    app.connect_activate(|app| {
-        if let Some(w) = app.active_window() { return w.present() }
-        torii_kit::style("");
-        let view = adw::ToolbarView::new();
-        view.add_top_bar(&adw::HeaderBar::builder().show_title(false).build());
-        let win = adw::ApplicationWindow::builder().application(app).title("Memorii").default_width(760).default_height(680).content(&view).build();
+/// Mendii's "Go back in time" section: the copies, newest first, each with what changed since and a way back.
+pub fn section(win: &adw::ApplicationWindow) -> gtk::Widget {
+    let list = gtk::ListBox::builder().css_classes(["boxed-list"]).selection_mode(gtk::SelectionMode::None).visible(false).build();
+    let status = text("Looking for copies", "fine");
+    let content = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(12).build();
+    content.append(&label("Go back in time", "section-title"));
+    content.append(&text("Something broke after an install or update? Torii keeps a copy of the system from before each one. Your files are never touched.", "body"));
+    content.append(&list);
+    content.append(&status);
 
-        let list = gtk::ListBox::builder().css_classes(["boxed-list"]).selection_mode(gtk::SelectionMode::None).visible(false).build();
-        let status = text("", "fine");
-        status.set_halign(gtk::Align::Center);
-        let content = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(16).build();
-        content.append(&list);
-        content.append(&status);
-        let lead = label("Torii keeps a copy of the system from before every install and update. Your files are never touched.", "lead");
-        view.set_content(Some(&torii_kit::page("Go back in time", &lead, &content, 600)));
-        status.set_label("Looking for copies");
-
-        let root = std::env::var_os("MEMORII_SNAPSHOTS").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(SNAPS));
-        let w = win.clone();
-        background(move || load(root), move |items| {
-            status.set_label(if items.is_empty() { "No copies yet. Torii makes one the first time you install or update something." } else { "" });
-            list.set_visible(!items.is_empty());
-            for it in items {
-                let row = adw::ExpanderRow::builder().title(glib::markup_escape_text(&it.headline).as_str()).subtitle(when(&it.snap.date)).build();
-                let inner = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(12).margin_top(12).margin_bottom(12).margin_start(16).margin_end(16).build();
-                for d in &it.details {
-                    inner.append(&text(d, "fine"));
-                }
-                if it.bootable {
-                    let b = gtk::Button::builder().label("Go back to this").css_classes(["secondary"]).halign(gtk::Align::Start).build();
-                    let (w, h, n, st) = (w.clone(), it.headline.clone(), it.snap.n, status.clone());
-                    b.connect_clicked(move |_| go_back(&w, n, &h, &st));
-                    inner.append(&b);
-                } else {
-                    inner.append(&text("This copy can't be started any more: its system kernel has been removed.", "fine"));
-                }
-                row.add_row(&inner);
-                list.append(&row);
+    let root = std::env::var_os("MENDII_SNAPSHOTS").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(SNAPS));
+    let w = win.clone();
+    background(move || load(root), move |items| {
+        status.set_label(if items.is_empty() { "No copies yet. Torii makes one the first time you install or update something." } else { "" });
+        status.set_visible(items.is_empty());
+        list.set_visible(!items.is_empty());
+        for it in items {
+            let row = adw::ExpanderRow::builder().title(glib::markup_escape_text(&it.headline).as_str()).subtitle(when(&it.snap.date)).build();
+            let inner = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(12).margin_top(12).margin_bottom(12).margin_start(16).margin_end(16).build();
+            for d in &it.details {
+                inner.append(&text(d, "fine"));
             }
-        });
-        win.present();
+            if it.bootable {
+                let b = gtk::Button::builder().label("Go back to this").css_classes(["secondary"]).halign(gtk::Align::Start).build();
+                let (w, h, n, st) = (w.clone(), it.headline.clone(), it.snap.n, status.clone());
+                b.connect_clicked(move |_| go_back(&w, n, &h, &st));
+                inner.append(&b);
+            } else {
+                inner.append(&text("This copy can't be started any more: its system kernel has been removed.", "fine"));
+            }
+            row.add_row(&inner);
+            list.append(&row);
+        }
     });
-    app.run()
+    content.upcast()
 }
 
 #[cfg(test)]
