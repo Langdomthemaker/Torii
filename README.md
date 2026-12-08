@@ -1,7 +1,7 @@
 # Torii
 
 A bare-bones, gaming-tuned, hardened Debian 13 ("trixie") remix: stock Hyprland to rice, Secure Boot
-(Fortnite-ready), a boot-menu time machine, NVIDIA ready, encrypted DNS, no telemetry, no bloat.
+(Fortnite-ready), a time machine (Mendii), NVIDIA ready, encrypted DNS, no telemetry, no bloat.
 Built for a first-time Linux user who games.
 
 > **Status: v0.1 in testing.** The ISO builds and boots with Secure Boot on (QEMU + Microsoft keys), and the
@@ -68,9 +68,10 @@ Signed chain on the USB and the installed system: shim (Microsoft-signed) -> sys
 Debian kernel. Boots with Secure Boot ON, so Windows laptops need no firmware changes. The EFI partition is
 mounted at `/boot` (2 GB, FAT). Menu: **Torii** (backports gaming kernel; lockdown, IOMMU, kexec off: what
 Fortnite's Easy Anti-Cheat requires), **Torii (safe kernel)** (Debian stable, no lockdown: always a way in),
-**Time machine** entries (snapper snapshots, taken before/after every apt run, at boot and by
-`torii-update`). Picking a snapshot swaps the root subvolume `@` for it inside the initramfs, before
-anything mounts; the old system is kept as `@broken-before-<N>`. `/home` is its own subvolume, so a
+**Time machine**: snapper snapshots (before/after every apt run, at boot and by `torii-update`) are
+restored from Mendii's "Go back in time" (asks for the password), NOT from the boot menu: a menu entry would
+roll back, old password included, with no password. Mendii writes a one-shot entry; the restore swaps the
+root subvolume `@` for the snapshot inside the initramfs, before anything mounts; the old system is kept as `@broken-before-<N>`. `/home` is its own subvolume, so a
 restore never touches personal files. The menu editor is disabled. UEFI installs only (no legacy BIOS).
 
 NVIDIA under Secure Boot: the installer makes a per-PC driver key and queues it; on the first restart a blue

@@ -207,6 +207,7 @@ hl.config({
     misc = {
         force_default_wallpaper = 0,     -- Torii: Debian ships without the mascot wallpapers; swaybg sets ours    -- Set to 0 or 1 to disable the anime mascot wallpapers
         disable_hyprland_logo   = false, -- If true disables the random hyprland logo / anime girl background. :(
+        allow_session_lock_restore = true, -- Torii: if the lock screen crashes, Super+L brings it back (still needs the password)
     },
 })
 
@@ -274,7 +275,7 @@ hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))
 hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
 -- Torii: tap Super on its own for the launcher (fires on release, only if no other key went with it)
 hl.bind(mainMod .. " + Super_L", hl.dsp.exec_cmd(menu), { release = true })
-hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("pidof hyprlock || hyprlock"))   -- lock (Torii Setup tells new users about it)
+hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("pidof hyprlock || hyprlock"), { locked = true })   -- lock; works while locked so a crashed lock screen can be brought back
 hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
 hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"))    -- dwindle only
 
@@ -386,15 +387,23 @@ hl.window_rule({
 ---- TORII ADDITIONS (everything above is the stock Hyprland config) ----
 ------------------------------------------------------------------------
 
+-- Until the first unlock no shortcut works: autologin starts the desktop a moment before hyprlock grabs the
+-- keyboard, and a fast typist (or a USB "keyboard" gadget) could open a terminal in that gap.
+hl.define_submap("torii-starting", function()
+    hl.bind("catchall", function() end)
+end)
+
 -- Wallpaper, password pop-ups for admin tasks, screen lock when idle
 hl.on("hyprland.start", function()
+    if os.getenv("USER") ~= "live" then hl.dispatch(hl.dsp.submap("torii-starting")) end
     hl.exec_cmd("swaybg -i /usr/share/torii/branding/wallpaper.jpg -m fill")
     hl.exec_cmd("decorii --restore")   -- the wallpaper picked in Decorii (if any) replaces the default
     hl.exec_cmd("lxpolkit")
     hl.exec_cmd([[sh -c '[ "$USER" = live ] || exec hypridle']])  -- no auto-lock on the live USB
     -- tty1 logs in by itself (no login screen), so the session starts locked: hyprlock is the password
-    -- screen. Right after Torii Setup it's skipped once (the password was just typed).
-    hl.exec_cmd([[sh -c '[ "$USER" = live ] && exit; f="$HOME/.cache/torii-skip-lock"; [ -e "$f" ] && rm -f "$f" || exec hyprlock --immediate-render']])
+    -- screen. Right after Torii Setup it's skipped once (the password was just typed). Shortcuts come back
+    -- once hyprlock exits (it only exits after the right password; if it crashes the session stays locked).
+    hl.exec_cmd([[sh -c '[ "$USER" = live ] && exit; f="$HOME/.cache/torii-skip-lock"; [ -e "$f" ] && rm -f "$f" || hyprlock --immediate-render; hyprctl eval '"'"'hl.dispatch(hl.dsp.submap("reset"))'"'"' >/dev/null']])
     hl.exec_cmd([[sh -c '[ "$USER" != live ] || exec torii-install']])  -- live USB: open the installer
 end)
 

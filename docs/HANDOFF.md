@@ -107,6 +107,23 @@ one theme, very lightweight, newbie-easy. All in `apps/` (workspace), installed 
 - Tooling: screenshots via Broadway container `torii-ui` + CDP (see "Torii apps" above); release build in a
   debian:trixie container (same as build-iso); `tools/test-apps.sh` runs all app tests.
 
+## State at 2026-12-07 night (pen test pass)
+- New logo: traditional myojin torii (upturned kasagi) in clay #b06a55 (user's pick); installer accent
+  #9c5b48; fastfetch shows it (`/etc/xdg/fastfetch/config.jsonc` + `branding/torii.txt`).
+- Host PC now has SVM on (KVM works): test VMs `~/.cache/torii-vm/cal/run.sh` use `-accel kvm`.
+- Pen test on a real GUI install (hidden VM, user "sam"): only resolved on 127.0.0.53/54, ufw deny-in,
+  no ssh/avahi/cups, 16 standard setuid files, no world-writable files, home 700, root locked, /boot 0077,
+  dmesg/kptr restricted, lockdown=integrity, tty logins ask a password, killing hyprlock keeps it locked.
+  FIXED: (1) boot-menu Time machine entries rolled back with no password (also reachable by any user
+  process via logind set-reboot-to-boot-loader-entry): now only Mendii -> `torii-timemachine N` ->
+  `TORII_RESTORE=N torii-boot-sync` writes a one-shot entry, the next sync removes it (verified in VM).
+  (2) boot race: autologin let Super+Q open a terminal before hyprlock grabbed the keyboard (USB
+  keystroke-injector risk): session starts in an empty submap "torii-starting", reset after hyprlock
+  exits (verified: 240 shortcut presses during boot, nothing opened). (3) a crashed hyprlock left the
+  "lockscreen died" screen: `allow_session_lock_restore` + Super+L works while locked (verified).
+  Left as-is on purpose (daily driver): no disk encryption by default (installer has the checkbox), no
+  firmware password, Flatpak installs/updates without a password for the active user (Debian default).
+
 ## Next, in order
 1. ~~Wire Rust Termii into the build~~ DONE (f048053): podman-build installs cargo/rustc/gtk/adw dev
    packages, build-iso.sh step 0 runs `cargo build --release --locked` (cache in `cache/cargo*`), installs

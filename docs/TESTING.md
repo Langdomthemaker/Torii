@@ -30,8 +30,8 @@
 - [ ] Installed system shows "Torii" in `cat /etc/os-release`; `efibootmgr` lists "Torii"
 - [ ] The installed user is NOT auto-logged-in as "live"; live packages + calamares are gone
 - [ ] Non-NVIDIA install: NVIDIA packages, headers and dkms were removed; the other CPU brand's microcode too
-- [ ] `sudo apt install <something>` creates pre/post snapshots (`sudo snapper list`); boot menu gains a Time machine entry
-- [ ] Time machine: install something, reboot into the earlier snapshot, it's gone; `@broken-before-N` exists
+- [ ] `sudo apt install <something>` creates pre/post snapshots (`sudo snapper list`); the boot menu does NOT gain an entry (Mendii lists it)
+- [ ] Time machine: install something, Mendii > Go back in time to the earlier snapshot, it's gone; `@broken-before-N` exists
 - [ ] `torii-update` runs clean; `torii-drivers` explains the hardware
 
 ## 3b. First boot (Torii Setup)
