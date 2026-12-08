@@ -25,7 +25,7 @@ $SUDO "$ENGINE" run --rm "${TTY[@]}" --privileged \
       meson ninja-build gcc pkg-config flex bison libglib2.0-dev libgdk-pixbuf-2.0-dev \
       libcairo2-dev libpango1.0-dev libxkbcommon-dev libwayland-dev wayland-protocols \
       libmpv-dev libegl-dev \
-      cargo rustc libgtk-4-dev libadwaita-1-dev libwebkit2gtk-4.1-dev   # rofi 2.x, mpvpaper, Torii apps (Rust; Tauri = WebKitGTK)
+      cargo rustc libwebkit2gtk-4.1-dev   # rofi 2.x, mpvpaper, Torii apps (Rust; Tauri = WebKitGTK)
     rc=0; ./build/build-iso.sh || rc=$?
     # hand output back to you, not root; -xdev so a leftover /dev bind mount is never touched
     find out work cache -xdev -exec chown -h "$HOST_ID" {} + 2>/dev/null || true

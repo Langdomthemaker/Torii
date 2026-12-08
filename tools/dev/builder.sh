@@ -6,7 +6,7 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 E="${ENGINE:-$(command -v podman || command -v docker)}"
 if ! "$E" image inspect torii-rust >/dev/null 2>&1; then
   echo "making the torii-rust builder image (once)..." >&2
-  "$E" run --name torii-rust-mk docker.io/library/debian:trixie sh -c 'apt-get update -qq && apt-get install -y -qq --no-install-recommends cargo rustc libgtk-4-dev libadwaita-1-dev pkg-config ca-certificates >/dev/null'
+  "$E" run --name torii-rust-mk docker.io/library/debian:trixie sh -c 'apt-get update -qq && apt-get install -y -qq --no-install-recommends cargo rustc libwebkit2gtk-4.1-dev pkg-config ca-certificates >/dev/null'
   "$E" commit torii-rust-mk torii-rust >/dev/null && "$E" rm torii-rust-mk >/dev/null
 fi
 nice -n 19 "$E" run --rm -v "$ROOT":/torii -w /torii/apps -e HOST_ID="$(id -u):$(id -g)" torii-rust sh -c '

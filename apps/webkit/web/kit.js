@@ -70,6 +70,10 @@
     lock: 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3',
     moon: 'M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z',
     list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
+    wifi: 'M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01',
+    eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6z',
+    copy: 'M8 8h11v12H8zM5 16V4h11',
+    play: 'M7 4l13 8-13 8z',
   };
   const icon = (name, cls = 'ic') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[name] || P.info}"/></svg>`;
 

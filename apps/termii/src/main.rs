@@ -1,33 +1,10 @@
-//! Termii: Torii's "I forgot the command" app.
-//!
+//! Termii: Torii's "I forgot the command" app, and the front door to the other Torii apps.
 //! Browse commands by topic, search, copy, run the safe example right here, rank up.
-//! "Make it yours" teaches ricing: backups, wallpaper, the Hyprland config, dotfiles.
-//! Shares data + progress with the terminal version (`termii --cli`).
-//! GTK4 + libadwaita, limited to what Debian 13 ships (GTK 4.18, libadwaita 1.7).
-
-use adw::prelude::*;
-use gtk::{gio, glib};
-use std::cell::RefCell;
+//! "Make it yours" teaches ricing: backups, wallpaper, the config, dotfiles.
+//! Shares data + progress with the terminal version (`termii-cli`). The window is web/ (Tauri, torii-web).
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
-
-const RICE: &str = "Make it yours";
-const APPS: &str = "Your Torii apps";
-/// Termii's own pieces; the shared Torii look comes from torii-kit.
-const CSS: &str = r#"
-.cmd { font-family: monospace; font-size: 15px; font-weight: 600; }
-.levelpill { font-size: 12px; padding: 2px 8px; border-radius: 6px; font-weight: 500;
-        background: alpha(@accent_bg_color, 0.14); color: @accent_color; }
-.tried { color: @success_color; font-weight: 500; font-size: 13px; }
-.picture { opacity: 0.85; }
-.output { font-family: monospace; font-size: 13px; padding: 12px;
-          background: alpha(@window_fg_color, 0.05); border-radius: 8px; }
-.cmdcard { padding: 16px 20px; }
-.rank { font-weight: 600; }
-.hero { font-size: 20px; font-weight: 500; }
-.action { min-height: 36px; padding: 0 16px; border-radius: 10px; font-weight: 500; }
-"#;
+use torii_web::{json, run, Value};
 
 #[derive(Clone)]
 struct Entry {
@@ -39,21 +16,20 @@ struct Entry {
     tryit: String,
 }
 
-// ---------- paths + data (same files as the terminal version) ----------
 fn home() -> PathBuf {
-    glib::home_dir()
+    torii_web::home()
 }
 fn share() -> PathBuf {
     std::env::var_os("TORII_SHARE").map(PathBuf::from).unwrap_or_else(|| "/usr/share/torii".into())
 }
 fn state_dir() -> PathBuf {
-    glib::user_data_dir().join("torii")
+    std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).unwrap_or_else(|| home().join(".local/share")).join("torii")
 }
 fn tried_file() -> PathBuf {
     state_dir().join("termii-tried")
 }
-fn hypr() -> PathBuf {
-    home().join(".config/hypr")
+fn entries() -> Vec<Entry> {
+    parse_entries(&std::fs::read_to_string(share().join("termii/commands.dat")).unwrap_or_default())
 }
 
 fn parse_entries(text: &str) -> Vec<Entry> {
@@ -98,46 +74,6 @@ fn level_name(l: &str) -> &'static str {
     }
 }
 
-fn cat_icon(name: &str) -> &'static str {
-    // symbolic icons that ship with GTK/Adwaita
-    match name {
-        RICE => "applications-graphics-symbolic",
-        "Look around" => "find-location-symbolic",
-        APPS => "view-app-grid-symbolic",
-        "Files" => "folder-symbolic",
-        "Search" => "system-search-symbolic",
-        "Power moves" => "starred-symbolic",
-        "Network" => "network-wireless-symbolic",
-        "Software" => "system-software-install-symbolic",
-        "Torii" => "emblem-system-symbolic",
-        "System" | "Your computer" => "computer-symbolic",
-        "Gaming" => "input-gaming-symbolic",
-        _ => "utilities-terminal-symbolic",
-    }
-}
-
-fn praise() -> String {
-    let lines: Vec<String> = std::fs::read_to_string(share().join("termii/praise.txt"))
-        .map(|t| t.lines().filter(|l| !l.trim().is_empty()).map(String::from).collect())
-        .unwrap_or_default();
-    if lines.is_empty() {
-        return "Genius move.".into();
-    }
-    lines[glib::random_int_range(0, lines.len() as i32) as usize].clone()
-}
-
-/// Start a program detached from the app (terminal, editor...). A thread reaps it.
-fn spawn(argv: &[&str]) {
-    use std::os::unix::process::CommandExt;
-    let mut c = std::process::Command::new(argv[0]);
-    c.args(&argv[1..]).process_group(0).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
-    if let Ok(mut child) = c.spawn() {
-        std::thread::spawn(move || {
-            let _ = child.wait();
-        });
-    }
-}
-
 fn copy_dir(src: &Path, dst: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(dst)?;
     for e in std::fs::read_dir(src)? {
@@ -160,433 +96,6 @@ fn json_field(json: &str, key: &str) -> Option<String> {
     Some(json[start..end].to_string()).filter(|s| !s.is_empty())
 }
 
-// ---------- the app ----------
-struct Ui {
-    entries: Vec<Entry>,
-    sh: Rc<torii_kit::Shell>,
-    toasts: adw::ToastOverlay,
-    search: gtk::SearchEntry,
-    current: RefCell<String>,
-    title: gtk::Label,
-    sub: gtk::Label,
-    scroller: gtk::ScrolledWindow,
-    banner: adw::Banner,
-    rank_label: gtk::Label,
-    rank_sub: gtk::Label,
-    rank_bar: gtk::LevelBar,
-}
-
-type App = Rc<RefCell<Option<Rc<Ui>>>>;
-
-fn main() -> glib::ExitCode {
-    let app = adw::Application::builder().application_id("org.torii.Termii").build();
-    let holder: App = Rc::new(RefCell::new(None));
-    app.connect_activate(move |app| {
-        if let Some(ui) = holder.borrow().as_ref() {
-            ui.sh.win.present();
-            return;
-        }
-        let ui = build(app);
-        *holder.borrow_mut() = Some(ui);
-    });
-    app.run_with_args::<&str>(&[])
-}
-
-fn build(app: &adw::Application) -> Rc<Ui> {
-    torii_kit::style(CSS);
-    let entries = parse_entries(&std::fs::read_to_string(share().join("termii/commands.dat")).unwrap_or_default());
-    let mut cats: Vec<String> = Vec::new();
-    for e in &entries {
-        if !cats.contains(&e.cat) {
-            cats.push(e.cat.clone());
-        }
-    }
-
-    let sh = torii_kit::Shell::new(app, "Termii", "forgot a command?", "termii", 1180, 780);
-    let search = torii_kit::search_pill("Search: copy, wifi, update…");
-    sh.top.append(&search);
-
-    // sidebar: start here, then the command topics; the rank card sits at the bottom
-    sh.section("Start here");
-    for (i, name) in [APPS.to_string(), RICE.to_string()].into_iter().chain(cats.iter().cloned()).enumerate() {
-        if i == 2 {
-            sh.section("Commands");
-        }
-        sh.nav(&name, cat_icon(&name), &name, None);
-    }
-    let rank_label = gtk::Label::builder().xalign(0.0).css_classes(["rank"]).build();
-    let rank_sub = gtk::Label::builder().xalign(0.0).css_classes(["count"]).wrap(true).build();
-    let rank_bar = gtk::LevelBar::builder().min_value(0.0).max_value(1.0).build();
-    let inner = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(6).margin_start(8).margin_end(8).margin_bottom(4).build();
-    inner.append(&rank_label);
-    inner.append(&rank_bar);
-    inner.append(&rank_sub);
-    sh.foot.append(&inner);
-    sh.foot.set_visible(true);
-
-    // content: big heading, drivers banner, scrolling cards
-    let (head, sub) = torii_kit::page_head("", "", None);
-    let title = head.first_child().and_then(|c| c.first_child()).and_downcast::<gtk::Label>().unwrap();
-    head.set_margin_start(18);
-    head.set_margin_end(22);
-    let banner = adw::Banner::new("");
-    banner.connect_button_clicked(|_| spawn(&["foot", "-e", "sh", "-c", "torii-drivers; echo; read -p 'Press Enter to close' x"]));
-    let scroller = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).build();
-    let main = gtk::Box::builder().orientation(gtk::Orientation::Vertical).build();
-    main.append(&head);
-    main.append(&banner);
-    main.append(&scroller);
-    sh.stack.add_named(&main, Some("main"));
-
-    let ui = Rc::new(Ui {
-        entries,
-        toasts: sh.toasts.clone(),
-        sh: sh.clone(),
-        search,
-        current: RefCell::new(APPS.to_string()),
-        title,
-        sub,
-        scroller,
-        banner,
-        rank_label,
-        rank_sub,
-        rank_bar,
-    });
-
-    let u = Rc::downgrade(&ui);
-    sh.connect_nav(move |id| {
-        if let Some(u) = u.upgrade() {
-            *u.current.borrow_mut() = id.to_string();
-            show_category(&u, id);
-        }
-    });
-    let u = ui.clone();
-    ui.search.connect_search_changed(move |s| on_search(&u, &s.text()));
-
-    update_rank(&ui);
-    sh.win.present();
-    sh.select(APPS);
-    gtk::prelude::GtkWindowExt::set_focus(&sh.win, None::<&gtk::Widget>);
-    check_drivers(&ui);
-    ui
-}
-
-fn show(ui: &Rc<Ui>, title: &str, subtitle: &str, widgets: Vec<gtk::Widget>) {
-    ui.title.set_label(title);
-    ui.sub.set_label(subtitle);
-    ui.sub.set_visible(!subtitle.is_empty());
-    let col = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(12).build();
-    for w in widgets {
-        col.append(&w);
-    }
-    let clamp = adw::Clamp::builder().maximum_size(900).tightening_threshold(900).halign(gtk::Align::Start).margin_start(18).margin_end(22).margin_top(4).margin_bottom(24).child(&col).build();
-    ui.scroller.set_child(Some(&clamp));
-    ui.scroller.vadjustment().set_value(0.0);
-}
-
-fn show_category(ui: &Rc<Ui>, name: &str) {
-    if !ui.search.text().is_empty() {
-        ui.search.set_text("");
-    }
-    if name == APPS {
-        show(ui, APPS, "tap Super and type a name to open one", app_cards());
-    } else if name == RICE {
-        show(ui, RICE, "your desktop, your rules", rice_cards(ui));
-    } else {
-        let cards: Vec<gtk::Widget> = ui.entries.iter().filter(|e| e.cat == name).map(|e| cmd_card(ui, e).upcast()).collect();
-        show(ui, name, &format!("{} commands", cards.len()), cards);
-    }
-}
-
-fn on_search(ui: &Rc<Ui>, text: &str) {
-    let q = text.trim().to_lowercase();
-    if q.is_empty() {
-        let cur = ui.current.borrow().clone();
-        show_category(ui, &cur);
-        return;
-    }
-    let hits: Vec<gtk::Widget> = ui
-        .entries
-        .iter()
-        .filter(|e| format!("{} {} {}", e.cmd, e.what, e.cat).to_lowercase().contains(&q))
-        .map(|e| cmd_card(ui, e).upcast())
-        .collect();
-    let title = format!("“{q}”");
-    if hits.is_empty() {
-        let sp = adw::StatusPage::builder()
-            .icon_name("system-search-symbolic")
-            .title("Nothing yet")
-            .description("Try a simpler word, like “copy”, “folder” or “wifi”.")
-            .build();
-        show(ui, &title, "", vec![sp.upcast()]);
-    } else {
-        let n = hits.len();
-        show(ui, &title, &format!("{n} found"), hits);
-    }
-}
-
-// ---------- command card ----------
-fn cmd_card(ui: &Rc<Ui>, e: &Entry) -> gtk::Box {
-    let card = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(8).css_classes(["tile"]).build();
-    let top = gtk::Box::builder().spacing(8).build();
-    top.append(&gtk::Label::builder().label(&e.cmd).xalign(0.0).selectable(true).css_classes(["cmd"]).hexpand(true).wrap(true).build());
-    top.append(&gtk::Label::builder().label(level_name(&e.level)).css_classes(["levelpill"]).valign(gtk::Align::Center).build());
-    let tried = gtk::Label::builder().label("✓ tried").css_classes(["tried"]).valign(gtk::Align::Center).visible(tried_set().contains(&e.cmd)).build();
-    top.append(&tried);
-    card.append(&top);
-    card.append(&gtk::Label::builder().label(&e.what).xalign(0.0).wrap(true).build());
-    card.append(&gtk::Label::builder().label(format!("💡 {}", e.pic)).xalign(0.0).wrap(true).css_classes(["picture"]).build());
-
-    let out = gtk::Label::builder().xalign(0.0).yalign(0.0).selectable(true).wrap(true).css_classes(["output"]).visible(false).build();
-    let btns = gtk::Box::builder().spacing(8).halign(gtk::Align::End).build();
-    let copy = gtk::Button::builder().label("Copy").css_classes(["glass-btn"]).tooltip_text("Copy the command, then paste it in a terminal").build();
-    let (u, cmd) = (ui.clone(), e.cmd.clone());
-    copy.connect_clicked(move |_| copy_text(&u, &cmd));
-    btns.append(&copy);
-    if e.tryit != "-" {
-        let run = gtk::Button::builder()
-            .label("Try it")
-            .css_classes(["accent-btn"])
-            .tooltip_text(format!("Runs a safe example:  {}", e.tryit))
-            .build();
-        let (u, e2, out2, tried2) = (ui.clone(), e.clone(), out.clone(), tried.clone());
-        run.connect_clicked(move |b| try_it(&u, &e2, &out2, &tried2, b));
-        btns.append(&run);
-    } else {
-        btns.append(&gtk::Label::builder().label("best tried live in a terminal").css_classes(["dim-label", "caption"]).build());
-    }
-    card.append(&btns);
-    card.append(&out);
-    card
-}
-
-fn copy_text(ui: &Rc<Ui>, text: &str) {
-    ui.sh.win.clipboard().set_text(text);
-    toast(ui, "Copied! Paste it in a terminal with Ctrl+Shift+V");
-}
-
-fn toast(ui: &Rc<Ui>, text: &str) {
-    ui.toasts.add_toast(adw::Toast::builder().title(text).timeout(3).build());
-}
-
-fn try_it(ui: &Rc<Ui>, e: &Entry, out: &gtk::Label, tried_label: &gtk::Label, button: &gtk::Button) {
-    button.set_sensitive(false);
-    out.set_visible(true);
-    out.set_label(&format!("$ {}\n…", e.tryit));
-    let proc = match gio::Subprocess::newv(
-        &["bash".as_ref(), "-c".as_ref(), std::ffi::OsStr::new(&e.tryit)],
-        gio::SubprocessFlags::STDOUT_PIPE | gio::SubprocessFlags::STDERR_MERGE,
-    ) {
-        Ok(p) => p,
-        Err(err) => {
-            out.set_label(&format!("$ {}\n{}", e.tryit, err.message()));
-            button.set_sensitive(true);
-            return;
-        }
-    };
-    let (u, e, out, tried_label, button, p) = (ui.clone(), e.clone(), out.clone(), tried_label.clone(), button.clone(), proc.clone());
-    proc.communicate_utf8_async(None, None::<&gio::Cancellable>, move |res| {
-        button.set_sensitive(true);
-        let stdout = match res {
-            Ok((o, _)) => o.map(|s| s.to_string()).unwrap_or_default(),
-            Err(err) => {
-                out.set_label(&format!("$ {}\n{}", e.tryit, err.message()));
-                return;
-            }
-        };
-        let mut text = stdout.trim_end().to_string();
-        if text.len() > 4000 {
-            let cut = (0..=4000).rev().find(|i| text.is_char_boundary(*i)).unwrap_or(0);
-            text.truncate(cut);
-            text.push_str("\n…");
-        }
-        out.set_label(&if text.is_empty() { format!("$ {}\n(done, no output)", e.tryit) } else { format!("$ {}\n{}", e.tryit, text) });
-        if p.is_successful() {
-            let before = rank_for(tried_set().len());
-            let _ = std::fs::create_dir_all(state_dir());
-            use std::io::Write;
-            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(tried_file()) {
-                let _ = writeln!(f, "{}", e.cmd);
-            }
-            let after = rank_for(tried_set().len());
-            tried_label.set_visible(true);
-            update_rank(&u);
-            toast(&u, &if after != before { format!("New rank: {after}") } else { praise() });
-        } else {
-            toast(&u, "That one failed here. The error above says why, and errors are how you learn");
-        }
-    });
-}
-
-fn update_rank(ui: &Rc<Ui>) {
-    let (n, total) = (tried_set().len(), ui.entries.len());
-    ui.rank_label.set_label(rank_for(n));
-    ui.rank_sub.set_label(&format!("{n} of {total} commands tried"));
-    ui.rank_bar.set_value((n as f64 / total.max(1) as f64).min(1.0));
-}
-
-// ---------- drivers banner (torii-drivers --status) ----------
-fn check_drivers(ui: &Rc<Ui>) {
-    let Ok(proc) = gio::Subprocess::newv(&["torii-drivers".as_ref(), "--status".as_ref()], gio::SubprocessFlags::STDOUT_PIPE) else {
-        return; // not on Torii (no torii-drivers): no banner
-    };
-    let u = ui.clone();
-    proc.communicate_utf8_async(None, None::<&gio::Cancellable>, move |res| {
-        let Ok((Some(out), _)) = res else { return };
-        if let Some(text) = json_field(&out, "text") {
-            u.banner.set_title(&json_field(&out, "tooltip").unwrap_or(text));
-            u.banner.set_button_label(Some("Set up"));
-            u.banner.set_revealed(true);
-        }
-    });
-}
-
-// ---------- "Your Torii apps": what each one is for (first page, so the welcome shows it) ----------
-fn app_cards() -> Vec<gtk::Widget> {
-    let flow = gtk::FlowBox::builder().selection_mode(gtk::SelectionMode::None).homogeneous(true).min_children_per_line(1)
-        .max_children_per_line(2).column_spacing(14).row_spacing(14).build();
-    for (name, cmd, what) in [
-        ("Tunii", "tunii", "Settings: screens, night light, sound, Bluetooth, mouse, keyboard, battery, dark mode"),
-        ("Storii", "storii", "Get apps and game launchers: Discord, Spotify, Steam games, Heroic and more"),
-        ("Decorii", "decorii", "Wallpapers, pictures or live videos. Your whole desktop takes its colors from it"),
-        ("Gamii", "gamii", "Game won't start or runs badly? Checks your drivers and gives Steam launch options that help"),
-        ("Mendii", "mendii", "Something not working? Finds the problem and fixes it. Broke something? Go back in time"),
-    ] {
-        let b = gtk::Box::builder().spacing(16).build();
-        b.append(&gtk::Image::builder().icon_name(cmd).pixel_size(52).valign(gtk::Align::Start).build());
-        let col = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(4).hexpand(true).build();
-        col.append(&torii_kit::text(name, "section-title"));
-        let w = torii_kit::text(what, "fine");
-        w.set_lines(3);
-        col.append(&w);
-        b.append(&col);
-        b.append(&gtk::Image::builder().icon_name("go-next-symbolic").valign(gtk::Align::Center).css_classes(["dim-label"]).build());
-        let btn = gtk::Button::builder().child(&b).css_classes(["tile"]).build();
-        btn.connect_clicked(move |_| spawn(&[cmd]));
-        flow.append(&btn);
-    }
-    vec![flow.upcast()]
-}
-
-// ---------- "Make it yours": ricing ----------
-fn rice_card(title: &str, body: &str, button: Option<(&str, Box<dyn Fn() + 'static>)>, icon: &str) -> gtk::Widget {
-    let card = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(8).css_classes(["tile"]).build();
-    let top = gtk::Box::builder().spacing(10).build();
-    let img = gtk::Image::from_icon_name(icon);
-    if !icon.ends_with("-symbolic") { img.set_pixel_size(32) } // a real app icon, not a line symbol
-    top.append(&img);
-    top.append(&gtk::Label::builder().label(title).xalign(0.0).css_classes(["heading"]).hexpand(true).build());
-    card.append(&top);
-    card.append(&gtk::Label::builder().label(body).xalign(0.0).wrap(true).use_markup(true).build());
-    if let Some((label, action)) = button {
-        let b = gtk::Button::builder().label(label).css_classes(["accent-btn"]).halign(gtk::Align::End).build();
-        b.connect_clicked(move |_| action());
-        card.append(&b);
-    }
-    card.upcast()
-}
-
-fn rice_cards(ui: &Rc<Ui>) -> Vec<gtk::Widget> {
-    let hero = gtk::Label::builder()
-        .label("Ricing = making your desktop look and feel exactly how YOU want.")
-        .xalign(0.0)
-        .wrap(true)
-        .css_classes(["hero"])
-        .build();
-    let sub = gtk::Label::builder()
-        .label("Nothing here can break Torii: back up first, experiment freely, restore if you don't like it. Every legendary setup started as a default one.")
-        .xalign(0.0)
-        .wrap(true)
-        .css_classes(["dim-label"])
-        .build();
-    let (u1, u3, u4, u5, u6, u7) = (ui.clone(), ui.clone(), ui.clone(), ui.clone(), ui.clone(), ui.clone());
-    vec![
-        hero.upcast(),
-        sub.upcast(),
-        rice_card(
-            "1 · Save a backup of your look",
-            "Copies your whole desktop config to a dated folder in your home. Do this before big experiments.",
-            Some(("Back up now", Box::new(move || backup(&u1)))),
-            "document-save-symbolic",
-        ),
-        rice_card(
-            "2 · Change the wallpaper",
-            "Decorii sets pictures or live video wallpapers, and pauses the videos while you game. \
-             Your wallpapers live in <tt>~/Wallpapers</tt>.",
-            Some(("Open Decorii", Box::new(|| spawn(&["decorii"])))),
-            "image-x-generic-symbolic",
-        ),
-        rice_card(
-            "3 · Edit your desktop config",
-            "Everything about the look lives in <tt>~/.config/hypr/hyprland.lua</tt>: gaps, colors, corners, blur, \
-             animations, keys. Change a number, save with <b>Ctrl+O</b>, and Hyprland updates instantly. \
-             Try <tt>rounding = 10</tt> → <tt>20</tt> first. The launcher's look is in <tt>~/.config/rofi/config.rasi</tt>.",
-            Some((
-                "Open the config",
-                Box::new(|| {
-                    let p = hypr().join("hyprland.lua");
-                    spawn(&["foot", "-e", "nano", &p.to_string_lossy()]);
-                }),
-            )),
-            "document-edit-symbolic",
-        ),
-        rice_card(
-            "4 · Add a top bar",
-            "Stock Hyprland has no bar, so the screen is all yours. Want one? <tt>sudo apt install waybar</tt>, then \
-             add <tt>hl.exec_cmd(\"waybar\")</tt> to the start section of your config. Its look is set in \
-             <tt>~/.config/waybar/style.css</tt>.",
-            Some(("Copy the install command", Box::new(move || copy_text(&u3, "sudo apt install waybar")))),
-            "view-app-grid-symbolic",
-        ),
-        rice_card(
-            "5 · What are dotfiles?",
-            "Your whole look is a handful of plain text files in <tt>~/.config</tt>: one folder per app \
-             (<tt>hypr</tt>, <tt>rofi</tt>, …). They're called <i>dotfiles</i> because the old ones start with a dot, \
-             like <tt>~/.bashrc</tt>, which hides them. Since they're just text, people share their setups on GitHub \
-             and anyone can copy them.",
-            None,
-            "folder-documents-symbolic",
-        ),
-        rice_card(
-            "6 · Borrow someone else's setup",
-            "Back up first (card 1). Read the setup's README, then copy <b>one folder at a time</b> into \
-             <tt>~/.config</tt> so you know what changed what. Most setups are made for Arch Linux: their install \
-             scripts won't run on Torii, but the config files usually do. If something breaks, restore (card 8).",
-            Some((
-                "Browse Hyprland setups",
-                Box::new(move || gtk::UriLauncher::new("https://github.com/topics/hyprland-dotfiles").launch(Some(&u6.sh.win), None::<&gio::Cancellable>, |_| {})),
-            )),
-            "system-search-symbolic",
-        ),
-        rice_card(
-            "Showcase · Iridium Shell",
-            "A full desktop shell built on Quickshell: island bar, control center, launcher, lockscreen, \
-             wallpaper picker, gaming panel and built-in apps. Made by <b>Sarods2D</b>, free under the MIT license.",
-            Some((
-                "See Iridium Shell",
-                Box::new(move || gtk::UriLauncher::new("https://github.com/sarodscommits/IridumShell-IridiumDots").launch(Some(&u7.sh.win), None::<&gio::Cancellable>, |_| {})),
-            )),
-            "starred-symbolic",
-        ),
-        rice_card(
-            "7 · Get ideas",
-            "The Hyprland wiki explains every setting with examples. Search “hyprland rice” for screenshots and \
-             dotfiles to borrow from.",
-            Some((
-                "Open the Hyprland wiki",
-                Box::new(move || gtk::UriLauncher::new("https://wiki.hypr.land").launch(Some(&u4.sh.win), None::<&gio::Cancellable>, |_| {})),
-            )),
-            "help-browser-symbolic",
-        ),
-        rice_card(
-            "8 · Undo: restore the newest backup",
-            "Didn't like where it went? Puts your last backup back.",
-            Some(("Restore backup", Box::new(move || restore(&u5)))),
-            "edit-undo-symbolic",
-        ),
-    ]
-}
-
 fn backups() -> Vec<PathBuf> {
     let mut v: Vec<PathBuf> = std::fs::read_dir(home())
         .map(|d| d.flatten().map(|e| e.path()).filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("rice-backup-"))).collect())
@@ -595,40 +104,125 @@ fn backups() -> Vec<PathBuf> {
     v
 }
 
+fn praise() -> String {
+    let lines: Vec<String> = std::fs::read_to_string(share().join("termii/praise.txt"))
+        .map(|t| t.lines().filter(|l| !l.trim().is_empty()).map(String::from).collect()).unwrap_or_default();
+    let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos() as usize).unwrap_or(0);
+    lines.get(n % lines.len().max(1)).cloned().unwrap_or_else(|| "Genius move.".into())
+}
+
+/// Run an entry's safe example. Only the example from Torii's own data file runs: the page sends a command name, never shell text.
+fn try_it(cmd: &str) -> Result<Value, String> {
+    let e = entries().into_iter().find(|e| e.cmd == cmd).ok_or("Termii doesn't know that command")?;
+    let o = std::process::Command::new("timeout").args(["10", "bash", "-c", &e.tryit]).output().map_err(|x| x.to_string())?;
+    let mut text = String::from_utf8_lossy(&o.stdout).to_string() + &String::from_utf8_lossy(&o.stderr);
+    if text.len() > 4000 {
+        let cut = (0..=4000).rev().find(|i| text.is_char_boundary(*i)).unwrap_or(0);
+        text.truncate(cut);
+        text.push_str("\n…");
+    }
+    let ok = o.status.success();
+    let before = rank_for(tried_set().len());
+    if ok && !tried_set().contains(&e.cmd) {
+        let _ = std::fs::create_dir_all(state_dir());
+        use std::io::Write;
+        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(tried_file()) {
+            let _ = writeln!(f, "{}", e.cmd);
+        }
+    }
+    let after = rank_for(tried_set().len());
+    Ok(json!({ "ran": e.tryit, "out": text.trim_end(), "ok": ok,
+               "note": if !ok { "That one failed here. The error above says why, and errors are how you learn".to_string() } else if after != before { format!("New rank: {after}") } else { praise() },
+               "rank": rank() }))
+}
+
+fn rank() -> Value {
+    let (n, total) = (tried_set().len(), entries().len());
+    json!({ "name": rank_for(n), "tried": n, "total": total })
+}
+
 const RICE_DIRS: [&str; 4] = ["hypr", "rofi", "waybar", "quickshell"];
 
-fn backup(ui: &Rc<Ui>) {
-    let name = glib::DateTime::now_local()
-        .and_then(|d| d.format("rice-backup-%Y-%m-%d_%H%M%S"))
-        .map(|s| s.to_string())
-        .unwrap_or_else(|_| "rice-backup".into());
+fn backup() -> Result<String, String> {
+    let name = run(&["date", "+rice-backup-%Y-%m-%d_%H%M%S"]).map(|s| s.trim().to_string()).unwrap_or_else(|_| "rice-backup".into());
     let dest = home().join(&name);
-    let mut ok = true;
     for part in RICE_DIRS {
         let src = home().join(".config").join(part);
         if src.is_dir() {
-            ok &= copy_dir(&src, &dest.join(part)).is_ok();
+            copy_dir(&src, &dest.join(part)).map_err(|e| format!("Couldn't save the whole backup: {e}"))?;
         }
     }
-    toast(ui, &if ok { format!("Saved to ~/{name}  ·  Now go wild, genius.") } else { "Couldn't save the whole backup (disk full?)".into() });
+    Ok(name)
 }
 
-fn restore(ui: &Rc<Ui>) {
-    let Some(last) = backups().pop() else {
-        toast(ui, "No backup yet: use “Back up now” first.");
-        return;
-    };
+fn restore() -> Result<String, String> {
+    let last = backups().pop().ok_or("No backup yet: use Back up now first")?;
     for part in RICE_DIRS {
         if last.join(part).is_dir() {
-            let _ = copy_dir(&last.join(part), &home().join(".config").join(part));
+            copy_dir(&last.join(part), &home().join(".config").join(part)).map_err(|e| e.to_string())?;
         }
     }
-    toast(ui, &format!("Restored ~/{}. Hyprland reloads by itself.", last.file_name().unwrap_or_default().to_string_lossy()));
+    Ok(last.file_name().unwrap_or_default().to_string_lossy().into())
+}
+
+const APPS: [(&str, &str); 5] = [
+    ("tunii", "Settings: the look of windows, screens, night light, sound, Bluetooth, mouse, keyboard, startup apps"),
+    ("storii", "Get apps and game launchers: Discord, Spotify, Steam, Heroic and more. Updates live here too"),
+    ("decorii", "Wallpapers: pictures or live videos. The whole desktop takes its colors from it"),
+    ("gamii", "Tweak a game to run its best, see what's using the computer, and fix game problems"),
+    ("mendii", "Something not working? Say it in your own words and Mendii finds it. Broke something? Go back in time"),
+];
+
+fn dispatch(ch: &str, a: &[Value]) -> Result<Value, String> {
+    let arg = a.first().cloned().unwrap_or(Value::Null);
+    Ok(match ch {
+        "commands" => {
+            let tried = tried_set();
+            json!(entries().iter().map(|e| json!({ "level": level_name(&e.level), "cat": e.cat, "cmd": e.cmd, "what": e.what, "pic": e.pic,
+                "example": e.tryit, "tried": tried.contains(&e.cmd) })).collect::<Vec<_>>())
+        }
+        "rank" => rank(),
+        "try" => try_it(arg.as_str().unwrap_or_default())?,
+        "apps" => json!(APPS.iter().map(|(id, what)| json!({ "id": id, "name": format!("{}{}", id[..1].to_uppercase(), &id[1..]), "what": what,
+            "icon": torii_web::asset(Path::new(&format!("/usr/share/icons/hicolor/scalable/apps/{id}.svg"))) })).collect::<Vec<_>>()),
+        "launch" => {
+            let id = arg.as_str().unwrap_or_default();
+            if !APPS.iter().any(|a| a.0 == id) { return Err("not a Torii app".into()) }
+            torii_web::spawn(&[id]);
+            Value::Null
+        }
+        "drivers" => {
+            // torii-drivers --status prints {"text":...,"tooltip":...} only when something needs doing
+            let out = run(&["torii-drivers", "--status"]).unwrap_or_default();
+            json_field(&out, "text").map(|t| json!({ "text": t.trim_start_matches(|c: char| !c.is_alphanumeric()).trim(), "more": json_field(&out, "tooltip") })).unwrap_or(Value::Null)
+        }
+        "setupDrivers" => { torii_web::spawn(&["foot", "-e", "torii-drivers"]); Value::Null }
+        "backup" => json!(backup()?),
+        "restore" => json!(restore()?),
+        "backups" => json!(backups().len()),
+        "editConfig" => {
+            let p = home().join(".config/hypr/hyprland.lua");
+            torii_web::spawn(&["foot", "-e", "nano", &p.to_string_lossy()]);
+            Value::Null
+        }
+        "terminal" => { torii_web::spawn(&["foot"]); Value::Null }
+        _ => return Err(format!("unknown call {ch}")),
+    })
+}
+
+fn main() {
+    torii_web::app("org.torii.Termii", tauri::generate_context!(), dispatch);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_known_commands_run() {
+        assert!(try_it("rm -rf ~").is_err());
+        assert!(try_it("").is_err());
+    }
 
     #[test]
     fn parses_entries_and_skips_comments() {

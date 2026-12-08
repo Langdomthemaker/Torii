@@ -9,9 +9,7 @@ xdg-desktop-portal-hyprland  # screen sharing, screenshots for apps
 xdg-desktop-portal-gtk       # file pickers for Flatpak/Electron apps (Hyprland's portal has none)
 appstream                    # Storii: Debian's app catalog (names, icons, descriptions)
 flatpak                      # Storii: apps Debian doesn't have (Discord, Spotify, Heroic...) from Flathub
-libgtk-4-1                   # all Torii apps (Rust + GTK4; also pulled in by other packages)
-libadwaita-1-0               # all Torii apps: the shared look
-libwebkit2gtk-4.1-0          # Torii apps on Tauri (Decorii now, the rest next): their window is WebKitGTK
+libwebkit2gtk-4.1-0          # all Torii apps (Tauri): their window is WebKitGTK
 brightnessctl                # laptop brightness keys (stock Hyprland binds them)
 playerctl                    # media keys: play/pause/next (stock Hyprland binds them)
 swaybg                       # wallpaper (tiny, works on any Wayland WM)
