@@ -1,0 +1,9 @@
+{
+  "name": "decorii",
+  "productName": "Decorii",
+  "version": "0.1.0",
+  "description": "Live wallpapers for Windows: Steam Workshop, MotionBGs, MoeWalls",
+  "main": "main.js",
+  "scripts": { "start": "electron ." },
+  "license": "MIT"
+}
