@@ -1,11 +1,10 @@
-//! Gamii: Torii's game doctor. Checks the gaming setup (graphics driver, 32-bit Vulkan, GameMode, FPS overlay),
-//! lists installed Steam games with the Proton each one uses, hands out launch options with a Copy button,
-//! and shows the errors from a Proton log when a game won't start. Reads Steam's files only; changes nothing.
-use adw::prelude::*;
-use gtk::{gdk, glib};
-use std::collections::BTreeMap;
+//! Gamii: Torii's game helper. Checks the gaming setup, lists Steam games with their Proton, tweaks a game's launch
+//! options for this computer (written into Steam only while Steam is closed, with a backup), suggests system tweaks,
+//! and has a task manager. The window is web/ (Tauri, torii-web).
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
-use torii_kit::{background, dot, text};
+use std::sync::Mutex;
+use torii_web::{json, run, Value};
 
 // ---------- Steam's VDF files ----------
 #[derive(Debug, Clone, PartialEq)]
@@ -165,7 +164,7 @@ fn setup_checks() -> Vec<Check> {
     out
 }
 
-// ---------- UI ----------
+
 const RECIPES: [(&str, &str); 4] = [
     ("Run with GameMode", "gamemoderun %command%"),
     ("Show FPS", "mangohud %command%"),
@@ -177,127 +176,461 @@ fn gb(b: u64) -> String {
     if b >= 1_000_000_000 { format!("{:.1} GB", b as f64 / 1e9) } else { format!("{} MB", b / 1_000_000) }
 }
 
-fn copy_row(title: &str, cmd: &str) -> adw::ActionRow {
-    let row = adw::ActionRow::builder().title(title).subtitle(glib::markup_escape_text(cmd).as_str()).subtitle_selectable(true).build();
-    row.add_css_class("property");
-    let b = gtk::Button::builder().label("Copy").css_classes(["secondary"]).valign(gtk::Align::Center).build();
-    let cmd = cmd.to_string();
-    b.connect_clicked(move |b| {
-        if let Some(d) = gdk::Display::default() { d.clipboard().set_text(&cmd) }
-        b.set_label("Copied");
-    });
-    row.add_suffix(&b);
-    row
-}
-
 /// Steam's cached header art for a game (new and old cache layouts), if Steam has shown it once.
 fn header_art(root: &Path, appid: &str) -> Option<PathBuf> {
     let c = root.join("appcache/librarycache");
     [c.join(appid).join("header.jpg"), c.join(format!("{appid}_header.jpg"))].into_iter().find(|p| p.exists())
 }
 
-fn game_row(g: &Game, proton: Option<&String>, art: Option<PathBuf>) -> adw::ExpanderRow {
-    let runs = proton.map_or("Steam's default Proton".to_string(), |p| proton_name(p));
-    let row = adw::ExpanderRow::builder().title(glib::markup_escape_text(&g.name).as_str())
-        .subtitle(glib::markup_escape_text(&format!("{runs} · {}", gb(g.bytes))).as_str()).build();
-    let pic = gtk::Picture::builder().content_fit(gtk::ContentFit::Cover).css_classes(["art"]).margin_top(8).margin_bottom(8).build();
-    pic.set_overflow(gtk::Overflow::Hidden);
-    match art {
-        Some(a) => pic.set_filename(Some(&a)),
-        None => pic.add_css_class("noart"),
+// ---------- tweak a game: launch options ----------
+/// The options Gamii offers for this computer: (id, label, why, env-or-wrapper, on by default).
+fn tweak_options() -> Vec<(&'static str, &'static str, &'static str, &'static str, bool)> {
+    let nvidia = pci_vendors().iter().any(|v| v == "0x10de");
+    let has = |p: &str| Path::new(p).exists();
+    let mut v = Vec::new();
+    if has("/usr/bin/gamemoderun") {
+        v.push(("gamemode", "GameMode", "Puts the CPU in its fastest mode while the game runs", "gamemoderun", true));
     }
-    row.add_prefix(&adw::Clamp::builder().maximum_size(120).tightening_threshold(120).child(&{
-        let f = gtk::AspectFrame::builder().ratio(460.0 / 215.0).obey_child(false).child(&pic).width_request(120).build();
-        f
-    }).build());
-    let how = text("In Steam: right-click the game, Properties, then paste into Launch options", "fine");
-    how.set_margin_start(16);
-    how.set_margin_end(16);
-    how.set_margin_top(12);
-    row.add_row(&how);
-    for (t, c) in RECIPES {
-        row.add_row(&copy_row(t, c));
+    if nvidia {
+        v.push(("nvapi", "NVIDIA DLSS and Reflex", "Lets games use DLSS and Reflex through Proton", "PROTON_ENABLE_NVAPI=1", true));
     }
-    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
-    if let Ok(log) = std::fs::read_to_string(home.join(format!("steam-{}.log", g.appid))) {
-        let errs = log_errors(&log, 8);
-        let b = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(8).margin_top(12).margin_bottom(12).margin_start(16).margin_end(16).build();
-        b.append(&text(&format!("Errors from the last run (~/steam-{}.log)", g.appid), "fine"));
-        let body = text(if errs.is_empty() { "No errors logged" } else { "" }, "code");
-        if !errs.is_empty() { body.set_label(&errs.join("\n")) }
-        body.set_selectable(true);
-        b.append(&body);
-        b.append(&text("Search the first error online with the game's name: someone has usually solved it", "fine"));
-        row.add_row(&b);
+    if has("/dev/ntsync") {
+        v.push(("ntsync", "Faster Windows sync (NTSYNC)", "Smoother frame times in many Windows games (Proton 10 or newer)", "PROTON_USE_NTSYNC=1", true));
     }
-    row
+    if has("/usr/bin/mangohud") {
+        v.push(("fps", "FPS overlay", "Shows FPS, CPU and GPU load in the corner (MangoHud)", "mangohud", false));
+    }
+    v.push(("log", "Log problems", "Writes ~/steam-APPID.log when a game won't start; Gamii reads it for you", "PROTON_LOG=1", false));
+    v
 }
 
-const CSS: &str = r#"
-.art { border-radius: 8px; }
-.art.noart { background-image: linear-gradient(135deg, alpha(@accent_bg_color, 0.45), alpha(@accent_bg_color, 0.10)); }
-"#;
+/// The launch line: KEY=VAL ones first, then wrappers, then whatever else the user had, then %command%.
+fn compose(picked: &[&str], extra: &str) -> String {
+    let opts = tweak_options();
+    let chosen: Vec<&str> = opts.iter().filter(|o| picked.contains(&o.0)).map(|o| o.3).collect();
+    let mut parts: Vec<&str> = chosen.iter().filter(|c| c.contains('=')).copied().collect();
+    parts.extend(chosen.iter().filter(|c| !c.contains('=')));
+    let extra = extra.replace("%command%", "");
+    let extra = extra.trim();
+    if !extra.is_empty() {
+        parts.push(extra);
+    }
+    parts.push("%command%");
+    parts.join(" ")
+}
 
-fn main() -> glib::ExitCode {
-    let app = adw::Application::builder().application_id("org.torii.Gamii").build();
-    app.connect_activate(|app| {
-        if let Some(w) = app.active_window() { return w.present() }
-        torii_kit::style(CSS);
-        let sh = torii_kit::Shell::new(app, "Gamii", "play better", "gamii", 1080, 780);
-        let setup = gtk::ListBox::builder().css_classes(["boxed-list"]).selection_mode(gtk::SelectionMode::None).build();
-        let list = gtk::ListBox::builder().css_classes(["boxed-list"]).selection_mode(gtk::SelectionMode::None).visible(false).build();
-        let status = adw::StatusPage::builder().icon_name("input-gaming-symbolic").title("Looking for games").build();
-        let page = |title: &str, sub: &str, parts: &[&gtk::Widget]| {
-            let b = gtk::Box::builder().orientation(gtk::Orientation::Vertical).build();
-            b.append(&torii_kit::page_head(title, sub, None).0);
-            for w in parts { b.append(*w) }
-            torii_kit::scroll_page(&adw::Clamp::builder().maximum_size(980).tightening_threshold(980).child(&b).build())
-        };
-        sh.section("Gaming");
-        sh.nav("setup", "emblem-system-symbolic", "Your setup", Some(page("Your setup", "Checks that games can run well on this computer", &[setup.upcast_ref()]).upcast_ref()));
-        let count = sh.nav("games", "input-gaming-symbolic", "Installed games", Some(page("Installed games",
-            "Open a game for launch options that fix common problems, and errors from its last run", &[list.upcast_ref(), status.upcast_ref()]).upcast_ref()));
+/// Split someone's current launch line into Gamii's known options and the rest (kept as "extra").
+fn split_current(line: &str) -> (Vec<&'static str>, String) {
+    let opts = tweak_options();
+    let mut picked = Vec::new();
+    let mut rest = Vec::new();
+    for w in line.split_whitespace() {
+        match opts.iter().find(|o| o.3 == w) {
+            Some(o) => picked.push(o.0),
+            None if w == "%command%" => {}
+            None => rest.push(w),
+        }
+    }
+    (picked, rest.join(" "))
+}
 
-        background(setup_checks, move |checks| {
-            for c in checks {
-                let row = adw::ActionRow::builder().title(c.title).subtitle(glib::markup_escape_text(&c.summary).as_str()).build();
-                row.add_prefix(&dot(c.state));
-                setup.append(&row);
+/// The Steam user's localconfig.vdf (most recently used account).
+fn localconfig(root: &Path) -> Option<PathBuf> {
+    let mut best: Option<(std::time::SystemTime, PathBuf)> = None;
+    for e in std::fs::read_dir(root.join("userdata")).ok()?.flatten() {
+        let p = e.path().join("config/localconfig.vdf");
+        if let Ok(t) = p.metadata().and_then(|m| m.modified()) {
+            if best.as_ref().is_none_or(|(bt, _)| t > *bt) {
+                best = Some((t, p));
             }
-        });
-        background(|| steam_root().map(|r| {
-            let gs = games(&r);
-            let art: Vec<Option<PathBuf>> = gs.iter().map(|g| header_art(&r, &g.appid)).collect();
-            (gs, art, proton_choices(&r))
-        }), move |found| {
-            match found {
-                None => {
-                    status.set_title("Steam isn't set up yet");
-                    status.set_description(Some("Open Steam once and sign in, then come back"));
-                }
-                Some((gs, _, _)) if gs.is_empty() => {
-                    status.set_title("No games installed yet");
-                    status.set_description(Some("Install one in Steam and it shows up here"));
-                }
-                Some((gs, art, protons)) => {
-                    status.set_visible(false);
-                    list.set_visible(true);
-                    count.set_label(&gs.len().to_string());
-                    for (g, a) in gs.iter().zip(art) {
-                        list.append(&game_row(g, protons.get(&g.appid), a));
+        }
+    }
+    best.map(|b| b.1)
+}
+
+fn current_options(root: &Path, appid: &str) -> String {
+    localconfig(root).and_then(|p| std::fs::read_to_string(p).ok()).map(|t| parse_vdf(&t))
+        .and_then(|v| v.path(&["UserLocalConfigStore", "Software", "Valve", "Steam", "apps", appid, "LaunchOptions"]).and_then(Vdf::str).map(String::from))
+        .unwrap_or_default()
+}
+
+/// Set apps/<appid>/LaunchOptions in localconfig.vdf text, keeping everything else byte for byte.
+/// None if the file has no apps block yet (Steam writes it after the first launch).
+fn set_launch_options(text: &str, appid: &str, value: &str) -> Option<String> {
+    let esc = value.replace('\\', "\\\\").replace('"', "\\\"");
+    // tokens with byte spans: quoted strings and braces
+    let b = text.as_bytes();
+    let mut toks: Vec<(usize, usize, String)> = Vec::new(); // (start, end, text) ; braces as "{" "}"
+    let mut i = 0;
+    while i < b.len() {
+        match b[i] {
+            b'"' => {
+                let start = i;
+                let mut s = String::new();
+                i += 1;
+                while i < b.len() && b[i] != b'"' {
+                    if b[i] == b'\\' && i + 1 < b.len() {
+                        i += 1;
                     }
+                    s.push(b[i] as char);
+                    i += 1;
+                }
+                toks.push((start, i + 1, s));
+            }
+            b'{' | b'}' => toks.push((i, i + 1, (b[i] as char).to_string())),
+            b'/' if b.get(i + 1) == Some(&b'/') => {
+                while i < b.len() && b[i] != b'\n' {
+                    i += 1;
                 }
             }
-        });
-        sh.select("setup");
-        sh.win.present();
-    });
-    app.run()
+            _ => {}
+        }
+        i += 1;
+    }
+    let want = ["userlocalconfigstore", "software", "valve", "steam", "apps"];
+    let mut stack: Vec<String> = Vec::new();
+    let mut apps_open: Option<usize> = None; // byte after "apps" {
+    let mut app_open: Option<(usize, usize)> = None; // (byte after appid {, depth)
+    let mut k = 0;
+    while k < toks.len() {
+        let t = &toks[k].2;
+        if t == "}" && toks[k].1 - toks[k].0 == 1 {
+            stack.pop();
+            k += 1;
+            continue;
+        }
+        let key = t.to_lowercase();
+        let next = toks.get(k + 1);
+        if next.is_some_and(|n| n.2 == "{" && n.1 - n.0 == 1) {
+            stack.push(key);
+            let path: Vec<&str> = stack.iter().map(String::as_str).collect();
+            if path == want {
+                apps_open = Some(toks[k + 1].1);
+            }
+            if path.len() == 6 && path[..5] == want && path[5] == appid {
+                app_open = Some((toks[k + 1].1, stack.len()));
+            }
+            k += 2;
+            continue;
+        }
+        // key "value"
+        if let (Some((_, depth)), Some(v)) = (app_open, next) {
+            if stack.len() == depth && key == "launchoptions" {
+                return Some(format!("{}\"{esc}\"{}", &text[..v.0], &text[v.1..]));
+            }
+        }
+        k += 2;
+    }
+    if let Some((pos, depth)) = app_open {
+        let tabs = "\t".repeat(depth);
+        return Some(format!("{}\n{tabs}\"LaunchOptions\"\t\t\"{esc}\"{}", &text[..pos], &text[pos..]));
+    }
+    let pos = apps_open?;
+    let t5 = "\t".repeat(5);
+    Some(format!("{}\n{t5}\"{appid}\"\n{t5}{{\n{t5}\t\"LaunchOptions\"\t\t\"{esc}\"\n{t5}}}{}", &text[..pos], &text[pos..]))
+}
+
+fn steam_running() -> bool {
+    run(&["pgrep", "-x", "steam"]).is_ok() || run(&["pgrep", "-x", "steamwebhelper"]).is_ok()
+}
+
+/// Write the line into Steam (closed), with a backup, and read it back; the backup comes back on any doubt.
+fn apply_launch(root: &Path, appid: &str, line: &str) -> Result<(), String> {
+    if !appid.chars().all(|c| c.is_ascii_digit()) || appid.is_empty() {
+        return Err("bad game id".into());
+    }
+    if steam_running() {
+        return Err("Close Steam first (Steam > Exit): it rewrites this file when it quits.".into());
+    }
+    let file = localconfig(root).ok_or("Start Steam and log in once first")?;
+    let text = std::fs::read_to_string(&file).map_err(|e| e.to_string())?;
+    let new = set_launch_options(&text, appid, line).ok_or("Start the game from Steam once, then try again")?;
+    let backup = file.with_extension("vdf.gamii-backup");
+    std::fs::write(&backup, &text).map_err(|e| e.to_string())?;
+    let tmp = file.with_extension("vdf.gamii-tmp");
+    std::fs::write(&tmp, &new).and_then(|_| std::fs::rename(&tmp, &file)).map_err(|e| e.to_string())?;
+    if current_options(root, appid) != line {
+        let _ = std::fs::copy(&backup, &file);
+        return Err("Steam's file didn't take the change; it's back as it was".into());
+    }
+    Ok(())
+}
+
+// ---------- task manager ----------
+static PREV: Mutex<Option<(u64, HashMap<i32, u64>)>> = Mutex::new(None); // (total jiffies, pid -> jiffies)
+
+/// Never offered an End button: ending these breaks the desktop session.
+const KEEP: [&str; 16] = ["Hyprland", "Xwayland", "systemd", "dbus-daemon", "dbus-broker", "pipewire", "wireplumber", "pipewire-pulse",
+    "xdg-desktop-por", "gamii", "quickshell", "hyprlock", "hypridle", "(sd-pam)", "lxpolkit", "torii-dev-agent"];
+
+fn total_jiffies() -> u64 {
+    std::fs::read_to_string("/proc/stat").ok().and_then(|s| s.lines().next().map(|l| l.split_whitespace().skip(1).filter_map(|x| x.parse::<u64>().ok()).sum())).unwrap_or(0)
+}
+
+fn idle_jiffies() -> u64 {
+    std::fs::read_to_string("/proc/stat").ok().and_then(|s| s.lines().next().map(|l| l.split_whitespace().skip(4).take(2).filter_map(|x| x.parse::<u64>().ok()).sum())).unwrap_or(0)
+}
+
+static PREV_CPU: Mutex<(u64, u64)> = Mutex::new((0, 0));
+
+fn meminfo() -> HashMap<String, u64> {
+    std::fs::read_to_string("/proc/meminfo").unwrap_or_default().lines()
+        .filter_map(|l| { let (k, v) = l.split_once(':')?; Some((k.to_string(), v.split_whitespace().next()?.parse::<u64>().ok()? * 1024)) }).collect()
+}
+
+fn gpu() -> Value {
+    // AMD/Intel: sysfs; NVIDIA: nvidia-smi (only while this page is open)
+    for e in std::fs::read_dir("/sys/class/drm").into_iter().flatten().flatten() {
+        let d = e.path().join("device");
+        if let Ok(b) = std::fs::read_to_string(d.join("gpu_busy_percent")) {
+            let used = std::fs::read_to_string(d.join("mem_info_vram_used")).ok().and_then(|v| v.trim().parse::<u64>().ok());
+            let total = std::fs::read_to_string(d.join("mem_info_vram_total")).ok().and_then(|v| v.trim().parse::<u64>().ok());
+            return json!({ "busy": b.trim().parse::<u64>().unwrap_or(0), "vramUsed": used, "vramTotal": total });
+        }
+    }
+    if Path::new("/usr/bin/nvidia-smi").exists() {
+        if let Ok(o) = run(&["nvidia-smi", "--query-gpu=utilization.gpu,memory.used,memory.total,temperature.gpu", "--format=csv,noheader,nounits"]) {
+            let v: Vec<u64> = o.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+            if v.len() == 4 {
+                return json!({ "busy": v[0], "vramUsed": v[1] * 1_048_576, "vramTotal": v[2] * 1_048_576, "temp": v[3] });
+            }
+        }
+    }
+    Value::Null
+}
+
+fn cpu_temp() -> Option<f64> {
+    for e in std::fs::read_dir("/sys/class/hwmon").ok()?.flatten() {
+        let name = std::fs::read_to_string(e.path().join("name")).unwrap_or_default();
+        if ["coretemp", "k10temp", "zenpower", "cpu_thermal"].contains(&name.trim()) {
+            return std::fs::read_to_string(e.path().join("temp1_input")).ok()?.trim().parse::<f64>().ok().map(|t| t / 1000.0);
+        }
+    }
+    None
+}
+
+/// Apps of this user grouped by name: CPU % since the last call, memory, and their pids.
+fn processes() -> Value {
+    let uid = std::fs::read_to_string("/proc/self/status").unwrap_or_default().lines().find_map(|l| l.strip_prefix("Uid:")).and_then(|v| v.split_whitespace().next().map(String::from)).unwrap_or_default();
+    let total = total_jiffies();
+    let mut now: HashMap<i32, u64> = HashMap::new();
+    let mut groups: BTreeMap<String, (f64, u64, Vec<i32>)> = BTreeMap::new();
+    let mut names: HashMap<i32, (String, i32)> = HashMap::new();
+    let prev = PREV.lock().unwrap().take();
+    let ncpu = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1) as f64;
+    for e in std::fs::read_dir("/proc").into_iter().flatten().flatten() {
+        let Ok(pid) = e.file_name().to_string_lossy().parse::<i32>() else { continue };
+        let status = std::fs::read_to_string(format!("/proc/{pid}/status")).unwrap_or_default();
+        if status.lines().find_map(|l| l.strip_prefix("Uid:")).and_then(|v| v.split_whitespace().next()) != Some(uid.as_str()) {
+            continue;
+        }
+        let Ok(stat) = std::fs::read_to_string(format!("/proc/{pid}/stat")) else { continue };
+        let Some(close) = stat.rfind(')') else { continue };
+        let name = stat[stat.find('(').map_or(0, |i| i + 1)..close].to_string();
+        let f: Vec<&str> = stat[close + 2..].split_whitespace().collect();
+        let jif = f.get(11).and_then(|x| x.parse::<u64>().ok()).unwrap_or(0) + f.get(12).and_then(|x| x.parse::<u64>().ok()).unwrap_or(0);
+        // private memory: what ending it gives back (RSS would count shared libraries again for every process)
+        let kb = |k: &str| status.lines().find_map(|l| l.strip_prefix(k)).and_then(|v| v.split_whitespace().next()?.parse::<u64>().ok()).unwrap_or(0);
+        let rss = (kb("RssAnon:") + kb("RssShmem:")) * 1024;
+        let ppid = f.get(1).and_then(|x| x.parse::<i32>().ok()).unwrap_or(0);
+        now.insert(pid, jif);
+        let cpu = match &prev {
+            Some((pt, pm)) if total > *pt => pm.get(&pid).map_or(0.0, |pj| (jif.saturating_sub(*pj)) as f64 / (total - pt) as f64 * 100.0 * ncpu),
+            _ => 0.0,
+        };
+        names.insert(pid, (name.clone(), ppid));
+        // WebKit, Steam and browser helpers count under the app that started them
+        let key = match name.as_str() {
+            n if n.starts_with("WebKit") => format!("\u{0}{ppid}"), // resolved to the parent's name below
+            n if n.starts_with("steamwebhelper") || n == "steam" => "Steam".to_string(),
+            n if n.starts_with("Isolated Web Co") || n.starts_with("Web Content") || n == "firefox-esr" || n == "firefox" => "Firefox".to_string(),
+            n => n.to_string(),
+        };
+        let g = groups.entry(key).or_default();
+        g.0 += cpu;
+        g.1 += rss;
+        g.2.push(pid);
+    }
+    // WebKit helpers: fold into their parent app's row (Decorii, Storii...) so ending it ends the whole app
+    let keys: Vec<String> = groups.keys().filter(|k| k.starts_with('\u{0}')).cloned().collect();
+    for k in keys {
+        let ppid: i32 = k[1..].parse().unwrap_or(0);
+        let parent = names.get(&ppid).map(|n| n.0.clone()).unwrap_or_else(|| "WebKit".into());
+        if let Some(g) = groups.remove(&k) {
+            let e = groups.entry(parent).or_default();
+            e.0 += g.0;
+            e.1 += g.1;
+            e.2.extend(g.2);
+        }
+    }
+    *PREV.lock().unwrap() = Some((total, now));
+    let mut list: Vec<Value> = groups.into_iter().filter(|(_, g)| g.1 > 0).map(|(n, g)| {
+        let keep = KEEP.iter().any(|k| n.starts_with(k));
+        json!({ "name": n, "cpu": (g.0 * 10.0).round() / 10.0 / ncpu, "mem": g.1, "pids": g.2, "keep": keep })
+    }).collect();
+    list.sort_by(|a, b| b["mem"].as_u64().cmp(&a["mem"].as_u64()));
+    let (pt, pi) = *PREV_CPU.lock().unwrap();
+    let (t, idle) = (total, idle_jiffies());
+    *PREV_CPU.lock().unwrap() = (t, idle);
+    let busy = if t > pt && pt > 0 { 100.0 * (1.0 - (idle - pi) as f64 / (t - pt) as f64) } else { 0.0 };
+    let m = meminfo();
+    json!({ "apps": list.into_iter().take(40).collect::<Vec<_>>(), "cpu": busy.round(), "cpuTemp": cpu_temp(),
+            "memTotal": m.get("MemTotal"), "memUsed": m.get("MemTotal").zip(m.get("MemAvailable")).map(|(t, a)| t - a),
+            "swapUsed": m.get("SwapTotal").zip(m.get("SwapFree")).map(|(t, f)| t - f), "gpu": gpu() })
+}
+
+/// End a group: SIGTERM to each pid of ours, never the desktop's own pieces.
+fn end(name: &str, pids: &[i32]) -> Result<(), String> {
+    if KEEP.iter().any(|k| name.starts_with(k)) {
+        return Err(format!("{name} keeps the desktop running"));
+    }
+    let me = std::process::id() as i32;
+    for &pid in pids {
+        if pid > 1 && pid != me {
+            unsafe { libc::kill(pid, libc::SIGTERM) };
+        }
+    }
+    Ok(())
+}
+
+// ---------- suggested tweaks ----------
+fn tweaks() -> Value {
+    let mut out = Vec::new();
+    let mapc = std::fs::read_to_string("/proc/sys/vm/max_map_count").ok().and_then(|v| v.trim().parse::<u64>().ok()).unwrap_or(0);
+    out.push(json!({ "id": "mapcount", "title": "Memory map limit", "ok": mapc >= 1_048_576,
+        "summary": if mapc >= 1_048_576 { "High enough for big games".to_string() } else { format!("{mapc}: some games (CS2, Hogwarts Legacy) crash below 1048576") },
+        "fix": (mapc < 1_048_576).then_some("Raise it") }));
+    if let Ok(p) = run(&["powerprofilesctl", "get"]) {
+        let p = p.trim().to_string();
+        out.push(json!({ "id": "power", "title": "Power mode", "ok": p == "performance",
+            "summary": if p == "performance" { "Performance".to_string() } else { format!("{}: Performance gives games the full CPU (uses more battery)", p.replace('-', " ")) },
+            "fix": (p != "performance").then_some("Use Performance") }));
+    }
+    let deco = std::fs::read_to_string(torii_web::config_dir().join("decorii/settings")).unwrap_or_default();
+    let live = deco.lines().any(|l| l.starts_with("current=") && l.len() > 8);
+    let paused = !deco.lines().any(|l| l.trim() == "game_mode=false");
+    if live {
+        out.push(json!({ "id": "wallpaper", "title": "Live wallpaper pauses for games", "ok": paused,
+            "summary": if paused { "On: it stops while a game is on screen" } else { "Off: the wallpaper keeps using the GPU during games" },
+            "fix": (!paused).then_some("Turn on") }));
+    }
+    out.push(json!({ "id": "ntsync", "title": "NTSYNC", "ok": Path::new("/dev/ntsync").exists(),
+        "summary": if Path::new("/dev/ntsync").exists() { "This kernel has it: tweaked games use it" } else { "Needs a newer kernel (6.14+); Torii's backports kernel has it" }, "fix": Value::Null }));
+    json!(out)
+}
+
+fn apply_tweak(id: &str) -> Result<(), String> {
+    match id {
+        "mapcount" => run(&["pkexec", "sh", "-c", "echo 'vm.max_map_count = 1048576' > /etc/sysctl.d/80-gamii.conf && sysctl -q -p /etc/sysctl.d/80-gamii.conf"]).map(|_| ()),
+        "power" => run(&["powerprofilesctl", "set", "performance"]).map(|_| ()),
+        "wallpaper" => {
+            let f = torii_web::config_dir().join("decorii/settings");
+            let t = std::fs::read_to_string(&f).map_err(|e| e.to_string())?;
+            let t: String = t.lines().map(|l| if l.starts_with("game_mode=") { "game_mode=true" } else { l }).collect::<Vec<_>>().join("\n") + "\n";
+            std::fs::write(&f, t).map_err(|e| e.to_string())?;
+            torii_web::spawn(&["decorii", "--restore"]);
+            Ok(())
+        }
+        _ => Err("Gamii can't change that".into()),
+    }
+}
+
+// ---------- the page ----------
+fn dispatch(ch: &str, a: &[Value]) -> Result<Value, String> {
+    let arg = a.first().cloned().unwrap_or(Value::Null);
+    let root = steam_root();
+    Ok(match ch {
+        "setup" => json!(setup_checks().iter().map(|c| json!({ "title": c.title, "state": c.state, "summary": c.summary })).collect::<Vec<_>>()),
+        "games" => {
+            let Some(root) = root else { return Ok(json!({ "steam": false, "games": [] })) };
+            let proton = proton_choices(&root);
+            let list: Vec<Value> = games(&root).iter().map(|g| json!({
+                "appid": g.appid, "name": g.name, "size": gb(g.bytes),
+                "proton": proton.get(&g.appid).map(|p| proton_name(p)).unwrap_or_else(|| "Steam's default Proton".into()),
+                "art": header_art(&root, &g.appid).map(|p| torii_web::asset(&p)),
+                "log": std::fs::read_to_string(torii_web::home().join(format!("steam-{}.log", g.appid))).ok().map(|t| log_errors(&t, 8)),
+            })).collect();
+            json!({ "steam": true, "games": list, "recipes": RECIPES.iter().map(|(t, c)| json!({ "title": t, "cmd": c })).collect::<Vec<_>>() })
+        }
+        "tweakInfo" => {
+            let appid = arg.as_str().unwrap_or_default();
+            let cur = root.as_deref().map(|r| current_options(r, appid)).unwrap_or_default();
+            let (picked, extra) = split_current(&cur);
+            let fresh = cur.trim().is_empty();
+            let opts: Vec<Value> = tweak_options().iter().map(|o| json!({ "id": o.0, "label": o.1, "why": o.2, "on": if fresh { o.4 } else { picked.contains(&o.0) } })).collect();
+            json!({ "current": cur, "extra": extra, "options": opts, "steamRunning": steam_running() })
+        }
+        "compose" => {
+            let picked: Vec<String> = arg["picked"].as_array().map(|v| v.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
+            let p: Vec<&str> = picked.iter().map(String::as_str).collect();
+            json!(compose(&p, arg["extra"].as_str().unwrap_or_default()))
+        }
+        "applyTweak" => {
+            let root = root.ok_or("Steam isn't installed")?;
+            apply_launch(&root, arg["appid"].as_str().unwrap_or_default(), arg["line"].as_str().unwrap_or_default())?;
+            Value::Null
+        }
+        "tasks" => processes(),
+        "end" => {
+            let pids: Vec<i32> = arg["pids"].as_array().map(|v| v.iter().filter_map(|x| x.as_i64().map(|n| n as i32)).collect()).unwrap_or_default();
+            end(arg["name"].as_str().unwrap_or_default(), &pids)?;
+            Value::Null
+        }
+        "tweaks" => tweaks(),
+        "applySystemTweak" => {
+            apply_tweak(arg.as_str().unwrap_or_default())?;
+            tweaks()
+        }
+        "steam" => {
+            torii_web::spawn(&["steam", &format!("steam://rungameid/{}", arg.as_str().unwrap_or_default())]);
+            Value::Null
+        }
+        _ => return Err(format!("unknown call {ch}")),
+    })
+}
+
+fn main() {
+    torii_web::app("org.torii.Gamii", tauri::generate_context!(), dispatch);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn writes_launch_options_and_keeps_the_rest() {
+        let base = "\"UserLocalConfigStore\"\n{\n\t\"Software\"\n\t{\n\t\t\"Valve\"\n\t\t{\n\t\t\t\"Steam\"\n\t\t\t{\n\t\t\t\t\"apps\"\n\t\t\t\t{\n\t\t\t\t\t\"570\"\n\t\t\t\t\t{\n\t\t\t\t\t\t\"LastPlayed\"\t\t\"1\"\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n\t\"friends\" { \"x\" \"y\" }\n}\n";
+        let get = |t: &str, id: &str| parse_vdf(t).path(&["UserLocalConfigStore", "Software", "Valve", "Steam", "apps", id, "LaunchOptions"]).and_then(Vdf::str).map(String::from);
+        // new key in an existing game block
+        let a = set_launch_options(base, "570", "gamemoderun %command%").unwrap();
+        assert_eq!(get(&a, "570").as_deref(), Some("gamemoderun %command%"));
+        assert!(a.contains("\"LastPlayed\"") && a.contains("\"friends\""));
+        // replace it, with quotes escaped
+        let b = set_launch_options(&a, "570", "FOO=\"x y\" %command%").unwrap();
+        assert_eq!(get(&b, "570").as_deref(), Some("FOO=\"x y\" %command%"));
+        assert_eq!(b.matches("LaunchOptions").count(), 1);
+        // a game Steam hasn't written yet
+        let c = set_launch_options(base, "730", "mangohud %command%").unwrap();
+        assert_eq!(get(&c, "730").as_deref(), Some("mangohud %command%"));
+        assert_eq!(get(&c, "570"), None);
+        // no apps block at all
+        assert!(set_launch_options("\"UserLocalConfigStore\" { }", "1", "x").is_none());
+    }
+
+    #[test]
+    fn launch_lines() {
+        assert!(compose(&[], "").ends_with("%command%"));
+        assert_eq!(compose(&["log"], "-novid %command%"), "PROTON_LOG=1 -novid %command%");
+        let (picked, extra) = split_current("PROTON_LOG=1 %command% -novid");
+        assert_eq!((picked, extra.as_str()), (vec!["log"], "-novid"));
+    }
+
+    #[test]
+    fn the_desktop_is_never_ended() {
+        assert!(end("Hyprland", &[1234]).is_err());
+        assert!(end("pipewire-pulse", &[1234]).is_err());
+        assert!(processes()["apps"].as_array().is_some());
+    }
 
     #[test]
     fn reads_steam_files() {

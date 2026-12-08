@@ -3,11 +3,13 @@ name = "tunii"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.85"      # Debian 13's rustc: the build compiles with Debian's toolchain
-description = "Torii's settings: display, sound, Bluetooth, mouse, keyboard, power and look in one place"
+description = "Torii's settings: look and feel, display, sound, devices, apps"
 license = "MIT"
 
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
 [dependencies]
-gtk = { package = "gtk4", version = "0.10", features = ["v4_14"] }
-adw = { package = "libadwaita", version = "0.8", features = ["v1_5"] }
-torii-kit = { path = "../kit" }
-serde_json = "1"                                                            # hyprctl -j monitors
+tauri = { version = "2", features = ["custom-protocol", "protocol-asset"] }   # WebKitGTK window
+torii-web = { path = "../webkit" }   # the shared shell: window, one `call` command, kit.css/kit.js
+serde_json = "1"

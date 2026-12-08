@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Gamii</title>
+  <rect x="32" y="32" width="448" height="448" rx="112" fill="#2fab4a"/><rect x="32" y="32" width="448" height="448" rx="112" fill="none" stroke="#000" stroke-opacity=".08" stroke-width="6"/>
+  <path d="M178 186 h156 a74 74 0 0 1 72 92 l-16 62 a38 38 0 0 1 -66 14 l-30 -38 h-76 l-30 38 a38 38 0 0 1 -66 -14 l-16 -62 a74 74 0 0 1 72 -92 z" fill="#fff"/><path d="M190 238 v52 M164 264 h52" fill="none" stroke="#2fab4a" stroke-width="20" stroke-linecap="round"/><circle cx="322" cy="246" r="14" fill="#2fab4a"/><circle cx="350" cy="276" r="14" fill="#2fab4a"/>
+</svg>

@@ -1,13 +1,11 @@
-//! Tunii: Torii's settings. Display, sound, Bluetooth, mouse and touchpad, keyboard, power, light/dark.
+//! Tunii: Torii's settings. Look & feel (gaps, borders, blur, animations, presets), display, sound, Bluetooth,
+//! mouse and keyboard, power, shortcuts, startup apps and default apps. The window is web/ (Tauri, torii-web).
 //! Hyprland settings are kept in ~/.config/hypr/tunii.conf (key=value) and written out as tunii.lua, which
 //! hyprland.lua loads last; then `hyprctl reload` applies them. Every page shows the command it just ran.
-use adw::prelude::*;
-use gtk::{gio, glib};
-use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use std::rc::Rc;
-use torii_kit::{background, run, text};
+use std::sync::atomic::{AtomicU64, Ordering};
+use torii_web::{json, run, Value};
 
 // ---------- Hyprland settings file ----------
 type Conf = BTreeMap<String, String>;
@@ -49,6 +47,7 @@ fn lua(c: &Conf) -> String {
         // only at login: tunii.lua is read again on every reload, and one hyprsunset is enough
         out += &format!("hl.on(\"hyprland.start\", function() hl.exec_cmd(\"hyprsunset -t {t}\") end)\n");
     }
+    out += &look_lua(c);
     for (k, v) in c {
         let Some(output) = k.strip_prefix("monitor.") else { continue };
         let Some((mode, scale)) = v.split_once('|') else { continue };
@@ -135,480 +134,391 @@ fn layouts() -> Vec<(String, String)> {
     out
 }
 
-// ---------- UI helpers ----------
-/// A settings page: groups on top, and a line at the bottom that shows the last command it ran.
-struct Page { page: adw::PreferencesPage, said: gtk::Label, said_group: adw::PreferencesGroup }
+// ---------- look & feel ----------
+/// (key, section path, kind, min, max): every look setting Tunii writes. Numbers are clamped, bools must be true/false.
+const LOOK: [(&str, &str, &str, f64, f64); 12] = [
+    ("gaps_in", "general.gaps_in", "int", 0.0, 40.0),
+    ("gaps_out", "general.gaps_out", "int", 0.0, 80.0),
+    ("border_size", "general.border_size", "int", 0.0, 8.0),
+    ("rounding", "decoration.rounding", "int", 0.0, 32.0),
+    ("active_opacity", "decoration.active_opacity", "num", 0.5, 1.0),
+    ("inactive_opacity", "decoration.inactive_opacity", "num", 0.4, 1.0),
+    ("dim_inactive", "decoration.dim_inactive", "bool", 0.0, 0.0),
+    ("blur", "decoration.blur.enabled", "bool", 0.0, 0.0),
+    ("blur_size", "decoration.blur.size", "int", 1.0, 20.0),
+    ("blur_passes", "decoration.blur.passes", "int", 1.0, 6.0),
+    ("shadow", "decoration.shadow.enabled", "bool", 0.0, 0.0),
+    ("animations", "animations.enabled", "bool", 0.0, 0.0),
+];
 
-impl Page {
-    fn new() -> Rc<Page> {
-        let said = text("", "code");
-        said.set_selectable(true);
-        said.set_visible(false);
-        let said_group = adw::PreferencesGroup::new();
-        said_group.add(&said);
-        Rc::new(Page { page: adw::PreferencesPage::new(), said, said_group })
-    }
-
-    fn group(&self, title: &str, desc: &str) -> adw::PreferencesGroup {
-        let g = adw::PreferencesGroup::builder().title(glib::markup_escape_text(title).as_str()).build(); // screen names come from the monitor
-        if !desc.is_empty() { g.set_description(Some(desc)) }
-        self.page.add(&g);
-        g
-    }
-
-    /// Call once the page's groups are in: the command line goes last.
-    fn finish(self: Rc<Self>) -> Rc<Self> {
-        self.page.add(&self.said_group);
-        self
-    }
-
-    /// Run a command off the UI thread and show it (so you learn it); errors replace it.
-    fn run(self: &Rc<Self>, argv: Vec<String>, then: impl FnOnce(bool) + 'static) {
-        let shown = argv.join(" ");
-        let me = self.clone();
-        background(move || { let a: Vec<&str> = argv.iter().map(String::as_str).collect(); run(&a) }, move |r| {
-            me.said.set_visible(true);
-            match r {
-                Ok(_) => { me.said.set_label(&format!("Ran: {shown}")); then(true) }
-                Err(e) => { me.said.set_label(&format!("{shown}\nfailed: {e}")); then(false) }
-            }
-        });
-    }
-
-    fn note(&self, msg: &str) {
-        self.said.set_visible(true);
-        self.said.set_label(msg);
-    }
-}
-
-fn argv(a: &[&str]) -> Vec<String> { a.iter().map(|s| s.to_string()).collect() }
-
-fn string_list(items: &[String]) -> gtk::StringList {
-    let l = gtk::StringList::new(&[]);
-    for i in items { l.append(i) }
-    l
-}
-
-// ---------- pages ----------
-fn display_page(win: &adw::ApplicationWindow, conf: &Rc<RefCell<Conf>>) -> Rc<Page> {
-    let p = Page::new();
-    night_light(&p, conf);
-    let mons = parse_monitors(&run(&["hyprctl", "-j", "monitors"]).unwrap_or_default());
-    if mons.is_empty() {
-        p.group("Displays", "Couldn't ask Hyprland about your screens");
-    }
-    for m in mons {
-        let g = p.group(&m.label, "");
-        let modes: Vec<String> = m.modes.clone();
-        let mode_row = adw::ComboRow::builder().title("Resolution and refresh rate").model(&string_list(&modes.iter().map(|x| mode_label(x)).collect::<Vec<_>>())).build();
-        let cur = modes.iter().position(|x| x.split('@').next() == m.current.split('@').next()
-            && (x.split('@').nth(1).and_then(|h| h.parse::<f64>().ok()).unwrap_or(0.0) - m.current.split('@').nth(1).and_then(|h| h.parse::<f64>().ok()).unwrap_or(0.0)).abs() < 0.5);
-        if let Some(i) = cur { mode_row.set_selected(i as u32) }
-        let scales = [1.0, 1.25, 1.5, 1.75, 2.0];
-        let scale_row = adw::ComboRow::builder().title("Size of everything").subtitle("Bigger is easier to read")
-            .model(&gtk::StringList::new(&["100%", "125%", "150%", "175%", "200%"])).build();
-        scale_row.set_selected(scales.iter().position(|s| (s - m.scale).abs() < 0.01).unwrap_or(0) as u32);
-        g.add(&mode_row);
-        g.add(&scale_row);
-        let apply = gtk::Button::builder().label("Apply").css_classes(["secondary"]).halign(gtk::Align::End).margin_top(12).build();
-        g.add(&apply);
-        let (p2, conf, win, name) = (p.clone(), conf.clone(), win.clone(), m.name.clone());
-        apply.connect_clicked(move |_| {
-            let Some(mode) = modes.get(mode_row.selected() as usize).cloned() else { return };
-            let scale = scales[(scale_row.selected() as usize).min(scales.len() - 1)];
-            let before = conf.borrow().clone();
-            conf.borrow_mut().insert(format!("monitor.{name}"), format!("{mode}|{scale}"));
-            if let Err(e) = save_conf(&conf.borrow()) { p2.note(&format!("Couldn't save: {e}")); return }
-            p2.note(&format!("Saved in ~/.config/hypr/tunii.lua, then ran: hyprctl reload"));
-            keep_or_revert(&win, &conf, before, &p2);
-        });
-    }
-    p
-}
-
-/// Warmer colors for the evening (hyprsunset). On = running now and at every login; off = not running at all.
-fn night_light(p: &Rc<Page>, conf: &Rc<RefCell<Conf>>) {
-    if !std::path::Path::new("/usr/bin/hyprsunset").exists() { return }
-    let g = p.group("Night light", "Warmer colors are easier on the eyes in the evening");
-    let saved = conf.borrow().get("night_light").and_then(|v| v.parse::<f64>().ok());
-    let on = adw::SwitchRow::builder().title("Night light").active(saved.is_some()).build();
-    let warmth = gtk::Scale::with_range(gtk::Orientation::Horizontal, 2500.0, 5500.0, 250.0);
-    warmth.set_inverted(true); // right = warmer (lower Kelvin)
-    warmth.set_value(saved.unwrap_or(4000.0));
-    warmth.set_hexpand(true);
-    warmth.set_width_request(240);
-    let row = adw::ActionRow::builder().title("Warmth").sensitive(saved.is_some()).build();
-    row.add_suffix(&warmth);
-    g.add(&on);
-    g.add(&row);
-    let apply = {
-        let (p, conf, on, warmth, row) = (p.clone(), conf.clone(), on.clone(), warmth.clone(), row.clone());
-        move || {
-            let t = (warmth.value() / 50.0).round() as u32 * 50;
-            row.set_sensitive(on.is_active());
-            if on.is_active() { conf.borrow_mut().insert("night_light".into(), t.to_string()); } else { conf.borrow_mut().remove("night_light"); }
-            let c = conf.borrow().clone();
-            let p2 = p.clone();
-            let active = on.is_active();
-            background(move || {
-                let d = hypr_dir();
-                std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
-                std::fs::write(d.join("tunii.conf"), conf_text(&c)).map_err(|e| e.to_string())?;
-                std::fs::write(d.join("tunii.lua"), lua(&c)).map_err(|e| e.to_string())?;
-                let _ = run(&["pkill", "-x", "hyprsunset"]);
-                if active {
-                    // its own process group (setsid), so it outlives Tunii
-                    std::process::Command::new("setsid").args(["-f", "hyprsunset", "-t", &t.to_string()])
-                        .stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null())
-                        .status().map_err(|e| e.to_string())?;
-                }
-                Ok::<_, String>(if active { format!("Ran: hyprsunset -t {t}  (and at every login, from tunii.lua)") } else { "Ran: pkill -x hyprsunset".into() })
-            }, move |r: Result<String, String>| match r { Ok(m) => p2.note(&m), Err(e) => p2.note(&format!("Couldn't change it: {e}")) });
-        }
+/// The look settings as one hl.config({...}) call (+ layout, cursor size, startup apps).
+fn look_lua(c: &Conf) -> String {
+    // nested tables built from "a.b.c" paths
+    let mut tree: BTreeMap<String, BTreeMap<String, BTreeMap<String, String>>> = BTreeMap::new();
+    let mut put = |path: &str, val: String| {
+        let p: Vec<&str> = path.split('.').collect();
+        let (top, mid, leaf) = match p.len() { 2 => (p[0], "", p[1]), _ => (p[0], p[1], p[2]) };
+        tree.entry(top.into()).or_default().entry(mid.into()).or_default().insert(leaf.into(), val);
     };
-    let a = apply.clone();
-    on.connect_active_notify(move |_| a());
-    let pending: Rc<RefCell<Option<glib::SourceId>>> = Rc::default();
-    warmth.connect_change_value(move |_, _, _| {
-        if let Some(id) = pending.borrow_mut().take() { id.remove() }
-        let (a, pend) = (apply.clone(), pending.clone());
-        *pending.borrow_mut() = Some(glib::timeout_add_local_once(std::time::Duration::from_millis(300), move || { pend.borrow_mut().take(); a(); }));
-        glib::Propagation::Proceed
-    });
+    for (key, path, kind, lo, hi) in LOOK {
+        let Some(v) = c.get(key) else { continue };
+        match kind {
+            "bool" if v == "true" || v == "false" => put(path, v.clone()),
+            "int" => if let Some(n) = num(v) { put(path, format!("{}", n.clamp(lo, hi).round() as i64)) },
+            "num" => if let Some(n) = num(v) { put(path, format!("{:.2}", n.clamp(lo, hi))) },
+            _ => {}
+        }
+    }
+    if let Some(l) = c.get("layout").filter(|l| *l == "dwindle" || *l == "master") {
+        put("general.layout", format!("\"{l}\""));
+    }
+    let mut out = String::new();
+    if !tree.is_empty() {
+        let sections: Vec<String> = tree.iter().map(|(top, mids)| {
+            let mut fields: Vec<String> = Vec::new();
+            for (mid, leaves) in mids {
+                let inner: Vec<String> = leaves.iter().map(|(k, v)| format!("{k} = {v}")).collect();
+                if mid.is_empty() { fields.extend(inner) } else { fields.push(format!("{mid} = {{ {} }}", inner.join(", "))) }
+            }
+            format!("{top} = {{ {} }}", fields.join(", "))
+        }).collect();
+        out += &format!("hl.config({{ {} }})\n", sections.join(", "));
+    }
+    if let Some(n) = c.get("cursor_size").and_then(|v| num(v)).map(|n| n.clamp(16.0, 96.0) as i64) {
+        out += &format!("hl.env(\"XCURSOR_SIZE\", \"{n}\")\nhl.env(\"HYPRCURSOR_SIZE\", \"{n}\")\n");
+    }
+    for id in c.get("autostart").map(|v| v.split(',').filter(|i| safe(i)).collect::<Vec<_>>()).unwrap_or_default() {
+        out += &format!("hl.on(\"hyprland.start\", function() hl.exec_cmd(\"tunii --launch {id}\") end)\n");
+    }
+    out
 }
 
-/// Every OS does this for screens: if you can't see the dialog, it goes back by itself.
-fn keep_or_revert(win: &adw::ApplicationWindow, conf: &Rc<RefCell<Conf>>, before: Conf, p: &Rc<Page>) {
-    let d = adw::AlertDialog::new(Some("Keep these display settings?"), Some("Going back in 15 seconds"));
-    d.add_responses(&[("revert", "Go back"), ("keep", "Keep")]);
-    d.set_response_appearance("keep", adw::ResponseAppearance::Suggested);
-    d.set_close_response("revert");
-    let left = Rc::new(std::cell::Cell::new(15));
-    let (d2, left2) = (d.clone(), left.clone());
-    let timer = glib::timeout_add_seconds_local(1, move || {
-        left2.set(left2.get() - 1);
-        if left2.get() == 0 { d2.close(); return glib::ControlFlow::Break }
-        d2.set_body(&format!("Going back in {} seconds", left2.get()));
-        glib::ControlFlow::Continue
-    });
-    let timer = Rc::new(RefCell::new(Some(timer)));
-    let (conf, p) = (conf.clone(), p.clone());
-    d.connect_response(None, move |_, r| {
-        if left.get() > 0 { if let Some(t) = timer.borrow_mut().take() { t.remove() } }
-        if r == "keep" { return }
-        *conf.borrow_mut() = before.clone();
-        match save_conf(&conf.borrow()) {
-            Ok(()) => p.note("Went back to the previous display settings"),
-            Err(e) => p.note(&format!("Couldn't go back: {e}")),
+/// One-click looks. "performance" turns off everything that costs GPU time.
+fn preset(name: &str) -> Option<Vec<(&'static str, &'static str)>> {
+    Some(match name {
+        "torii" => vec![("gaps_in", "5"), ("gaps_out", "20"), ("border_size", "2"), ("rounding", "10"), ("active_opacity", "1"), ("inactive_opacity", "1"),
+            ("dim_inactive", "false"), ("blur", "true"), ("blur_size", "6"), ("blur_passes", "3"), ("shadow", "true"), ("animations", "true")],
+        "minimal" => vec![("gaps_in", "0"), ("gaps_out", "0"), ("border_size", "1"), ("rounding", "0"), ("active_opacity", "1"), ("inactive_opacity", "1"),
+            ("dim_inactive", "false"), ("blur", "false"), ("shadow", "false"), ("animations", "true")],
+        "soft" => vec![("gaps_in", "10"), ("gaps_out", "32"), ("border_size", "3"), ("rounding", "22"), ("active_opacity", "0.96"), ("inactive_opacity", "0.88"),
+            ("dim_inactive", "false"), ("blur", "true"), ("blur_size", "10"), ("blur_passes", "4"), ("shadow", "true"), ("animations", "true")],
+        "performance" => vec![("gaps_in", "4"), ("gaps_out", "8"), ("border_size", "2"), ("rounding", "6"), ("active_opacity", "1"), ("inactive_opacity", "1"),
+            ("dim_inactive", "false"), ("blur", "false"), ("shadow", "false"), ("animations", "false")],
+        _ => return None,
+    })
+}
+
+/// What Hyprland uses right now, for settings Tunii hasn't saved yet (so the sliders start where things are).
+fn live_option(path: &str) -> Option<String> {
+    let o: Value = serde_json::from_str(&run(&["hyprctl", "-j", "getoption", &path.replace('.', ":")]).ok()?).ok()?;
+    o["int"].as_i64().map(|i| i.to_string()).or_else(|| o["float"].as_f64().map(|f| format!("{f:.2}"))).or_else(|| o["str"].as_str().map(String::from))
+        .or_else(|| o["bool"].as_bool().map(|b| b.to_string()))
+        .or_else(|| o["css"].as_str().or(o["custom"].as_str()).map(|s| s.split_whitespace().next().unwrap_or("").to_string()))
+}
+
+fn look_state() -> Value {
+    let c = load_conf();
+    let mut m = serde_json::Map::new();
+    for (key, path, kind, lo, hi) in LOOK {
+        let v = c.get(key).cloned().or_else(|| live_option(path)).unwrap_or_default();
+        let v = if kind == "bool" { json!(v == "true" || v == "1") } else { json!(num(&v).unwrap_or(lo)) };
+        m.insert(key.into(), json!({ "value": v, "kind": kind, "min": lo, "max": hi }));
+    }
+    m.insert("layout".into(), json!(c.get("layout").cloned().or_else(|| live_option("general.layout")).unwrap_or_else(|| "dwindle".into())));
+    m.insert("cursor_size".into(), json!(c.get("cursor_size").and_then(|v| num(v)).unwrap_or(24.0)));
+    Value::Object(m)
+}
+
+/// Save some keys (validated) and reload Hyprland.
+fn set_keys(pairs: &[(String, String)]) -> Result<(), String> {
+    let mut c = load_conf();
+    for (k, v) in pairs {
+        let known = LOOK.iter().any(|l| l.0 == k) || ["layout", "cursor_size", "sensitivity", "natural_scroll", "kb_layout", "kb_variant", "night_light"].contains(&k.as_str());
+        if !known || v.contains('\n') {
+            return Err(format!("Tunii doesn't know {k}"));
+        }
+        if v.is_empty() { c.remove(k); } else { c.insert(k.clone(), v.clone()); }
+    }
+    save_conf(&c)
+}
+
+// ---------- display: keep or go back ----------
+static DISPLAY_GEN: AtomicU64 = AtomicU64::new(0);
+
+/// Apply a mode/scale; if the page doesn't say "keep" within 15 s (screen unreadable?), the old one comes back.
+fn set_display(output: &str, mode: &str, scale: f64) -> Result<(), String> {
+    if !(safe(output) && safe(mode)) || !(0.5..=3.0).contains(&scale) {
+        return Err("bad display setting".into());
+    }
+    let before = load_conf();
+    let mut c = before.clone();
+    c.insert(format!("monitor.{output}"), format!("{mode}|{scale}"));
+    save_conf(&c)?;
+    let gen = DISPLAY_GEN.fetch_add(1, Ordering::SeqCst) + 1;
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(15));
+        if DISPLAY_GEN.load(Ordering::SeqCst) == gen {
+            let _ = save_conf(&before);
         }
     });
-    d.present(Some(win));
+    Ok(())
 }
 
-fn sound_page() -> Rc<Page> {
-    let p = Page::new();
-    let g = p.group("Output", "Where sound plays");
-    let sinks = parse_sinks(&run(&["wpctl", "status"]).unwrap_or_default());
-    if sinks.is_empty() {
-        p.note("The sound service isn't answering. Mendii can restart it.");
-        return p;
-    }
-    let dev = adw::ComboRow::builder().title("Play sound through").model(&string_list(&sinks.iter().map(|s| s.name.clone()).collect::<Vec<_>>())).build();
-    dev.set_selected(sinks.iter().position(|s| s.default).unwrap_or(0) as u32);
-    let p2 = p.clone();
-    dev.connect_selected_notify(move |r| {
-        if let Some(s) = sinks.get(r.selected() as usize) { p2.run(argv(&["wpctl", "set-default", &s.id]), |_| {}) }
-    });
-    g.add(&dev);
-    let vol = run(&["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"]).ok()
-        .and_then(|s| s.split_whitespace().nth(1)?.parse::<f64>().ok()).unwrap_or(0.5);
-    let scale = gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, 100.0, 5.0);
-    scale.set_value((vol * 100.0).round());
-    scale.set_hexpand(true);
-    scale.set_width_request(240);
-    let row = adw::ActionRow::builder().title("Volume").build();
-    row.add_suffix(&scale);
-    g.add(&row);
-    let p2 = p.clone();
-    // only the last value matters while dragging: send it once the slider rests for a moment
-    let pending: Rc<RefCell<Option<glib::SourceId>>> = Rc::default();
-    scale.connect_value_changed(move |s| {
-        if let Some(id) = pending.borrow_mut().take() { id.remove() }
-        let (v, p3, pend) = (s.value(), p2.clone(), pending.clone());
-        *pending.borrow_mut() = Some(glib::timeout_add_local_once(std::time::Duration::from_millis(120), move || {
-            pend.borrow_mut().take();
-            p3.run(argv(&["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", &format!("{:.2}", v / 100.0)]), |_| {});
-        }));
-    });
-    p
+// ---------- apps (startup, defaults, --launch) ----------
+fn app_dirs() -> Vec<PathBuf> {
+    let home = torii_web::home();
+    vec![home.join(".local/share/applications"), home.join(".local/share/flatpak/exports/share/applications"),
+         "/var/lib/flatpak/exports/share/applications".into(), "/usr/share/applications".into()]
 }
 
-fn bluetooth_page() -> Rc<Page> {
-    let p = Page::new();
-    let show = run(&["timeout", "4", "bluetoothctl", "show"]).unwrap_or_default();
-    if !show.contains("Powered:") {
-        p.group("Bluetooth", "This computer has no Bluetooth");
-        return p;
-    }
-    let g = p.group("Bluetooth", "");
-    let power = adw::SwitchRow::builder().title("Bluetooth").active(show.contains("Powered: yes")).build();
-    g.add(&power);
-    let p2 = p.clone();
-    power.connect_active_notify(move |r| p2.run(argv(&["timeout", "4", "bluetoothctl", "power", if r.is_active() { "on" } else { "off" }]), |_| {}));
+fn desktop_file(id: &str) -> Option<PathBuf> {
+    safe(id).then(|| app_dirs().into_iter().map(|d| d.join(format!("{id}.desktop"))).find(|p| p.exists()))?
+}
 
-    let devices = p.group("Devices", "");
-    let connected = run(&["timeout", "4", "bluetoothctl", "devices", "Connected"]).unwrap_or_default();
-    for l in run(&["timeout", "4", "bluetoothctl", "devices", "Paired"]).unwrap_or_default().lines() {
-        let mut it = l.splitn(3, ' ');
-        let (Some("Device"), Some(mac), Some(name)) = (it.next(), it.next(), it.next()) else { continue };
-        let on = connected.contains(mac);
-        let row = adw::ActionRow::builder().title(glib::markup_escape_text(name).as_str()).subtitle(if on { "Connected" } else { "Not connected" }).build();
-        let b = gtk::Button::builder().label(if on { "Disconnect" } else { "Connect" }).css_classes(["secondary"]).valign(gtk::Align::Center).build();
-        let (p2, mac, row2) = (p.clone(), mac.to_string(), row.clone());
-        b.connect_clicked(move |b| {
-            let connect = b.label().as_deref() == Some("Connect");
-            b.set_sensitive(false);
-            let (b, row) = (b.clone(), row2.clone());
-            p2.run(argv(&["timeout", "20", "bluetoothctl", if connect { "connect" } else { "disconnect" }, &mac]), move |ok| {
-                b.set_sensitive(true);
-                if ok {
-                    row.set_subtitle(if connect { "Connected" } else { "Not connected" });
-                    b.set_label(if connect { "Disconnect" } else { "Connect" });
+fn desktop_field(text: &str, k: &str) -> Option<String> {
+    text.lines().take_while(|l| !l.starts_with("[Desktop Action")).find_map(|l| l.strip_prefix(&format!("{k}="))).map(|v| v.trim().to_string())
+}
+
+/// Apps you'd open from the launcher: [{id, name}], sorted. `mime` keeps only apps that open that type.
+fn apps(mime: Option<&str>) -> Vec<Value> {
+    let mut seen = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for d in app_dirs() {
+        for e in std::fs::read_dir(&d).into_iter().flatten().flatten() {
+            let p = e.path();
+            let Some(id) = p.file_name().and_then(|n| n.to_str()).and_then(|n| n.strip_suffix(".desktop")).map(String::from) else { continue };
+            if !safe(&id) || !seen.insert(id.clone()) { continue }
+            let t = std::fs::read_to_string(&p).unwrap_or_default();
+            if desktop_field(&t, "NoDisplay").as_deref() == Some("true") || desktop_field(&t, "Type").as_deref() != Some("Application") { continue }
+            if let Some(m) = mime {
+                if !desktop_field(&t, "MimeType").unwrap_or_default().split(';').any(|x| x == m) { continue }
+            }
+            out.push(json!({ "id": id, "name": desktop_field(&t, "Name").unwrap_or_else(|| id.clone()) }));
+        }
+    }
+    out.sort_by_key(|a| a["name"].as_str().unwrap_or_default().to_lowercase());
+    out
+}
+
+/// `tunii --launch ID`: start an app from its .desktop file (startup apps use this; field codes dropped).
+fn launch(id: &str) {
+    let Some(p) = desktop_file(id) else { return };
+    let t = std::fs::read_to_string(p).unwrap_or_default();
+    let Some(exec) = desktop_field(&t, "Exec") else { return };
+    let cmd: Vec<&str> = exec.split_whitespace().filter(|w| !(w.len() == 2 && w.starts_with('%'))).collect();
+    torii_web::spawn(&["hyprctl", "dispatch", "exec", &cmd.join(" ")]);
+}
+
+fn defaults() -> Value {
+    let browser = run(&["xdg-settings", "get", "default-web-browser"]).unwrap_or_default().trim().trim_end_matches(".desktop").to_string();
+    let files = run(&["xdg-mime", "query", "default", "inode/directory"]).unwrap_or_default().trim().trim_end_matches(".desktop").to_string();
+    json!({ "browser": browser, "files": files, "browsers": apps(Some("x-scheme-handler/https")), "fileManagers": apps(Some("inode/directory")) })
+}
+
+// ---------- shortcuts ----------
+fn shortcuts() -> Value {
+    let binds: Value = run(&["hyprctl", "-j", "binds"]).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(json!([]));
+    let mods = |m: i64| {
+        let mut v = Vec::new();
+        for (bit, name) in [(64, "Super"), (4, "Ctrl"), (8, "Alt"), (1, "Shift")] {
+            if m & bit != 0 { v.push(name.to_string()) }
+        }
+        v
+    };
+    json!(binds.as_array().cloned().unwrap_or_default().iter().filter(|b| !b["submap"].as_str().is_some_and(|s| !s.is_empty()))
+        // Lua function binds without a description are internal (lid switch, startup catch-all)
+        .filter(|b| b["dispatcher"] != "__lua" || b["description"].as_str().is_some_and(|d| !d.is_empty())).map(|b| {
+        let mut keys = mods(b["modmask"].as_i64().unwrap_or(0));
+        let key = b["key"].as_str().unwrap_or_default().to_string();
+        let key = match key.as_str() { "mouse:272" => "Left click".into(), "mouse:273" => "Right click".into(), "mouse_down" => "Scroll down".into(), "mouse_up" => "Scroll up".into(), "left" | "right" | "up" | "down" => format!("{}{}", key[..1].to_uppercase(), &key[1..]), k => k.replace("XF86", "") };
+        if key.starts_with("Super_") { keys = vec!["Super (tap)".into()] } else { keys.push(key) }
+        let what = b["description"].as_str().filter(|d| !d.is_empty()).map(String::from)
+            .unwrap_or_else(|| format!("{} {}", b["dispatcher"].as_str().unwrap_or_default(), b["arg"].as_str().unwrap_or_default()).trim().to_string());
+        json!({ "keys": keys, "what": what })
+    }).collect::<Vec<_>>())
+}
+
+// ---------- devices ----------
+fn bt_devices(kind: &str) -> Vec<(String, String)> {
+    run(&["timeout", "4", "bluetoothctl", "devices", kind]).unwrap_or_default().lines()
+        .filter_map(|l| { let r = l.strip_prefix("Device ")?; let (mac, name) = r.split_once(' ')?; Some((mac.to_string(), name.to_string())) }).collect()
+}
+
+fn mac_ok(m: &str) -> bool {
+    m.len() == 17 && m.chars().all(|c| c.is_ascii_hexdigit() || c == ':')
+}
+
+fn dispatch(ch: &str, a: &[Value]) -> Result<Value, String> {
+    let arg = a.first().cloned().unwrap_or(Value::Null);
+    let s = |k: &str| arg[k].as_str().unwrap_or_default().to_string();
+    Ok(match ch {
+        "look" => look_state(),
+        "set" => {
+            let pairs: Vec<(String, String)> = arg.as_object().map(|o| o.iter().map(|(k, v)| (k.clone(), match v { Value::String(s) => s.clone(), v => v.to_string() })).collect()).unwrap_or_default();
+            set_keys(&pairs)?;
+            Value::Null
+        }
+        "preset" => {
+            let p = preset(arg.as_str().unwrap_or_default()).ok_or("no such look")?;
+            set_keys(&p.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect::<Vec<_>>())?;
+            look_state()
+        }
+        "displays" => {
+            let c = load_conf();
+            json!(parse_monitors(&run(&["hyprctl", "-j", "monitors", "all"]).unwrap_or_default()).iter().map(|m| json!({
+                "name": m.name, "label": m.label, "current": m.current, "scale": m.scale,
+                "modes": m.modes.iter().map(|x| json!({ "id": x, "label": mode_label(x) })).collect::<Vec<_>>() })).collect::<Vec<_>>())
+                .as_array().cloned().map(|d| json!({ "displays": d, "night": c.get("night_light") })).unwrap_or(json!({}))
+        }
+        "setDisplay" => {
+            set_display(&s("output"), &s("mode"), arg["scale"].as_f64().unwrap_or(1.0))?;
+            Value::Null
+        }
+        "keepDisplay" => {
+            DISPLAY_GEN.fetch_add(1, Ordering::SeqCst);
+            Value::Null
+        }
+        "night" => {
+            // arg: null = off, number = warmth in K; hyprsunset now, and tunii.lua for next login
+            let _ = run(&["pkill", "-x", "hyprsunset"]);
+            let mut c = load_conf();
+            match arg.as_u64().filter(|t| (1000..=6500).contains(t)) {
+                Some(t) => {
+                    c.insert("night_light".into(), t.to_string());
+                    torii_web::spawn(&["setsid", "-f", "hyprsunset", "-t", &t.to_string()]);
                 }
-            });
-        });
-        row.add_suffix(&b);
-        devices.add(&row);
-    }
-    let add = gtk::Button::builder().label("Add a device").css_classes(["secondary"]).halign(gtk::Align::Start).margin_top(12).build();
-    devices.add(&add);
-    let found = adw::PreferencesGroup::new();
-    devices.add(&found);
-    let p2 = p.clone();
-    add.connect_clicked(move |b| {
-        b.set_sensitive(false);
-        b.set_label("Looking for 10 seconds. Put the device in pairing mode");
-        let (b, p3, found) = (b.clone(), p2.clone(), found.clone());
-        background(|| {
-            let paired = run(&["timeout", "4", "bluetoothctl", "devices", "Paired"]).unwrap_or_default();
+                None => { c.remove("night_light"); }
+            }
+            save_conf(&c)?;
+            Value::Null
+        }
+        "sound" => {
+            let sinks = parse_sinks(&run(&["wpctl", "status"]).unwrap_or_default());
+            let vol = run(&["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"]).ok().and_then(|o| o.split_whitespace().nth(1)?.parse::<f64>().ok());
+            json!({ "sinks": sinks.iter().map(|s| json!({ "id": s.id, "name": s.name, "default": s.default })).collect::<Vec<_>>(), "volume": vol.map(|v| (v * 100.0).round()) })
+        }
+        "setSink" => {
+            let id = arg.as_str().unwrap_or_default();
+            if !id.chars().all(|c| c.is_ascii_digit()) { return Err("bad device".into()) }
+            run(&["wpctl", "set-default", id])?;
+            Value::Null
+        }
+        "setVolume" => {
+            let v = arg.as_f64().unwrap_or(50.0).clamp(0.0, 150.0);
+            run(&["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", &format!("{:.2}", v / 100.0)])?;
+            Value::Null
+        }
+        "bluetooth" => {
+            let show = run(&["timeout", "4", "bluetoothctl", "show"]).unwrap_or_default();
+            let connected: Vec<String> = bt_devices("Connected").into_iter().map(|d| d.0).collect();
+            json!({ "present": show.contains("Controller"), "on": show.contains("Powered: yes"),
+                    "devices": bt_devices("Paired").iter().map(|(m, n)| json!({ "mac": m, "name": n, "connected": connected.contains(m) })).collect::<Vec<_>>() })
+        }
+        "btPower" => {
+            run(&["timeout", "4", "bluetoothctl", "power", if arg.as_bool().unwrap_or(false) { "on" } else { "off" }])?;
+            Value::Null
+        }
+        "btConnect" => {
+            let mac = s("mac");
+            if !mac_ok(&mac) { return Err("bad device".into()) }
+            run(&["timeout", "20", "bluetoothctl", if arg["on"].as_bool().unwrap_or(true) { "connect" } else { "disconnect" }, &mac])?;
+            Value::Null
+        }
+        "btScan" => {
+            let paired: Vec<String> = bt_devices("Paired").into_iter().map(|d| d.0).collect();
             let _ = run(&["timeout", "15", "bluetoothctl", "--timeout", "10", "scan", "on"]);
-            run(&["timeout", "4", "bluetoothctl", "devices"]).unwrap_or_default().lines()
-                .filter_map(|l| { let mut it = l.splitn(3, ' '); it.next(); Some((it.next()?.to_string(), it.next()?.to_string())) })
-                .filter(|(mac, name)| !paired.contains(mac.as_str()) && name.replace('-', ":") != *mac)
-                .collect::<Vec<_>>()
-        }, move |news| {
-            b.set_sensitive(true);
-            b.set_label("Look again");
-            p3.note(if news.is_empty() { "Nothing new found. Is it in pairing mode?" } else { "Ran: bluetoothctl --timeout 10 scan on" });
-            for (mac, name) in news {
-                let row = adw::ActionRow::builder().title(glib::markup_escape_text(&name).as_str()).build();
-                let pair = gtk::Button::builder().label("Pair").css_classes(["secondary"]).valign(gtk::Align::Center).build();
-                let p4 = p3.clone();
-                pair.connect_clicked(move |b| {
-                    b.set_sensitive(false);
-                    let b = b.clone();
-                    let mac2 = mac.clone();
-                    p4.run(argv(&["timeout", "40", "sh", "-c", "bluetoothctl pair \"$1\" && bluetoothctl trust \"$1\" && bluetoothctl connect \"$1\"", "pair", &mac2]), move |ok| {
-                        b.set_label(if ok { "Paired" } else { "Try again" });
-                        b.set_sensitive(!ok);
-                    });
-                });
-                row.add_suffix(&pair);
-                found.add(&row);
+            json!(bt_devices("").into_iter().filter(|(m, n)| !paired.contains(m) && n.replace('-', ":") != *m).map(|(m, n)| json!({ "mac": m, "name": n })).collect::<Vec<_>>())
+        }
+        "btPair" => {
+            let mac = arg.as_str().unwrap_or_default();
+            if !mac_ok(mac) { return Err("bad device".into()) }
+            run(&["timeout", "40", "sh", "-c", "bluetoothctl pair \"$1\" && bluetoothctl trust \"$1\" && bluetoothctl connect \"$1\"", "pair", mac])?;
+            Value::Null
+        }
+        "input" => {
+            let c = load_conf();
+            json!({ "sensitivity": c.get("sensitivity").and_then(|v| num(v)).unwrap_or(0.0), "natural": c.get("natural_scroll").is_some_and(|v| v == "true"),
+                    "layout": c.get("kb_layout").cloned().unwrap_or_else(|| "us".into()),
+                    "layouts": layouts().iter().map(|(k, n)| json!({ "id": k, "name": n })).collect::<Vec<_>>() })
+        }
+        "power" => {
+            let bright = run(&["brightnessctl", "-m", "-c", "backlight"]).ok().and_then(|o| o.split(',').nth(3).map(|p| p.trim_end_matches('%').parse::<f64>().ok())).flatten();
+            json!({ "mode": run(&["powerprofilesctl", "get"]).ok().map(|m| m.trim().to_string()), "brightness": bright })
+        }
+        "setPower" => {
+            let m = arg.as_str().unwrap_or_default();
+            if !["performance", "balanced", "power-saver"].contains(&m) { return Err("bad mode".into()) }
+            run(&["powerprofilesctl", "set", m])?;
+            Value::Null
+        }
+        "setBrightness" => {
+            run(&["brightnessctl", "-c", "backlight", "set", &format!("{}%", arg.as_f64().unwrap_or(50.0).clamp(5.0, 100.0).round())])?;
+            Value::Null
+        }
+        "shortcuts" => shortcuts(),
+        "startup" => {
+            let c = load_conf();
+            let on: Vec<String> = c.get("autostart").map(|v| v.split(',').filter(|i| safe(i)).map(String::from).collect()).unwrap_or_default();
+            json!({ "on": on, "apps": apps(None) })
+        }
+        "setStartup" => {
+            let ids: Vec<String> = arg.as_array().map(|v| v.iter().filter_map(|x| x.as_str()).filter(|i| desktop_file(i).is_some()).map(String::from).collect()).unwrap_or_default();
+            let mut c = load_conf();
+            if ids.is_empty() { c.remove("autostart"); } else { c.insert("autostart".into(), ids.join(",")); }
+            save_conf(&c)?;
+            Value::Null
+        }
+        "defaults" => defaults(),
+        "setDefault" => {
+            let id = s("id");
+            if desktop_file(&id).is_none() { return Err("That app isn't installed".into()) }
+            let f = format!("{id}.desktop");
+            match s("kind").as_str() {
+                "browser" => { run(&["xdg-settings", "set", "default-web-browser", &f])?; }
+                "files" => { run(&["xdg-mime", "default", &f, "inode/directory"])?; }
+                _ => return Err("bad kind".into()),
             }
-        });
-    });
-    p
+            defaults()
+        }
+        "decorii" => { torii_web::spawn(&["decorii"]); Value::Null }
+        _ => return Err(format!("unknown call {ch}")),
+    })
 }
 
-fn input_page(conf: &Rc<RefCell<Conf>>) -> Rc<Page> {
-    let p = Page::new();
-    let g = p.group("Mouse and touchpad", "");
-    let speed = gtk::Scale::with_range(gtk::Orientation::Horizontal, -1.0, 1.0, 0.1);
-    speed.set_value(conf.borrow().get("sensitivity").and_then(|v| num(v)).unwrap_or(0.0));
-    speed.set_hexpand(true);
-    speed.set_width_request(240);
-    speed.add_mark(0.0, gtk::PositionType::Bottom, None);
-    let row = adw::ActionRow::builder().title("Pointer speed").build();
-    row.add_suffix(&speed);
-    g.add(&row);
-    let natural = adw::SwitchRow::builder().title("Natural scrolling").subtitle("Content follows your fingers, like a phone")
-        .active(conf.borrow().get("natural_scroll").is_some_and(|v| v == "true")).build();
-    g.add(&natural);
-    let save = {
-        let (p, conf) = (p.clone(), conf.clone());
-        move |k: &str, v: String| {
-            conf.borrow_mut().insert(k.into(), v);
-            match save_conf(&conf.borrow()) {
-                Ok(()) => p.note("Saved in ~/.config/hypr/tunii.lua, then ran: hyprctl reload"),
-                Err(e) => p.note(&format!("Couldn't save: {e}")),
-            }
-        }
-    };
-    // save once the slider rests: every save reloads Hyprland
-    let (s, pending): (_, Rc<RefCell<Option<glib::SourceId>>>) = (save.clone(), Rc::default());
-    speed.connect_change_value(move |_, _, v| {
-        if let Some(id) = pending.borrow_mut().take() { id.remove() }
-        let (s, pend) = (s.clone(), pending.clone());
-        *pending.borrow_mut() = Some(glib::timeout_add_local_once(std::time::Duration::from_millis(300), move || {
-            pend.borrow_mut().take();
-            s("sensitivity", format!("{:.2}", v.clamp(-1.0, 1.0)));
-        }));
-        glib::Propagation::Proceed
-    });
-    natural.connect_active_notify(move |r| save("natural_scroll", r.is_active().to_string()));
-
-    let kg = p.group("Keyboard", "");
-    let all = layouts();
-    let current = conf.borrow().get("kb_layout").cloned().unwrap_or_else(|| {
-        std::fs::read_to_string("/etc/default/keyboard").unwrap_or_default().lines()
-            .find_map(|l| l.strip_prefix("XKBLAYOUT=").map(|v| v.trim_matches('"').to_string())).unwrap_or_else(|| "us".into())
-    });
-    let names: Vec<String> = all.iter().map(|(_, n)| n.clone()).collect();
-    let combo = adw::ComboRow::builder().title("Layout").model(&string_list(&names)).enable_search(true).build();
-    combo.set_selected(all.iter().position(|(k, _)| *k == current).unwrap_or(0) as u32);
-    let (p2, conf2) = (p.clone(), conf.clone());
-    combo.connect_selected_notify(move |r| {
-        let Some((k, _)) = all.get(r.selected() as usize) else { return };
-        conf2.borrow_mut().insert("kb_layout".into(), k.clone());
-        conf2.borrow_mut().insert("kb_variant".into(), String::new());
-        match save_conf(&conf2.borrow()) {
-            Ok(()) => p2.note("Saved in ~/.config/hypr/tunii.lua, then ran: hyprctl reload"),
-            Err(e) => p2.note(&format!("Couldn't save: {e}")),
-        }
-    });
-    kg.add(&combo);
-    p
-}
-
-fn power_page() -> Rc<Page> {
-    let p = Page::new();
-    let g = p.group("Power", "");
-    if let Ok(now) = run(&["powerprofilesctl", "get"]) {
-        let ids = ["power-saver", "balanced", "performance"];
-        let mode = adw::ComboRow::builder().title("Power mode").subtitle("Performance is best for games, Power saver for battery")
-            .model(&gtk::StringList::new(&["Power saver", "Balanced", "Performance"])).build();
-        mode.set_selected(ids.iter().position(|i| *i == now.trim()).unwrap_or(1) as u32);
-        let p2 = p.clone();
-        mode.connect_selected_notify(move |r| p2.run(argv(&["powerprofilesctl", "set", ids[(r.selected() as usize).min(2)]]), |_| {}));
-        g.add(&mode);
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    if args.get(1).map(String::as_str) == Some("--launch") {
+        return launch(args.get(2).map(String::as_str).unwrap_or_default());
     }
-    // brightnessctl -m -c backlight: "intel_backlight,backlight,400,40%,1000"
-    if let Some(pct) = run(&["brightnessctl", "-m", "-c", "backlight"]).ok()
-        .and_then(|s| s.lines().next()?.split(',').nth(3)?.trim_end_matches('%').parse::<f64>().ok())
-    {
-        let b = gtk::Scale::with_range(gtk::Orientation::Horizontal, 5.0, 100.0, 5.0);
-        b.set_value(pct);
-        b.set_hexpand(true);
-        b.set_width_request(240);
-        let row = adw::ActionRow::builder().title("Screen brightness").build();
-        row.add_suffix(&b);
-        g.add(&row);
-        let p2 = p.clone();
-        b.connect_change_value(move |_, _, v| {
-            p2.run(argv(&["brightnessctl", "-c", "backlight", "set", &format!("{}%", v.clamp(5.0, 100.0).round())]), |_| {});
-            glib::Propagation::Proceed
-        });
-    }
-    p
-}
-
-fn look_page() -> Rc<Page> {
-    let p = Page::new();
-    let g = p.group("Appearance", "Apps follow this");
-    let dark = adw::SwitchRow::builder().title("Dark mode").active(adw::StyleManager::default().is_dark()).build();
-    g.add(&dark);
-    let p2 = p.clone();
-    dark.connect_active_notify(move |r| {
-        let scheme = if r.is_active() { "prefer-dark" } else { "default" };
-        let ok = gio::SettingsSchemaSource::default().and_then(|s| s.lookup("org.gnome.desktop.interface", true)).is_some()
-            && gio::Settings::new("org.gnome.desktop.interface").set_string("color-scheme", scheme).is_ok();
-        p2.note(&if ok { format!("Same as: gsettings set org.gnome.desktop.interface color-scheme {scheme}") } else { "Couldn't change it".into() });
-    });
-    let colors = adw::ActionRow::builder().title("Wallpaper and colors").subtitle("Apps, borders, lock screen and terminal take their colors from your wallpaper. Pick one in Decorii").activatable(true).build();
-    colors.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
-    colors.connect_activated(|_| { let _ = std::process::Command::new("decorii").spawn(); });
-    g.add(&colors);
-    p
-}
-
-/// Noctalia-style settings: solid accent pill for the open section, a big icon badge on each page.
-const CSS: &str = r#"
-list.nav > row:selected { background: @accent_bg_color; box-shadow: none; }
-list.nav > row:selected image, list.nav > row:selected label { color: @accent_fg_color; }
-list.nav > row:selected .count { color: alpha(@accent_fg_color, 0.7); }
-.sec-badge { min-width: 52px; min-height: 52px; border-radius: 16px; background: alpha(@accent_bg_color, 0.20); color: @accent_color; }
-.tunii-head { margin: 4px 26px 0 22px; }
-preferencespage > scrolledwindow > viewport > clamp { margin-top: 0; }
-"#;
-
-/// PreferencesPage centers a 600px column; Torii's settings fill the width, aligned with the page title.
-fn widen(w: &gtk::Widget) -> bool {
-    let mut c = w.first_child();
-    while let Some(x) = c {
-        if let Some(cl) = x.downcast_ref::<adw::Clamp>() {
-            cl.set_maximum_size(1400);
-            cl.set_tightening_threshold(1400);
-            cl.set_margin_start(10);
-            cl.set_margin_end(14);
-            return true;
-        }
-        if widen(&x) { return true }
-        c = x.next_sibling();
-    }
-    false
-}
-
-fn main() -> glib::ExitCode {
-    let app = adw::Application::builder().application_id("org.torii.Tunii").build();
-    app.connect_activate(|app| {
-        if let Some(w) = app.active_window() { return w.present() }
-        torii_kit::style(CSS);
-        let sh = torii_kit::Shell::new(app, "Tunii", "settings", "tunii", 1180, 780);
-        let conf = Rc::new(RefCell::new(load_conf()));
-        type Make = Box<dyn Fn() -> Rc<Page>>;
-        let sections: Vec<(&str, &str, &str, &str, Make)> = vec![
-            ("display", "Display", "video-display-symbolic", "Screens, resolution, size and night light", { let (w, c) = (sh.win.clone(), conf.clone()); Box::new(move || display_page(&w, &c)) }),
-            ("sound", "Sound", "audio-volume-high-symbolic", "Where sound plays, and how loud", Box::new(sound_page)),
-            ("bluetooth", "Bluetooth", "bluetooth-symbolic", "Headphones, controllers and speakers", Box::new(bluetooth_page)),
-            ("input", "Mouse and keyboard", "input-mouse-symbolic", "Pointer speed, scrolling and keyboard layout", { let c = conf.clone(); Box::new(move || input_page(&c)) }),
-            ("power", "Power", "battery-symbolic", "Performance or battery, and screen brightness", Box::new(power_page)),
-            ("look", "Appearance", "applications-graphics-symbolic", "Light or dark, and colors from your wallpaper", Box::new(look_page)),
-        ];
-        sh.section("Device");
-        for (i, (id, name, icon, _, _)) in sections.iter().enumerate() {
-            if i == 4 { sh.section("Personal") }
-            sh.nav(id, icon, name, None);
-        }
-        let sections = Rc::new(sections);
-        let sh2 = Rc::downgrade(&sh);
-        // pages are built when opened, so Tunii starts fast and each page shows fresh values
-        sh.connect_nav(move |id| {
-            let (Some(sh), Some((_, name, icon, desc, make))) = (sh2.upgrade(), sections.iter().find(|s| s.0 == id)) else { return };
-            let head = gtk::Box::builder().spacing(16).css_classes(["tunii-head"]).build();
-            let badge = gtk::Box::builder().css_classes(["sec-badge"]).valign(gtk::Align::Center).build();
-            badge.append(&gtk::Image::builder().icon_name(*icon).pixel_size(24).halign(gtk::Align::Center).valign(gtk::Align::Center).hexpand(true).build());
-            badge.set_hexpand(false);
-            head.append(&badge);
-            head.append(&torii_kit::page_head(name, desc, None).0);
-            let col = gtk::Box::builder().orientation(gtk::Orientation::Vertical).build();
-            col.append(&head);
-            let page = make().finish();
-            page.page.set_vexpand(true);
-            widen(page.page.upcast_ref());
-            col.append(&page.page);
-            sh.set_page(id, &col);
-        });
-        let first = std::env::var("TUNII_PAGE").ok().and_then(|p| p.parse::<usize>().ok()).unwrap_or(0);
-        sh.select(["display", "sound", "bluetooth", "input", "power", "look"].get(first).copied().unwrap_or("display"));
-        sh.win.present();
-    });
-    app.run()
+    torii_web::app("org.torii.Tunii", tauri::generate_context!(), dispatch);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn look_settings_become_safe_lua() {
+        let mut c = Conf::new();
+        c.insert("gaps_in".into(), "99".into());
+        c.insert("blur".into(), "false".into());
+        c.insert("blur_size".into(), "8".into());
+        c.insert("active_opacity".into(), "0.9".into());
+        c.insert("shadow".into(), "maybe".into());
+        c.insert("layout".into(), "master\") os.exit(".into());
+        c.insert("cursor_size".into(), "32".into());
+        c.insert("autostart".into(), "org.mozilla.firefox,bad\"id".into());
+        let l = look_lua(&c);
+        assert!(l.contains("gaps_in = 40"), "{l}");
+        assert!(l.contains("blur = { enabled = false, size = 8 }"), "{l}");
+        assert!(l.contains("active_opacity = 0.90"));
+        assert!(!l.contains("shadow") && !l.contains("os.exit") && !l.contains("bad"));
+        assert!(l.contains("XCURSOR_SIZE\", \"32") && l.contains("tunii --launch org.mozilla.firefox"));
+        for p in ["torii", "minimal", "soft", "performance"] {
+            assert!(preset(p).unwrap().iter().all(|(k, _)| LOOK.iter().any(|l| l.0 == *k)));
+        }
+        assert!(set_keys(&[("evil".into(), "1".into())]).is_err());
+    }
 
     #[test]
     fn writes_only_safe_lua() {

@@ -356,7 +356,7 @@ fn dispatch(ch: &str, a: &[Value]) -> Result<Value, String> {
 }
 
 fn main() {
-    torii_web::run("org.torii.Storii", tauri::generate_context!(), dispatch);
+    torii_web::app("org.torii.Storii", tauri::generate_context!(), dispatch);
 }
 
 #[cfg(test)]

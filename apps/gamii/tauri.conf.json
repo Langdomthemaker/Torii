@@ -1,0 +1,41 @@
+{
+  "productName": "Gamii",
+  "version": "0.1.0",
+  "identifier": "org.torii.Gamii",
+  "build": {
+    "frontendDist": "web"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Gamii",
+        "width": 1180,
+        "height": 780,
+        "minWidth": 760,
+        "minHeight": 520,
+        "transparent": true,
+        "decorations": false,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": null,
+      "assetProtocol": {
+        "enable": true,
+        "scope": {
+          "allow": [
+            "$HOME/.local/share/Steam/appcache/librarycache/**",
+            "$HOME/.steam/steam/appcache/librarycache/**",
+            "$HOME/.var/app/com.valvesoftware.Steam/data/Steam/appcache/librarycache/**"
+          ],
+          "requireLiteralLeadingDot": false
+        }
+      }
+    }
+  },
+  "bundle": {
+    "active": false
+  }
+}

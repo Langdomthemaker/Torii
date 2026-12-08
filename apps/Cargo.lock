@@ -942,9 +942,11 @@ dependencies = [
 name = "gamii"
 version = "0.1.0"
 dependencies = [
- "gtk4",
- "libadwaita",
- "torii-kit",
+ "libc",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "torii-web",
 ]
 
 [[package]]
@@ -4019,10 +4021,10 @@ checksum = "e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b"
 name = "tunii"
 version = "0.1.0"
 dependencies = [
- "gtk4",
- "libadwaita",
  "serde_json",
- "torii-kit",
+ "tauri",
+ "tauri-build",
+ "torii-web",
 ]
 
 [[package]]

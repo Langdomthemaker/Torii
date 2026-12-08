@@ -1,7 +1,5 @@
 //! The shared shell of the Torii apps (Tauri). An app gives its id, its generated context and one handler:
-//!
-//!     torii_web::app("org.torii.Storii", tauri::generate_context!(), dispatch);
-//!
+//! `torii_web::app("org.torii.Storii", tauri::generate_context!(), dispatch)`.
 //! The page talks to the handler with `torii.call(channel, ...args)` (web/kit.js). Built in, before the handler:
 //!   accent  the wallpaper's accent that Decorii wrote (also pushed as the "accent" event when it changes)
 //!   win     min | max | close
