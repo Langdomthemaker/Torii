@@ -508,7 +508,7 @@ fn wifi_page(ui: &Rc<Ui>) -> gtk::Widget {
                         *chosen.borrow_mut() = Some(n.clone());
                         pw.set_text("");
                         if n.secure {
-                            pw.set_title(&format!("Password for {}", n.ssid));
+                            pw.set_title(&format!("Password for {}", glib::markup_escape_text(&n.ssid)));
                             pw_group.set_visible(true);
                             pw.grab_focus();
                         } else {

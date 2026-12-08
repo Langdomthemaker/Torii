@@ -1,4 +1,4 @@
-# EZCMD command book.  One entry per line, fields separated by @@
+# Termii command book.  One entry per line, fields separated by @@
 # level@@category@@command@@what it does@@picture it (memory trick)@@safe try-it (or - if best done live)
 # level: 1 = starter, 2 = builder, 3 = power move
 1@@Look around@@pwd@@Print Working Directory: tells you which folder you're standing in.@@The red "YOU ARE HERE" dot on a mall map.@@pwd
@@ -8,11 +8,11 @@
 1@@Look around@@cd ..@@Go up one folder.@@One step back out of the room into the hallway.@@cd /usr/share && pwd && cd .. && pwd
 1@@Look around@@cd ~@@Jump straight back to your home folder from anywhere.@@The "go home" button on a game map.@@cd ~ && pwd
 2@@Look around@@tree -L 1 <folder>@@Draw a folder as a branching tree (1 level deep).@@A family tree, but for files.@@tree -L 1 /usr
-1@@Files@@mkdir <name>@@Make a new folder.@@Unfolding a fresh cardboard box and writing a label on it.@@mkdir -p /tmp/ezcmd-lab && ls -d /tmp/ezcmd-lab
-1@@Files@@touch <file>@@Create a new empty file.@@Slapping a blank sticky note on the desk.@@mkdir -p /tmp/ezcmd-lab && touch /tmp/ezcmd-lab/note.txt && ls /tmp/ezcmd-lab
-1@@Files@@cp <from> <to>@@Copy a file. The original stays put.@@A photocopier: you keep the paper AND get a twin.@@mkdir -p /tmp/ezcmd-lab && touch /tmp/ezcmd-lab/a && cp /tmp/ezcmd-lab/a /tmp/ezcmd-lab/b && ls /tmp/ezcmd-lab
-1@@Files@@mv <from> <to>@@Move a file, or rename it (same command, two jobs).@@Carrying a box to another room, or just slapping a new label on it.@@mkdir -p /tmp/ezcmd-lab && touch /tmp/ezcmd-lab/old && mv /tmp/ezcmd-lab/old /tmp/ezcmd-lab/new && ls /tmp/ezcmd-lab
-1@@Files@@rm <file>@@Delete a file FOR REAL. No trash can, no undo.@@A paper shredder. Powerful, so aim before you press.@@mkdir -p /tmp/ezcmd-lab && touch /tmp/ezcmd-lab/trash && rm /tmp/ezcmd-lab/trash && echo "gone forever"
+1@@Files@@mkdir <name>@@Make a new folder.@@Unfolding a fresh cardboard box and writing a label on it.@@mkdir -p /tmp/termii-lab && ls -d /tmp/termii-lab
+1@@Files@@touch <file>@@Create a new empty file.@@Slapping a blank sticky note on the desk.@@mkdir -p /tmp/termii-lab && touch /tmp/termii-lab/note.txt && ls /tmp/termii-lab
+1@@Files@@cp <from> <to>@@Copy a file. The original stays put.@@A photocopier: you keep the paper AND get a twin.@@mkdir -p /tmp/termii-lab && touch /tmp/termii-lab/a && cp /tmp/termii-lab/a /tmp/termii-lab/b && ls /tmp/termii-lab
+1@@Files@@mv <from> <to>@@Move a file, or rename it (same command, two jobs).@@Carrying a box to another room, or just slapping a new label on it.@@mkdir -p /tmp/termii-lab && touch /tmp/termii-lab/old && mv /tmp/termii-lab/old /tmp/termii-lab/new && ls /tmp/termii-lab
+1@@Files@@rm <file>@@Delete a file FOR REAL. No trash can, no undo.@@A paper shredder. Powerful, so aim before you press.@@mkdir -p /tmp/termii-lab && touch /tmp/termii-lab/trash && rm /tmp/termii-lab/trash && echo "gone forever"
 1@@Files@@cat <file>@@Print a whole file on screen.@@Lifting the lid off a box so you can read what's inside.@@cat /etc/os-release
 1@@Files@@head -n 5 <file>@@Show just the first few lines of a file.@@Peeking at the top card of the deck.@@head -n 5 /etc/os-release
 1@@Files@@less <file>@@Read a long file one page at a time. Press q to quit.@@Unrolling a scroll slowly. Space = next page, q = roll it back up.@@-
@@ -27,7 +27,7 @@
 1@@Power moves@@Tab key@@Start typing a name, press Tab, and the terminal finishes it.@@A cheat code: half a word in, the computer completes your sentence.@@-
 1@@Power moves@@Up arrow@@Bring back the last command you typed.@@The rewind button on a tape.@@-
 1@@Power moves@@history@@List the commands you've run before.@@A replay tape of everything you did.@@-
-2@@Power moves@@chmod +x <file>@@Make a file allowed to run as a program.@@Handing a file a permission slip to run.@@mkdir -p /tmp/ezcmd-lab && touch /tmp/ezcmd-lab/run.sh && chmod +x /tmp/ezcmd-lab/run.sh && ls -l /tmp/ezcmd-lab/run.sh
+2@@Power moves@@chmod +x <file>@@Make a file allowed to run as a program.@@Handing a file a permission slip to run.@@mkdir -p /tmp/termii-lab && touch /tmp/termii-lab/run.sh && chmod +x /tmp/termii-lab/run.sh && ls -l /tmp/termii-lab/run.sh
 2@@Power moves@@ls -l@@The long list: the first letters show who may read, write or run each file.@@Reading the lock-and-key labels on every door in a hallway.@@ls -l /etc/os-release
 1@@Your computer@@whoami@@Prints the name of the account you're using.@@Looking in the mirror.@@whoami
 1@@Your computer@@fastfetch@@A pretty summary card of your system (OS, CPU, RAM, GPU...).@@Your PC as a trading card with all its stats.@@fastfetch
@@ -51,7 +51,7 @@
 1@@Torii@@torii-drivers@@Scan your CPU + graphics and set up any driver that is missing (like NVIDIA for games).@@A mechanic popping the hood: "ah, this engine needs that part" and fitting it.@@torii-drivers --status
 2@@Torii@@sudo snapper list@@See your time machine: every snapshot Torii saved before installs and updates.@@A photo album of your PC, one picture before every change.@@-
 2@@Torii@@Time machine (boot menu)@@Something broke? Restart, open "Time machine" in the boot menu, pick a time before it broke. Your files in /home stay safe.@@A save point in a game: load it and you are back before the boss fight went wrong.@@-
-1@@Torii@@ezcmd@@This! Your "I forgot the command" button.@@Your cheat-sheet scientist, always one click away.@@ezcmd --stats
+1@@Torii@@termii@@This! Your "I forgot the command" button.@@Your cheat-sheet scientist, always one click away.@@termii --stats
 2@@Gaming@@gamemoderun %command%@@Steam launch option: tells the PC to prioritize the game.@@A turbo button for one game.@@-
 2@@Gaming@@mangohud %command%@@Steam launch option: shows FPS and temps on screen.@@A speedometer glued to the corner of your screen.@@-
 1@@Gaming@@torii-drivers@@Can this PC play Fortnite? Checks Secure Boot, TPM and the rest, and says exactly what to switch on if something's missing.@@A bouncer with a checklist: shows you which box isn't ticked yet.@@-

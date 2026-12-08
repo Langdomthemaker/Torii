@@ -1,0 +1,16 @@
+#!/bin/sh
+# termii: the app when there's a screen and no arguments; the terminal version otherwise.
+#   termii            open the Termii app (terminal version if there's no desktop)
+#   termii <word>     look up a command right in the terminal, e.g.  termii copy
+#   termii --cli      browse in the terminal instead of the app
+if [ "${1:-}" = --welcome ]; then   # first login only (Hyprland autostart)
+  m="${XDG_STATE_HOME:-$HOME/.local/state}/torii/welcomed"
+  [ -e "$m" ] && exit 0
+  mkdir -p "${m%/*}" && touch "$m"
+  exec /usr/lib/torii/termii-app
+fi
+if [ "${1:-}" = --cli ]; then shift; exec /usr/share/torii/termii/termii-cli "$@"; fi
+if [ $# -eq 0 ] && [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]; then
+  exec /usr/lib/torii/termii-app
+fi
+exec /usr/share/torii/termii/termii-cli "$@"

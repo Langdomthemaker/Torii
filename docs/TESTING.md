@@ -12,8 +12,8 @@
 - [x] UEFI boot (OVMF, Limine era) reaches the live desktop
 - [ ] "safe graphics" and "load into RAM" entries work
 - [x] Live user lands on the desktop without a login prompt (needed `user-setup` + `nox11autologin`)
-- [ ] Live session: stock Hyprland, no red config-error bar; Super+F1 opens EZCMD; tapping Super opens rofi, Super+Q does not
-  (2026-12-06: `hyprctl configerrors` empty; lid + Print binds registered; EZCMD autostarts)
+- [ ] Live session: stock Hyprland, no red config-error bar; Super+F1 opens Termii; tapping Super opens rofi, Super+Q does not
+  (2026-12-06: `hyprctl configerrors` empty; lid + Print binds registered; Termii autostarts)
 - [x] Decorii (was Prism) in the live session: `--restore` (still + mpvpaper on the background layer), game mode stops the
   video for a `steam_app_*` window and resumes after it closes, `--stop`, 4 parallel restores = 1 renderer (2026-12-06)
 - [x] Dolphin, grim, slurp, wl-copy present; `/etc/xdg/menus/applications.menu` exists (2026-12-06)

@@ -150,7 +150,7 @@ impl Page {
     }
 
     fn group(&self, title: &str, desc: &str) -> adw::PreferencesGroup {
-        let g = adw::PreferencesGroup::builder().title(title).build();
+        let g = adw::PreferencesGroup::builder().title(glib::markup_escape_text(title).as_str()).build(); // screen names come from the monitor
         if !desc.is_empty() { g.set_description(Some(desc)) }
         self.page.add(&g);
         g

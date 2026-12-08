@@ -60,7 +60,7 @@ fi
 sed -i 's/^Name=Install Debian/Name=Install Torii/; s/^Comment=.*/Comment=Put Torii on this computer/; s|^Exec=.*|Exec=torii-install|' \
   /usr/share/applications/calamares-install-debian.desktop 2>/dev/null || true
 
-# --- shell extras (EZCMD greeting, friendly typo handler) for every interactive bash ---
+# --- shell extras (Termii greeting, friendly typo handler) for every interactive bash ---
 grep -q torii/bashrc.sh /etc/bash.bashrc || \
   echo '[ -r /usr/share/torii/bashrc.sh ] && . /usr/share/torii/bashrc.sh' >> /etc/bash.bashrc
 

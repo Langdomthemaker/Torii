@@ -193,7 +193,7 @@ fn copy_row(title: &str, cmd: &str) -> adw::ActionRow {
 fn game_row(g: &Game, proton: Option<&String>) -> adw::ExpanderRow {
     let runs = proton.map_or("Steam's default Proton".to_string(), |p| proton_name(p));
     let row = adw::ExpanderRow::builder().title(glib::markup_escape_text(&g.name).as_str())
-        .subtitle(format!("{runs} · {}", gb(g.bytes))).build();
+        .subtitle(glib::markup_escape_text(&format!("{runs} · {}", gb(g.bytes))).as_str()).build();
     let how = text("In Steam: right-click the game, Properties, then paste into Launch options", "fine");
     how.set_margin_start(16);
     how.set_margin_end(16);

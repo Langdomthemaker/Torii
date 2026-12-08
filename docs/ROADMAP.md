@@ -16,7 +16,7 @@
 
 ## Done in v0.1 testing
 Secure Boot chain (shim + systemd-boot, USB + installed), lockdown/IOMMU for Fortnite, btrfs + snapper time machine, gaming + safe kernel, torii-update, torii-drivers,
-NVIDIA 620 preinstalled (removed on non-NVIDIA installs), EZCMD as a GTK4 app, stock Hyprland (Lua),
+NVIDIA 620 preinstalled (removed on non-NVIDIA installs), Termii as a GTK4 app, stock Hyprland (Lua),
 noatime + zstd compression on btrfs, encrypted DNS, no telemetry, sysctl/kernel hardening, rofi 2.x,
 brightnessctl/playerctl.
 

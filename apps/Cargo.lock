@@ -65,15 +65,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 
 [[package]]
-name = "ezcmd"
-version = "0.2.0"
-dependencies = [
- "gtk4",
- "libadwaita",
- "torii-kit",
-]
-
-[[package]]
 name = "field-offset"
 version = "0.3.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -690,6 +681,15 @@ name = "target-lexicon"
 version = "0.13.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "adb6935a6f5c20170eeceb1a3835a49e12e19d792f6dd344ccc76a985ca5a6ca"
+
+[[package]]
+name = "termii"
+version = "0.2.0"
+dependencies = [
+ "gtk4",
+ "libadwaita",
+ "torii-kit",
+]
 
 [[package]]
 name = "toml"

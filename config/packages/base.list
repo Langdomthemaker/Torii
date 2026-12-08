@@ -9,15 +9,15 @@ zstd                      # initramfs compressed with zstd: unpacks much faster 
 sudo                      # admin powers for the main user
 locales                   # language settings
 
-# --- shell (what EZCMD teaches) ---
+# --- shell (what Termii teaches) ---
 bash-completion           # Tab-completion
 nano                      # beginner text editor
 less                      # page through long output
 man-db                    # `man <command>` manuals
-fzf                       # EZCMD's searchable menu (it falls back to numbers without it)
+fzf                       # Termii's searchable menu (it falls back to numbers without it)
 curl                      # download things from the terminal
 htop                      # live task manager in the terminal
-fastfetch?                # system info card (EZCMD has a lesson on it)
+fastfetch?                # system info card (Termii has a lesson on it)
 
 # --- network, sound, bluetooth ---
 network-manager           # WiFi/ethernet; `nmcli` and `nmtui` to connect

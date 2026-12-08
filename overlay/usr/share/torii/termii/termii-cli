@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# ezcmd - Torii's "I forgot the command" button.
-#   ezcmd            browse + try commands (arrow keys / type to search, Enter to open)
-#   ezcmd <word>     look up a command, e.g.  ezcmd copy   or   ezcmd ls
-#   ezcmd list       one-line cheat sheet of everything
-#   ezcmd --stats    your rank and progress
+# termii - Torii's "I forgot the command" button.
+#   termii            browse + try commands (arrow keys / type to search, Enter to open)
+#   termii <word>     look up a command, e.g.  termii copy   or   termii ls
+#   termii list       one-line cheat sheet of everything
+#   termii --stats    your rank and progress
 set -uo pipefail
 
 SHARE="${TORII_SHARE:-/usr/share/torii}"
-DATA="$SHARE/ezcmd/commands.dat"
-PRAISE="$SHARE/ezcmd/praise.txt"
+DATA="$SHARE/termii/commands.dat"
+PRAISE="$SHARE/termii/praise.txt"
 STATE="${XDG_DATA_HOME:-$HOME/.local/share}/torii"
-TRIED="$STATE/ezcmd-tried"
+TRIED="$STATE/termii-tried"
 mkdir -p "$STATE"; touch "$TRIED"
 
 if [ -t 1 ]; then
@@ -80,7 +80,7 @@ menu() {   # prints the chosen entry number (or nothing)
   list="$(entries | awk -F'@@' -v t="$TAB" '{printf "%d%s%-9s %-28s %s\n", NR, t, "["$2"]", $3, $4}')"
   if command -v fzf >/dev/null; then
     fzf --ansi --delimiter="$TAB" --with-nth=2 --reverse --height=100% \
-        --header="EZCMD  -  type to search, Enter to open, Esc to leave   |   $(stats)" \
+        --header="Termii  -  type to search, Enter to open, Esc to leave   |   $(stats)" \
         --preview="'$0' --card {1}" --preview-window=right,55%,wrap <<<"$list" | cut -f1
   else
     local PS3="  Pick a number (or Ctrl+D to leave): " item arr=()
@@ -102,7 +102,7 @@ case "${1:-}" in
   *)       # lookup
     q="$*"; hits="$(entries | grep -i -F -- "$q" || true)"
     if [ -z "$hits" ]; then
-      printf '%sNothing for "%s" yet.%s Try a simpler word, or run ezcmd on its own to browse.\n' "$Y" "$q" "$Z"
+      printf '%sNothing for "%s" yet.%s Try a simpler word, or run termii on its own to browse.\n' "$Y" "$q" "$Z"
       exit 1
     fi
     head -n 3 <<<"$hits" | while IFS= read -r l; do card "$l"; done
@@ -111,7 +111,7 @@ esac
 
 # ---- interactive loop ----
 clear
-printf '%s  EZCMD%s  -  forgot a command? Totally normal. Every genius looks things up.\n  ' "$P" "$Z"; stats
+printf '%s  Termii%s  -  forgot a command? Totally normal. Every genius looks things up.\n  ' "$P" "$Z"; stats
 sleep 1
 while true; do
   n="$(menu)"; [ -n "${n:-}" ] || break

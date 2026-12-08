@@ -435,11 +435,11 @@ hl.config({
     render = { direct_scanout = 2 },  -- 2 = let fullscreen games skip compositing automatically
 })
 
--- First login: EZCMD opens once as a welcome (like CachyOS Hello)
-hl.on("hyprland.start", function() hl.exec_cmd("ezcmd --welcome") end)
+-- First login: Termii opens once as a welcome (like CachyOS Hello)
+hl.on("hyprland.start", function() hl.exec_cmd("termii --welcome") end)
 
--- EZCMD: the "I forgot the command" app
-hl.bind(mainMod .. " + F1", hl.dsp.exec_cmd("ezcmd"))
+-- Termii: the "I forgot the command" app
+hl.bind(mainMod .. " + F1", hl.dsp.exec_cmd("termii"))
 
 
 -- Torii: Tunii (the settings app) saves your choices in tunii.lua; they go last so they win.

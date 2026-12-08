@@ -1,8 +1,8 @@
-//! EZCMD: Torii's "I forgot the command" app.
+//! Termii: Torii's "I forgot the command" app.
 //!
 //! Browse commands by topic, search, copy, run the safe example right here, rank up.
 //! "Make it yours" teaches ricing: backups, wallpaper, the Hyprland config, dotfiles.
-//! Shares data + progress with the terminal version (`ezcmd --cli`).
+//! Shares data + progress with the terminal version (`termii --cli`).
 //! GTK4 + libadwaita, limited to what Debian 13 ships (GTK 4.18, libadwaita 1.7).
 
 use adw::prelude::*;
@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 const RICE: &str = "Make it yours";
-/// Ezcmd's own pieces; the shared Torii look comes from torii-kit.
+/// Termii's own pieces; the shared Torii look comes from torii-kit.
 const CSS: &str = r#"
 .cmd { font-family: monospace; font-size: 15px; font-weight: 600; }
 .levelpill { font-size: 12px; padding: 2px 8px; border-radius: 6px; font-weight: 500;
@@ -49,7 +49,7 @@ fn state_dir() -> PathBuf {
     glib::user_data_dir().join("torii")
 }
 fn tried_file() -> PathBuf {
-    state_dir().join("ezcmd-tried")
+    state_dir().join("termii-tried")
 }
 fn hypr() -> PathBuf {
     home().join(".config/hypr")
@@ -115,7 +115,7 @@ fn cat_icon(name: &str) -> &'static str {
 }
 
 fn praise() -> String {
-    let lines: Vec<String> = std::fs::read_to_string(share().join("ezcmd/praise.txt"))
+    let lines: Vec<String> = std::fs::read_to_string(share().join("termii/praise.txt"))
         .map(|t| t.lines().filter(|l| !l.trim().is_empty()).map(String::from).collect())
         .unwrap_or_default();
     if lines.is_empty() {
@@ -178,7 +178,7 @@ struct Ui {
 type App = Rc<RefCell<Option<Rc<Ui>>>>;
 
 fn main() -> glib::ExitCode {
-    let app = adw::Application::builder().application_id("org.torii.Ezcmd").build();
+    let app = adw::Application::builder().application_id("org.torii.Termii").build();
     let holder: App = Rc::new(RefCell::new(None));
     app.connect_activate(move |app| {
         if let Some(ui) = holder.borrow().as_ref() {
@@ -193,7 +193,7 @@ fn main() -> glib::ExitCode {
 
 fn build(app: &adw::Application) -> Rc<Ui> {
     torii_kit::style(CSS);
-    let entries = parse_entries(&std::fs::read_to_string(share().join("ezcmd/commands.dat")).unwrap_or_default());
+    let entries = parse_entries(&std::fs::read_to_string(share().join("termii/commands.dat")).unwrap_or_default());
     let mut cats: Vec<String> = Vec::new();
     for e in &entries {
         if !cats.contains(&e.cat) {
@@ -201,14 +201,14 @@ fn build(app: &adw::Application) -> Rc<Ui> {
         }
     }
 
-    let win = adw::ApplicationWindow::builder().application(app).title("EZCMD").default_width(1000).default_height(680).build();
+    let win = adw::ApplicationWindow::builder().application(app).title("Termii").default_width(1000).default_height(680).build();
     let toasts = adw::ToastOverlay::new();
     let split = adw::NavigationSplitView::builder().min_sidebar_width(230.0).max_sidebar_width(280.0).build();
 
     // --- sidebar: search, topics, rank card ---
     let side_tv = adw::ToolbarView::new();
     let side_hb = adw::HeaderBar::new();
-    side_hb.set_title_widget(Some(&adw::WindowTitle::new("EZCMD", "forgot a command? normal.")));
+    side_hb.set_title_widget(Some(&adw::WindowTitle::new("Termii", "forgot a command? normal.")));
     side_tv.add_top_bar(&side_hb);
     let side = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(8).margin_start(8).margin_end(8).margin_top(4).build();
     let search = gtk::SearchEntry::builder().placeholder_text("Search: copy, wifi, update...").build();
@@ -236,7 +236,7 @@ fn build(app: &adw::Application) -> Rc<Ui> {
     rank_card.append(&inner);
     side.append(&rank_card);
     side_tv.set_content(Some(&side));
-    split.set_sidebar(Some(&adw::NavigationPage::new(&side_tv, "EZCMD")));
+    split.set_sidebar(Some(&adw::NavigationPage::new(&side_tv, "Termii")));
 
     // --- content: title, drivers banner, scrolling cards ---
     let tv = adw::ToolbarView::new();

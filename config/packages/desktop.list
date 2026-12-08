@@ -9,8 +9,8 @@ xdg-desktop-portal-hyprland  # screen sharing, screenshots for apps
 xdg-desktop-portal-gtk       # file pickers for Flatpak/Electron apps (Hyprland's portal has none)
 appstream                    # Storii: Debian's app catalog (names, icons, descriptions)
 flatpak                      # Storii: apps Debian doesn't have (Discord, Spotify, Heroic...) from Flathub
-libgtk-4-1                   # EZCMD app (Rust; GTK4 is already pulled in by other packages)
-libadwaita-1-0               # EZCMD app look (libadwaita, also already present)
+libgtk-4-1                   # all Torii apps (Rust + GTK4; also pulled in by other packages)
+libadwaita-1-0               # all Torii apps: the shared look
 brightnessctl                # laptop brightness keys (stock Hyprland binds them)
 playerctl                    # media keys: play/pause/next (stock Hyprland binds them)
 swaybg                       # wallpaper (tiny, works on any Wayland WM)
@@ -23,7 +23,7 @@ grim                         # screenshots (Print / Shift+Print)
 slurp                        # screenshots: drag to pick an area
 wl-clipboard                 # copy/paste from the terminal (wl-copy); screenshots go to the clipboard
 # rofi 2.x (app launcher, tap Super) is compiled by the build (Debian's is X11-only); its libraries:
-libcairo2
+libcairo2                    # libcairo2..libxkbcommon0: what our own rofi 2.x build links to
 libgdk-pixbuf-2.0-0
 libpango-1.0-0
 libpangocairo-1.0-0
@@ -32,6 +32,6 @@ libwayland-cursor0
 libxkbcommon0
 lxpolkit?                    # password pop-up when apps need admin (the installer needs it)
 fonts-noto-core              # readable font
-fonts-noto-color-emoji       # emoji instead of empty boxes (EZCMD tips, chats, websites)
+fonts-noto-color-emoji       # emoji instead of empty boxes (Termii tips, chats, websites)
 librsvg2-common              # GTK/rofi can read SVG icons (GTK only Recommends it, so it was missing: broken icons)
 firefox-esr                  # web browser

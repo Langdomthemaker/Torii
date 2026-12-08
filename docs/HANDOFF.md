@@ -21,7 +21,7 @@ Read this first in a new session, then `docs/ROADMAP.md` and `docs/TESTING.md`.
 - Desktop: stock Hyprland 0.55 Lua + Torii block; rofi 2.1.2 compiled in the build (glass theme, tap Super,
   spring/popin layer animations); hyprlock themed; brightnessctl/playerctl; hyprland-guiutils (committed,
   not in a build yet).
-- EZCMD rewritten in Rust (`apps/ezcmd`, gtk4-rs 0.10 + libadwaita 0.8, Debian rustc 1.85). 4 tests pass.
+- Termii rewritten in Rust (`apps/termii`, gtk4-rs 0.10 + libadwaita 0.8, Debian rustc 1.85). 4 tests pass.
   54 MB RAM vs 80 MB (Python), 0.5 MB binary. NOT yet wired into the build (see Next).
 
 ## Verified 2026-12-06: installed system under Secure Boot (OVMF + Microsoft keys)
@@ -70,11 +70,11 @@ User asked for "storii, decorii and what else to help him learn" -> picked all f
 one theme, very lightweight, newbie-easy. All in `apps/` (workspace), installed by build-iso.sh step 0.
 - `apps/kit` (torii-kit): the shared unslop CSS (light + dark ink ramp, slate accent), label/text/page/
   keycaps/dot helpers, `run()` (no shell) and `background()` (off the UI thread). Every app uses it, incl.
-  EZCMD, Storii, Decorii, Setup.
+  Termii, Storii, Decorii, Setup.
 - Mendii (fix-it): internet, sound, disk, half-done dpkg, failed units, Bluetooth; Fix buttons; details show
   the exact commands. Memorii (time machine): snapper copies with "Before installing X" headlines (dpkg status
   diff of pre/post), "Go back to this" = pkexec torii-timemachine N (bootctl set-oneshot) + reboot; snapper
-  config now ALLOW_GROUPS=sudo + SYNC_ACL so it lists without a password. Gamii (game doctor): driver incl.
+  reads /.snapshots directly (root:sudo 750, set by torii-boot-install); snapper itself stays root-only. Gamii (game doctor): driver incl.
   NVIDIA-blocked-by-Secure-Boot, 32-bit Vulkan, GameMode, MangoHud; Steam games + Proton from VDF files;
   launch-option Copy buttons; PROTON_LOG error lines. Tunii (settings): display (15 s revert), sound, Bluetooth,
   pointer/scroll/layout, power mode, brightness, dark mode; writes ~/.config/hypr/tunii.conf -> tunii.lua
@@ -88,10 +88,10 @@ one theme, very lightweight, newbie-easy. All in `apps/` (workspace), installed 
   a real Steam library. See TESTING.md 3c. Night light needs `hyprsunset` (not added: ask first).
 
 ## Next, in order
-1. ~~Wire Rust EZCMD into the build~~ DONE (f048053): podman-build installs cargo/rustc/gtk/adw dev
+1. ~~Wire Rust Termii into the build~~ DONE (f048053): podman-build installs cargo/rustc/gtk/adw dev
    packages, build-iso.sh step 0 runs `cargo build --release --locked` (cache in `cache/cargo*`), installs
-   `/usr/lib/torii/ezcmd-app`; Python app deleted; desktop.list uses libgtk-4-1 + libadwaita-1-0.
-2. ~~EZCMD dotfiles lesson~~ DONE as lesson + link (16e97e2): cards "What are dotfiles?", "Borrow someone
+   `/usr/lib/torii/termii-app`; Python app deleted; desktop.list uses libgtk-4-1 + libadwaita-1-0.
+2. ~~Termii dotfiles lesson~~ DONE as lesson + link (16e97e2): cards "What are dotfiles?", "Borrow someone
    else's setup", "Showcase · Iridium Shell" (credit Sarods2D, MIT, links to
    github.com/sarodscommits/IridumShell-IridiumDots). User chose LINK ONLY for now (2026-12-06): the
    one-click port is bigger than planned. Findings for later: Iridium also needs its own hyprland.lua +
@@ -105,7 +105,7 @@ one theme, very lightweight, newbie-easy. All in `apps/` (workspace), installed 
    hwdec auto-safe, `-p` auto-pause. Settings: video sound, pause during games, fill/fit
    (`~/.config/prism/settings`, key=value). `prism --restore` runs at login (does nothing if Prism was never
    used, so a hand-edited swaybg line survives); `--stop`; `--gamewatch` = game mode on Hyprland's socket2
-   (kills mpvpaper while a game is on a visible workspace, back 4 s after). EZCMD wallpaper card opens Prism.
+   (kills mpvpaper while a game is on a visible workspace, back 4 s after). Termii wallpaper card opens Prism.
    libmpv2 + ffmpeg added (approved). UI checked headless (Broadway + headless chromium).
    LATER: Steam Workshop (lib/steam_ugc.py), MotionBGs/MoeWalls sources, span, linux-wallpaperengine.
 4. ~~Storii~~ v1 DONE (60027e7 + 8d2a8c6): `apps/storii`. Packages (approved): appstream, flatpak,
@@ -123,7 +123,7 @@ one theme, very lightweight, newbie-easy. All in `apps/` (workspace), installed 
    Lua parses; NOT tested on a real lid. Still open: flat mouse accel for mice (needs device names),
    hotplug test, NVIDIA laptop HDMI-on-dGPU (AQ_DRM_DEVICES) on real hardware.
 6. ~~Sinch~~ DONE on demand (86b6ee1): `torii-sinch-setup [--check]` installs python3 python3-cryptography
-   clang lld llvm libvulkan-dev libsdl2-2.0-0 libpulse0 (~650 MB on bare trixie); EZCMD Gaming entry.
+   clang lld llvm libvulkan-dev libsdl2-2.0-0 libpulse0 (~650 MB on bare trixie); Termii Gaming entry.
 7. Daily-driver gaps (cdd2c91): user picked Dolphin (+94 MB; `/etc/xdg/menus/applications.menu` so Open
    With isn't empty off-Plasma) and "whatever screenshotter" -> grim + slurp + wl-clipboard (Print = area to
    clipboard, Shift+Print = full screen to ~/Pictures/Screenshots). NOT chosen: notifications (mako),
@@ -137,7 +137,7 @@ one theme, very lightweight, newbie-easy. All in `apps/` (workspace), installed 
    every password failed (no cracklib list -> `dictcheck=0`), sidebar unreadable (3.3 renamed the style
    keys), `@@ROOT@@` -> `${ROOT}` (3.3), squashfs-tools missing (unpackfs; approved, live-only + removed
    after install), packages.conf removed 5 packages the ISO never had (apt exit 100; build now checks).
-   Slideshow keys fixed (Super+Q terminal, Super+F1 EZCMD). Strong-password check left ON (pwquality,
+   Slideshow keys fixed (Super+Q terminal, Super+F1 Termii). Strong-password check left ON (pwquality,
    >= 6 chars, not too simple).
    VM driving: `~/.cache/torii-vm/cal/run.sh fresh|disk`. The emulated VM's key repeat garbles typing:
    first run `hyprctl eval 'hl.config({ input = { repeat_delay = 30000 } })'` in the VM, or serve a

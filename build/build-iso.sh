@@ -80,7 +80,7 @@ tar -xzf "$MPVP_TAR" -C "$WORK"
 log "Building Torii apps"
 ( cd "$ROOT/apps" && CARGO_HOME="$ROOT/cache/cargo" CARGO_TARGET_DIR="$ROOT/cache/cargo-target" \
   cargo build --release --locked ) || die "Torii apps build failed"
-install -Dm755 "$ROOT/cache/cargo-target/release/ezcmd" "$WORK/apps-root/usr/lib/torii/ezcmd-app"
+install -Dm755 "$ROOT/cache/cargo-target/release/termii" "$WORK/apps-root/usr/lib/torii/termii-app"
 install -Dm755 "$ROOT/cache/cargo-target/release/decorii" "$WORK/apps-root/usr/local/bin/decorii"
 install -Dm755 "$ROOT/cache/cargo-target/release/storii" "$WORK/apps-root/usr/local/bin/storii"
 install -Dm755 "$ROOT/cache/cargo-target/release/torii-setup" "$WORK/apps-root/usr/local/bin/torii-setup"

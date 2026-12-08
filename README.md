@@ -38,9 +38,9 @@ test use the `OVMF_CODE_4M.secboot.fd` + `OVMF_VARS_4M.ms.fd` pair from Debian's
 
 | Command | What it does |
 |---|---|
-| `ezcmd` | The app (GTK4/libadwaita, `Super+F1` or the app launcher): every command in plain English with a memory trick, a safe "Try it" button, ranks, and a **Make it yours** ricing guide (backup/restore, wallpaper, config). `ezcmd <word>` / `ezcmd --cli` = terminal version. |
+| `termii` | The app (GTK4/libadwaita, `Super+F1` or the app launcher): every command in plain English with a memory trick, a safe "Try it" button, ranks, and a **Make it yours** ricing guide (backup/restore, wallpaper, config). `termii <word>` / `termii --cli` = terminal version. |
 | `torii-update` | Snapshot, then update everything (apps, system, drivers, safe kernel), tidy up, refresh the boot menu. |
-| `torii-drivers` | Detects CPU + GPUs from `/sys`, sets up NVIDIA (NVIDIA's repo for RTX 20+, Debian 550 for GTX 900/1000), finishes the NVIDIA Secure Boot key, and checks **Fortnite-readiness** with a plain fix per missing item. EZCMD shows a banner when something's missing. |
+| `torii-drivers` | Detects CPU + GPUs from `/sys`, sets up NVIDIA (NVIDIA's repo for RTX 20+, Debian 550 for GTX 900/1000), finishes the NVIDIA Secure Boot key, and checks **Fortnite-readiness** with a plain fix per missing item. Termii shows a banner when something's missing. |
 | `torii-dns` | Encrypted DNS status; `torii-dns off` / `on` for hotel/airport Wi-Fi login pages. |
 
 Behind the scenes: `torii-boot-install` (installer: boot chain, snapper, NVIDIA key), `torii-boot-sync`
@@ -75,7 +75,7 @@ None of it touches the GPU path or the scheduler. The build fails if any system 
 Stock Hyprland 0.55 config (Lua) from trixie-backports, so every tutorial matches while he learns to rice.
 Torii only adds a clearly marked block at the bottom: wallpaper, polkit agent, idle lock, game tearing
 rule, shader cache sizes, highest refresh rate, VRR + direct scanout for fullscreen games, smoother
-ease-out/spring animations, `Super+F1` for EZCMD. Launcher: rofi 2.x (native Wayland; Debian only has the
+ease-out/spring animations, `Super+F1` for Termii. Launcher: rofi 2.x (native Wayland; Debian only has the
 X11 1.7, so the build compiles the pinned release), themed glass. Terminal foot, lock screen hyprlock, both
 themed from the torii photo. Stock keys: `Super+Q` terminal, `Super` (tap) apps, `Super+C` close, `Super+M` exit.
 

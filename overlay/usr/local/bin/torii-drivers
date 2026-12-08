@@ -146,11 +146,17 @@ case "$(nv_plan)" in
     echo "Torii can add ${B}NVIDIA's official Debian 13 repository${Z} (developer.download.nvidia.com)"
     echo "and install their current open driver. Updates then come with torii-update."
     ask "Add NVIDIA's repository and install the driver?" || exit 0
-    tmp="$(mktemp -d)"
-    curl -fsSL -o "$tmp/cuda-keyring.deb" \
-      https://developer.download.nvidia.com/compute/cuda/repos/debian13/x86_64/cuda-keyring_1.1-1_all.deb \
-      && dpkg -i "$tmp/cuda-keyring.deb" || { echo "Could not reach NVIDIA (are you online?)"; exit 1; }
-    rm -rf "$tmp"
+    if ! dpkg -s cuda-keyring >/dev/null 2>&1; then   # the ISO ships it; only re-fetch if it was removed
+      tmp="$(mktemp -d)"
+      curl -fsSL -o "$tmp/cuda-keyring.deb" \
+        https://developer.download.nvidia.com/compute/cuda/repos/debian13/x86_64/cuda-keyring_1.1-1_all.deb \
+        || { echo "Could not reach NVIDIA (are you online?)"; exit 1; }
+      # same pinned hash as NVIDIA_KEYRING_SHA256 in config/distro.conf: never install an unchecked key as root
+      echo "d0d4ef986a44400f9db33c600ef33a985175e7cc63d805a10e1839c7a1e78f5f  $tmp/cuda-keyring.deb" | sha256sum -c --quiet \
+        || { echo "NVIDIA's key package didn't match the expected one, stopping"; rm -rf "$tmp"; exit 1; }
+      dpkg -i "$tmp/cuda-keyring.deb" || exit 1
+      rm -rf "$tmp"
+    fi
     apt-get update
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       $(kernels_headers) nvidia-open nvidia-driver-libs:i386 || exit 1

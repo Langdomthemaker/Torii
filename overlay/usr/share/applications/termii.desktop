@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
-Name=EZCMD
+Name=Termii
 GenericName=Command cheat sheet
-Comment=Forgot a command? Look it up, try it safely, and rice your desktop.
-Exec=ezcmd
-Icon=ezcmd
+Comment=Forgot a command? Look it up, try it safely, and make your desktop yours
+Exec=termii
+Icon=termii
 Terminal=false
 Categories=System;Utility;
 Keywords=terminal;commands;help;cheatsheet;linux;

@@ -259,7 +259,7 @@ fn is_game(class: &str) -> bool {
 fn is_not_game(class: &str) -> bool {
     let c = class.to_ascii_lowercase();
     let apps = ["zen", "firefox", "chrom", "brave", "vivaldi", "mpv", "vlc", "celluloid", "kitty", "alacritty", "foot", "wezterm", "code",
-        "obsidian", "discord", "vesktop", "spotify", "decorii", "prismlauncher", "ezcmd", "electron", "steamwebhelper", "nautilus", "dolphin", "thunar",
+        "obsidian", "discord", "vesktop", "spotify", "decorii", "prismlauncher", "termii", "electron", "steamwebhelper", "nautilus", "dolphin", "thunar",
         "imv", "feh", "loupe", "okular", "evince", "libreoffice"];
     c.ends_with("steam") || apps.iter().any(|a| c.contains(a))
 }
