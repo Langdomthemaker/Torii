@@ -35,7 +35,8 @@ apt-get clean
 if findmnt -no FSTYPE / | grep -qx btrfs; then
   top="$(mktemp -d)"
   if mount -o subvolid=5 "$(findmnt -no SOURCE / | sed 's/\[.*//')" "$top" 2>/dev/null; then
-    ls -1dt "$top"/@broken-before-* 2>/dev/null | tail -n +2 | while read -r old; do
+    # (no leftovers is normal: ls's "not found" must not end the update before the boot menu refresh)
+    { ls -1dt "$top"/@broken-before-* 2>/dev/null || true; } | tail -n +2 | while read -r old; do
       echo "removing old restore leftover ${old##*/}"
       btrfs subvolume delete -R "$old" >/dev/null || true
     done
