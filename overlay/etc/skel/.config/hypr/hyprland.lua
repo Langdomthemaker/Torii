@@ -121,10 +121,13 @@ hl.config({
 
         blur = {   -- Torii: frosted glass behind the Torii apps, rofi and the shell (fullscreen games skip it)
             enabled   = true,
-            size      = 7,
+            size      = 6,
             passes    = 3,
-            noise     = 0.02,
-            vibrancy  = 0.1696,
+            noise     = 0.015,
+            contrast  = 1.0,
+            brightness = 0.95,
+            vibrancy  = 0.55,
+            vibrancy_darkness = 0.3,
             popups    = true,
         },
     },

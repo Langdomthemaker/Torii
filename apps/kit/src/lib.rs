@@ -20,10 +20,10 @@ const CSS: &str = r#"
 /* ---- frosted glass shell: the window is see-through, Hyprland blurs what's behind it ---- */
 window.torii, window.torii.background { background: transparent; }
 .torii-bg {
-  background-color: alpha(@window_bg_color, 0.80);
+  background-color: alpha(@window_bg_color, 0.66);
   background-image:
-    radial-gradient(circle at 12% 0%, alpha(@accent_bg_color, 0.30), transparent 46%),
-    radial-gradient(circle at 92% 108%, alpha(@accent_bg_color, 0.22), transparent 52%);
+    radial-gradient(circle at 12% 0%, alpha(@accent_bg_color, 0.22), transparent 46%),
+    radial-gradient(circle at 92% 108%, alpha(@accent_bg_color, 0.16), transparent 52%);
 }
 .side {
   margin: 10px 0 10px 10px; padding: 14px 10px 10px 10px; border-radius: 18px;
@@ -131,7 +131,7 @@ const CSS_DARK: &str = r#"
 @define-color sidebar_bg_color #0a0c12;
 @define-color success_color #4cc38a;
 @define-color error_color #e5484d;
-.torii-bg { background-color: alpha(@window_bg_color, 0.72); }
+.torii-bg { background-color: alpha(@window_bg_color, 0.52); }
 .mark { filter: invert(1); }
 "#;
 

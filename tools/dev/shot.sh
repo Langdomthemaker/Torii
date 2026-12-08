@@ -8,7 +8,7 @@ app="$1"; shift; args="$*"; DIR="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$D
 cp -f "$ROOT/cache/cargo-target/release/$app" "$HOME/.cache/torii-vm/dev/srv/$app"
 exec "$DIR/run.sh" "
 pkill -x $app; sleep 0.3
-mkdir -p ~/.local/bin && curl -fsS -o ~/.local/bin/$app http://10.0.2.2:8765/f/$app && chmod +x ~/.local/bin/$app
+mkdir -p ~/.local/bin && curl -fsS -o ~/.local/bin/.$app.new http://10.0.2.2:8765/f/$app && chmod +x ~/.local/bin/.$app.new && mv -f ~/.local/bin/.$app.new ~/.local/bin/$app
 setsid ~/.local/bin/$app $args >/tmp/$app.log 2>&1 &
 pid=\$!; sleep ${WAIT:-3}
 hyprctl dispatch focuswindow pid:\$pid >/dev/null

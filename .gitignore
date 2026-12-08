@@ -4,3 +4,4 @@ work/
 apps/target/
 __pycache__/
 .graph-indexer/
+apps/*/gen/

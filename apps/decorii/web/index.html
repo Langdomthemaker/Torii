@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' asset: http://asset.localhost data: https:; media-src 'self' asset: http://asset.localhost https:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; connect-src 'self' ipc: http://ipc.localhost">
+<title>Decorii</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="shell">
+
+  <aside class="side glass">
+    <div class="brand" data-drag>
+      <img class="logo" src="icon.svg" alt="">
+      <div><b>Decorii</b><small>live wallpapers</small></div>
+    </div>
+
+    <nav>
+      <div class="nav-label">Discover</div>
+      <button class="nav" data-view="browse" data-source="workshop"><span class="ic ic-steam"></span>Steam Workshop</button>
+      <button class="nav" data-view="browse" data-source="motionbgs"><span class="ic ic-wave"></span>MotionBGs</button>
+      <button class="nav" data-view="browse" data-source="moewalls"><span class="ic ic-spark"></span>MoeWalls</button>
+      <div class="nav-label">Library</div>
+      <button class="nav" data-view="library" data-filter="all"><span class="ic ic-grid"></span>All wallpapers<em id="cnt-all"></em></button>
+      <button class="nav" data-view="library" data-filter="workshop"><span class="ic ic-steam"></span>Workshop<em id="cnt-ws"></em></button>
+      <button class="nav" data-view="library" data-filter="downloads"><span class="ic ic-folder"></span>Wallpapers folder<em id="cnt-dl"></em></button>
+      <button class="nav" data-view="library" data-filter="favorites"><span class="ic ic-heart"></span>Favorites<em id="cnt-fav"></em></button>
+      <div class="nav-label">System</div>
+      <button class="nav" data-view="displays"><span class="ic ic-screen"></span>Displays</button>
+      <button class="nav" data-view="settings"><span class="ic ic-gear"></span>Settings</button>
+    </nav>
+
+    <div class="now" id="now"></div>
+  </aside>
+
+  <main class="main">
+    <header class="top" data-drag>
+      <div class="search glass-pill" data-nodrag>
+        <span class="ic ic-search"></span>
+        <input id="q" placeholder="Search wallpapers…" spellcheck="false" autocomplete="off">
+        <kbd>/</kbd>
+      </div>
+      <div class="chips" id="chips" data-nodrag></div>
+      <div class="spacer"></div>
+      <button class="tbtn" id="btn-import" data-nodrag title="Import files"><span class="ic ic-plus"></span>Import</button>
+      <div class="wctl" data-nodrag>
+        <button data-win="min" title="Minimize"><i></i></button>
+        <button data-win="max" title="Maximize"><i></i></button>
+        <button data-win="close" title="Close (wallpapers keep running)"><i></i></button>
+      </div>
+    </header>
+
+    <section class="view" id="view"></section>
+  </main>
+
+  <div class="drawer" id="drawer" hidden></div>
+  <div class="toasts" id="toasts"></div>
+</div>
+<script src="shim.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

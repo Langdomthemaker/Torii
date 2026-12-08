@@ -1,0 +1,45 @@
+{
+  "productName": "Decorii",
+  "version": "0.3.0",
+  "identifier": "org.torii.Decorii",
+  "build": {
+    "frontendDist": "web"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Decorii",
+        "width": 1280,
+        "height": 820,
+        "minWidth": 900,
+        "minHeight": 600,
+        "transparent": true,
+        "decorations": false,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": null,
+      "assetProtocol": {
+        "enable": true,
+        "scope": {
+          "allow": [
+            "$HOME/Wallpapers/**",
+            "$HOME/.cache/decorii/**",
+            "$HOME/.local/share/decorii/**",
+            "$HOME/.local/share/Steam/steamapps/workshop/content/431960/**",
+            "$HOME/.steam/steam/steamapps/workshop/content/431960/**",
+            "$HOME/.var/app/com.valvesoftware.Steam/data/Steam/steamapps/workshop/content/431960/**",
+            "/usr/share/torii/**"
+          ],
+          "requireLiteralLeadingDot": false
+        }
+      }
+    }
+  },
+  "bundle": {
+    "active": false
+  }
+}
