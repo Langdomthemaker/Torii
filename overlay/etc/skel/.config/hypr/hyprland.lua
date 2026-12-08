@@ -400,10 +400,10 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("decorii --restore")   -- the wallpaper picked in Decorii (if any) replaces the default
     hl.exec_cmd("lxpolkit")
     hl.exec_cmd([[sh -c '[ "$USER" = live ] || exec hypridle']])  -- no auto-lock on the live USB
-    -- tty1 logs in by itself (no login screen), so the session starts locked: hyprlock is the password
-    -- screen. Right after Torii Setup it's skipped once (the password was just typed). Shortcuts come back
-    -- once hyprlock exits (it only exits after the right password; if it crashes the session stays locked).
-    hl.exec_cmd([[sh -c '[ "$USER" = live ] && exit; f="$HOME/.cache/torii-skip-lock"; [ -e "$f" ] && rm -f "$f" || hyprlock --immediate-render; hyprctl eval '"'"'hl.dispatch(hl.dsp.submap("reset"))'"'"' >/dev/null']])
+    -- With auto-login (the installer's "Log in automatically", on by default) tty1 logs in by itself, so the
+    -- session starts locked: hyprlock is the password screen. Without it the text login already asked.
+    -- Shortcuts come back once hyprlock exits (only after the right password; a crash keeps it locked).
+    hl.exec_cmd([[sh -c '[ "$USER" = live ] && exit; [ -e /etc/systemd/system/getty@tty1.service.d/torii-autologin.conf ] && hyprlock --immediate-render; hyprctl eval '"'"'hl.dispatch(hl.dsp.submap("reset"))'"'"' >/dev/null']])
     hl.exec_cmd([[sh -c '[ "$USER" != live ] || exec torii-install']])  -- live USB: open the installer
 end)
 

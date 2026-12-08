@@ -742,15 +742,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "torii-setup"
-version = "0.1.0"
-dependencies = [
- "gtk4",
- "libadwaita",
- "torii-kit",
-]
-
-[[package]]
 name = "tunii"
 version = "0.1.0"
 dependencies = [

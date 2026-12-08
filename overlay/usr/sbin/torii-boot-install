@@ -82,19 +82,5 @@ fi
 # --- live-session leftovers that must not reach the installed system ---
 rm -f /etc/live/config.conf.d/torii.conf
 
-# --- first boot = Torii Setup (like a new Mac): tty1 logs a one-time setup account in by itself, its
-# session is just the setup app, which makes the real account and hands auto-login over to it. ---
-if [ -e /var/lib/torii/setup-done ]; then
-  say "Setup already done here: keeping the existing accounts"
-else
-  say "First boot will open Torii Setup"
-  getent passwd torii-setup >/dev/null || \
-    useradd --system --create-home --home-dir /var/lib/torii-setup --shell /bin/bash --groups video,input,netdev torii-setup
-  install -d -o torii-setup -g torii-setup /var/lib/torii-setup/.config/hypr
-  ln -sf /usr/share/torii/setup/hyprland.lua /var/lib/torii-setup/.config/hypr/hyprland.lua
-  touch /var/lib/torii-setup/.hushlogin
-  torii-autologin torii-setup
-fi
-systemctl enable torii-setup-cleanup.service 2>/dev/null || true
 
 torii-boot-sync     # final menu: now with the snapshot config in place

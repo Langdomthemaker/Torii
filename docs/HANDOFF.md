@@ -107,6 +107,16 @@ one theme, very lightweight, newbie-easy. All in `apps/` (workspace), installed 
 - Tooling: screenshots via Broadway container `torii-ui` + CDP (see "Torii apps" above); release build in a
   debian:trixie container (same as build-iso); `tools/test-apps.sh` runs all app tests.
 
+## State at 2026-12-07 late (installer asks for the account; Torii Setup REMOVED)
+- User's call: Torii Setup "looks AI", so it's gone (apps/setup, torii-setup-apply, its polkit rule, the
+  setup-apps/cleanup units, /usr/share/torii/setup). Like CachyOS, Calamares has a Users page again
+  (users.conf: name, login, `${login}-torii` hostname, password >= 6, "Log in automatically" ticked by
+  default -> autologin group -> shellprocess@torii-user runs `torii-autologin USER`). Desktop starts at hyprlock
+  only when the tty1 autologin drop-in exists. First login opens `termii --welcome` (existing). The
+  "Setup" notes below are history. Looks get refined later (glass mockups in the scratchpad were put on hold).
+- NEXT: Decorii themes apps + desktop from the wallpaper like the user's matugen setup (Material You via the
+  `material-colors` crate, not matugen: not in Debian).
+
 ## State at 2026-12-07 night (pen test pass)
 - New logo: traditional myojin torii (upturned kasagi) in clay #b06a55 (user's pick); installer accent
   #9c5b48; fastfetch shows it (`/etc/xdg/fastfetch/config.jsonc` + `branding/torii.txt`).

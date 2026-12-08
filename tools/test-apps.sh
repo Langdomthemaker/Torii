@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run the Torii apps' tests with Debian 13's own Rust (same toolchain + cache as the ISO build).
 #   ./tools/test-apps.sh              # all apps
-#   ./tools/test-apps.sh -p torii-setup
+#   ./tools/test-apps.sh -p mendii
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 ENGINE="${ENGINE:-$(command -v podman || command -v docker || true)}"

@@ -40,9 +40,9 @@
 - [ ] First boot opens Torii Setup full screen (no login screen, no text flashing)
 - [ ] Wi-Fi page lists networks and connects (real laptop); with a cable it says "You're online"
 - [ ] Account: name -> account name fills in; bad names/passwords explained; photo shows in the circle
-- [ ] Look: light/dark previews live; apps chosen install in the background after setup (`systemctl status torii-setup-apps`)
+- [ ] Installer Users page: name, login, password; hostname defaults to `<login>-torii`
 - [ ] "Start using Torii" lands on the desktop without a lock screen; next boot shows hyprlock with photo + name
-- [ ] After a reboot `id torii-setup` fails (account removed); `hostnamectl` shows `<user>-torii`
+- [ ] First boot: lock screen (autologin ticked) -> desktop with Termii's welcome; unticked: text login, no second password
 - [ ] Picked Dark in Setup: Torii apps open dark after login
 - [ ] Keyboard layout picked in the installer is the one you type with on the desktop (not always US)
 
