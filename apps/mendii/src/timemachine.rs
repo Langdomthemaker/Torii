@@ -6,7 +6,7 @@ use adw::prelude::*;
 use gtk::glib;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use torii_kit::{background, label, run, text};
+use torii_kit::{background, run, text};
 
 const SNAPS: &str = "/.snapshots";
 
@@ -195,8 +195,6 @@ pub fn section(win: &adw::ApplicationWindow) -> gtk::Widget {
     let list = gtk::ListBox::builder().css_classes(["boxed-list"]).selection_mode(gtk::SelectionMode::None).visible(false).build();
     let status = text("Looking for copies", "fine");
     let content = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(12).build();
-    content.append(&label("Go back in time", "section-title"));
-    content.append(&text("Something broke after an install or update? Torii keeps a copy of the system from before each one. Your files are never touched.", "body"));
     content.append(&list);
     content.append(&status);
 

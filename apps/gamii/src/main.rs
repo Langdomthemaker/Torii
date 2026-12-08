@@ -5,7 +5,7 @@ use adw::prelude::*;
 use gtk::{gdk, glib};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use torii_kit::{background, dot, label, text};
+use torii_kit::{background, dot, text};
 
 // ---------- Steam's VDF files ----------
 #[derive(Debug, Clone, PartialEq)]
@@ -190,10 +190,26 @@ fn copy_row(title: &str, cmd: &str) -> adw::ActionRow {
     row
 }
 
-fn game_row(g: &Game, proton: Option<&String>) -> adw::ExpanderRow {
+/// Steam's cached header art for a game (new and old cache layouts), if Steam has shown it once.
+fn header_art(root: &Path, appid: &str) -> Option<PathBuf> {
+    let c = root.join("appcache/librarycache");
+    [c.join(appid).join("header.jpg"), c.join(format!("{appid}_header.jpg"))].into_iter().find(|p| p.exists())
+}
+
+fn game_row(g: &Game, proton: Option<&String>, art: Option<PathBuf>) -> adw::ExpanderRow {
     let runs = proton.map_or("Steam's default Proton".to_string(), |p| proton_name(p));
     let row = adw::ExpanderRow::builder().title(glib::markup_escape_text(&g.name).as_str())
         .subtitle(glib::markup_escape_text(&format!("{runs} · {}", gb(g.bytes))).as_str()).build();
+    let pic = gtk::Picture::builder().content_fit(gtk::ContentFit::Cover).css_classes(["art"]).margin_top(8).margin_bottom(8).build();
+    pic.set_overflow(gtk::Overflow::Hidden);
+    match art {
+        Some(a) => pic.set_filename(Some(&a)),
+        None => pic.add_css_class("noart"),
+    }
+    row.add_prefix(&adw::Clamp::builder().maximum_size(120).tightening_threshold(120).child(&{
+        let f = gtk::AspectFrame::builder().ratio(460.0 / 215.0).obey_child(false).child(&pic).width_request(120).build();
+        f
+    }).build());
     let how = text("In Steam: right-click the game, Properties, then paste into Launch options", "fine");
     how.set_margin_start(16);
     how.set_margin_end(16);
@@ -217,26 +233,30 @@ fn game_row(g: &Game, proton: Option<&String>) -> adw::ExpanderRow {
     row
 }
 
+const CSS: &str = r#"
+.art { border-radius: 8px; }
+.art.noart { background-image: linear-gradient(135deg, alpha(@accent_bg_color, 0.45), alpha(@accent_bg_color, 0.10)); }
+"#;
+
 fn main() -> glib::ExitCode {
     let app = adw::Application::builder().application_id("org.torii.Gamii").build();
     app.connect_activate(|app| {
         if let Some(w) = app.active_window() { return w.present() }
-        torii_kit::style("");
+        torii_kit::style(CSS);
+        let sh = torii_kit::Shell::new(app, "Gamii", "play better", "gamii", 1080, 780);
         let setup = gtk::ListBox::builder().css_classes(["boxed-list"]).selection_mode(gtk::SelectionMode::None).build();
         let list = gtk::ListBox::builder().css_classes(["boxed-list"]).selection_mode(gtk::SelectionMode::None).visible(false).build();
-        let status = text("Looking for games", "fine");
-        let content = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(12).build();
-        content.append(&text("Your setup", "section-title"));
-        content.append(&setup);
-        let games_title = text("Installed games", "section-title");
-        games_title.set_margin_top(24);
-        content.append(&games_title);
-        content.append(&list);
-        content.append(&status);
-        let lead = label("Checks that games can run well here, and helps when one won't start", "lead");
-        let view = adw::ToolbarView::new();
-        view.add_top_bar(&adw::HeaderBar::builder().show_title(false).build());
-        view.set_content(Some(&torii_kit::page("Games", &lead, &content, 640)));
+        let status = adw::StatusPage::builder().icon_name("input-gaming-symbolic").title("Looking for games").build();
+        let page = |title: &str, sub: &str, parts: &[&gtk::Widget]| {
+            let b = gtk::Box::builder().orientation(gtk::Orientation::Vertical).build();
+            b.append(&torii_kit::page_head(title, sub, None).0);
+            for w in parts { b.append(*w) }
+            torii_kit::scroll_page(&adw::Clamp::builder().maximum_size(980).tightening_threshold(980).child(&b).build())
+        };
+        sh.section("Gaming");
+        sh.nav("setup", "emblem-system-symbolic", "Your setup", Some(page("Your setup", "Checks that games can run well on this computer", &[setup.upcast_ref()]).upcast_ref()));
+        let count = sh.nav("games", "input-gaming-symbolic", "Installed games", Some(page("Installed games",
+            "Open a game for launch options that fix common problems, and errors from its last run", &[list.upcast_ref(), status.upcast_ref()]).upcast_ref()));
 
         background(setup_checks, move |checks| {
             for c in checks {
@@ -245,20 +265,32 @@ fn main() -> glib::ExitCode {
                 setup.append(&row);
             }
         });
-        background(|| steam_root().map(|r| (games(&r), proton_choices(&r))), move |found| {
+        background(|| steam_root().map(|r| {
+            let gs = games(&r);
+            let art: Vec<Option<PathBuf>> = gs.iter().map(|g| header_art(&r, &g.appid)).collect();
+            (gs, art, proton_choices(&r))
+        }), move |found| {
             match found {
-                None => status.set_label("Steam isn't set up yet. Open Steam once and sign in, then come back."),
-                Some((gs, _)) if gs.is_empty() => status.set_label("No games installed yet"),
-                Some((gs, protons)) => {
+                None => {
+                    status.set_title("Steam isn't set up yet");
+                    status.set_description(Some("Open Steam once and sign in, then come back"));
+                }
+                Some((gs, _, _)) if gs.is_empty() => {
+                    status.set_title("No games installed yet");
+                    status.set_description(Some("Install one in Steam and it shows up here"));
+                }
+                Some((gs, art, protons)) => {
                     status.set_visible(false);
                     list.set_visible(true);
-                    for g in &gs {
-                        list.append(&game_row(g, protons.get(&g.appid)));
+                    count.set_label(&gs.len().to_string());
+                    for (g, a) in gs.iter().zip(art) {
+                        list.append(&game_row(g, protons.get(&g.appid), a));
                     }
                 }
             }
         });
-        adw::ApplicationWindow::builder().application(app).title("Gamii").default_width(780).default_height(720).content(&view).build().present();
+        sh.select("setup");
+        sh.win.present();
     });
     app.run()
 }

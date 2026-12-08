@@ -5,7 +5,7 @@ use adw::prelude::*;
 use gtk::glib;
 use std::cell::RefCell;
 use std::rc::Rc;
-use torii_kit::{background, dot, label, run, text};
+use torii_kit::{background, dot, run, text};
 
 mod timemachine;
 
@@ -228,22 +228,23 @@ fn main() -> glib::ExitCode {
     app.connect_activate(|app| {
         if let Some(w) = app.active_window() { return w.present() }
         torii_kit::style("");
+        let sh = torii_kit::Shell::new(app, "Mendii", "fix or undo", "mendii", 1080, 780);
         let list = gtk::ListBox::builder().css_classes(["boxed-list"]).selection_mode(gtk::SelectionMode::None).build();
         let rows: Vec<Rc<Row>> = CHECKS.iter().map(check_row).collect();
         for r in &rows {
             list.append(&r.row);
         }
-        let view = adw::ToolbarView::new();
-        let win = adw::ApplicationWindow::builder().application(app).title("Mendii").default_width(760).default_height(760).content(&view).build();
-        let again = gtk::Button::builder().label("Check again").css_classes(["secondary", "big"]).halign(gtk::Align::Center).build();
-        let content = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(24).build();
-        content.append(&list);
-        content.append(&again);
-        let back = timemachine::section(&win);
-        back.set_margin_top(24);
-        content.append(&back);
-        let lead = label("Finds common problems, fixes them, and shows you the commands", "lead");
-        let body = torii_kit::page("Check this computer", &lead, &content, 600);
+        let again = torii_kit::pill_button("Check again", Some("view-refresh-symbolic"), "glass");
+        let health = gtk::Box::builder().orientation(gtk::Orientation::Vertical).build();
+        health.append(&torii_kit::page_head("Check this computer", "Finds common problems, fixes them, and shows you the commands", Some(again.upcast_ref())).0);
+        health.append(&list);
+        let back = gtk::Box::builder().orientation(gtk::Orientation::Vertical).build();
+        back.append(&torii_kit::page_head("Go back in time", "Something broke after an install or update? Torii keeps a copy of the system from before each one. Your files are never touched", None).0);
+        back.append(&timemachine::section(&sh.win));
+        let page = |b: &gtk::Box| torii_kit::scroll_page(&adw::Clamp::builder().maximum_size(980).tightening_threshold(980).child(b).build());
+        sh.section("Mendii");
+        sh.nav("health", "security-high-symbolic", "Health check", Some(page(&health).upcast_ref()));
+        sh.nav("back", "document-open-recent-symbolic", "Go back in time", Some(page(&back).upcast_ref()));
 
         let check_all = {
             let rows = rows.clone();
@@ -251,10 +252,8 @@ fn main() -> glib::ExitCode {
         };
         check_all();
         again.connect_clicked(move |_| check_all());
-
-        view.add_top_bar(&adw::HeaderBar::builder().show_title(false).build());
-        view.set_content(Some(&body));
-        win.present();
+        sh.select("health");
+        sh.win.present();
     });
     app.run()
 }

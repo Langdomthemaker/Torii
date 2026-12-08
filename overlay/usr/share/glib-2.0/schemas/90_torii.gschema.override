@@ -1,0 +1,3 @@
+# Torii: dark apps by default (the frosted Torii apps are designed dark first). Tunii > Appearance changes it.
+[org.gnome.desktop.interface]
+color-scheme='prefer-dark'

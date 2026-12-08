@@ -14,7 +14,7 @@ boot() {
   host_up
   setsid nice -n 19 qemu-system-x86_64 -accel kvm -accel tcg -machine q35 -cpu max -smp 4 -m 6G \
     -drive if=pflash,format=raw,readonly=on,file=/usr/share/edk2/x64/OVMF_CODE.4m.fd -drive if=pflash,format=raw,file="$D/vars.fd" \
-    -drive file="$D/disk.qcow2",if=virtio "$@" -device virtio-vga -display none -audio none -usb -device usb-tablet \
+    -drive file="$D/disk.qcow2",if=virtio "$@" -device virtio-vga,xres=1920,yres=1080 -display none -audio none -usb -device usb-tablet \
     -nic user,model=virtio-net-pci -qmp unix:"$D/qmp.sock",server,nowait > "$D/qemu.log" 2>&1 &
   echo "dev VM starting (qmp: $D/qmp.sock)"
 }
@@ -32,6 +32,10 @@ mkdir -p ~/.local/bin
 curl -fsS -o ~/.local/bin/torii-dev-agent http://10.0.2.2:8765/f/agent.sh && chmod 755 ~/.local/bin/torii-dev-agent
 grep -q torii-dev-agent ~/.config/hypr/hyprland.lua ||
   echo 'hl.on("hyprland.start", function() hl.exec_cmd("~/.local/bin/torii-dev-agent") end) -- test VM only' >> ~/.config/hypr/hyprland.lua
+grep -q torii-dev-float ~/.config/hypr/hyprland.lua || cat >> ~/.config/hypr/hyprland.lua <<'LUA'
+-- test VM only (torii-dev-float): Torii apps open as a big centered window so screenshots show the whole layout
+hl.window_rule({ name = "torii-dev-float", match = { class = "org\\.torii\\..*" }, float = true, size = "1240 800", center = true })
+LUA
 setsid ~/.local/bin/torii-dev-agent >/dev/null 2>&1 < /dev/null &
 SETUP
     Q="python3 $HOME/.cache/torii-vm/qmp.py $D/qmp.sock"

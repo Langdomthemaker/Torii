@@ -14,6 +14,8 @@ use gtk::{gio, glib};
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 const TORII_WALLPAPER: &str = "/usr/share/torii/branding/wallpaper.jpg";
@@ -23,10 +25,18 @@ const IMAGE_EXT: [&str; 4] = ["jpg", "jpeg", "png", "webp"];
 const FPS: u32 = 30;
 /// Decorii's own pieces; the shared Torii look comes from torii-kit.
 const CSS: &str = r#"
-.thumb { border-radius: 12px; }
-.badge { font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 6px; margin: 8px;
-         background: alpha(black, 0.55); color: white; }
-.current { outline: 3px solid @accent_bg_color; outline-offset: 2px; border-radius: 12px; }
+.wcard { border-radius: 18px; background: alpha(black, 0.30); box-shadow: inset 0 0 0 1px alpha(@window_fg_color, 0.10); }
+.wcard:hover { box-shadow: inset 0 0 0 1px alpha(@accent_bg_color, 0.55), 0 10px 28px alpha(black, 0.30); }
+.wcard.current { box-shadow: inset 0 0 0 2px @accent_bg_color, 0 0 0 4px alpha(@accent_bg_color, 0.22); }
+.namebar { margin: 10px; padding: 8px 8px 8px 14px; border-radius: 13px; background: alpha(#0b0d14, 0.62);
+           box-shadow: inset 0 0 0 1px alpha(white, 0.10); }
+.namebar .wname { color: white; font-weight: 600; font-size: 14px; }
+.namebar .wkind { color: alpha(white, 0.62); font-size: 12px; }
+.play { min-width: 34px; min-height: 34px; padding: 0; border-radius: 10px; color: #10131c;
+        background-image: linear-gradient(135deg, #7cf5ff, shade(@accent_bg_color, 1.15) 45%, #ff8ad8); }
+.now-thumb { border-radius: 8px; }
+.now-name { font-weight: 600; font-size: 13px; }
+.swatch { min-width: 54px; min-height: 54px; border-radius: 14px; box-shadow: inset 0 0 0 1px alpha(white, 0.12); }
 "#;
 
 // ---------- paths ----------
@@ -415,108 +425,96 @@ fn apply_async(s: Settings, toasts: &adw::ToastOverlay, msg: &str) {
     });
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Filter {
+    All,
+    Pictures,
+    Live,
+}
+
+struct Ui {
+    sh: Rc<torii_kit::Shell>,
+    flow: gtk::FlowBox,
+    sub: gtk::Label,
+    title: gtk::Label,
+    stack: gtk::Stack,
+    counts: [gtk::Label; 3],
+    now: gtk::Box,
+    filter: Cell<Filter>,
+    az: Cell<bool>,
+    query: RefCell<String>,
+}
+
 fn build(app: &adw::Application) {
+    use torii_kit::{chips, page_head, pill_button, scroll_page, search_pill, Shell};
     torii_kit::style(CSS);
+    let sh = Shell::new(app, "Decorii", "live wallpapers", "decorii", 1180, 760);
 
-    let toasts = adw::ToastOverlay::new();
-    let header = adw::HeaderBar::new();
-    let add = gtk::Button::builder().icon_name("list-add-symbolic").tooltip_text("Add pictures or videos").build();
-    header.pack_start(&add);
-
-    // settings menu: three switches + back-to-default
-    let s0 = Settings::load();
-    let menu = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(6).margin_top(8).margin_bottom(8).margin_start(8).margin_end(8).build();
-    let switch_row = |label: &str, on: bool| {
-        let row = gtk::Box::builder().spacing(24).build();
-        row.append(&gtk::Label::builder().label(label).xalign(0.0).hexpand(true).build());
-        let sw = gtk::Switch::builder().active(on).valign(gtk::Align::Center).build();
-        row.append(&sw);
-        menu.append(&row);
-        sw
-    };
-    let sound = switch_row("Video sound", s0.sound);
-    let game = switch_row("Pause during games", s0.game_mode);
-    let fill = switch_row("Fill the screen (crop edges)", s0.fill);
-    let reset = gtk::Button::builder().label("Back to the Torii wallpaper").css_classes(["flat"]).build();
-    menu.append(&reset);
-    let pop = gtk::Popover::builder().child(&menu).build();
-    header.pack_end(&gtk::MenuButton::builder().icon_name("open-menu-symbolic").popover(&pop).build());
-
-    let flow = gtk::FlowBox::builder()
-        .selection_mode(gtk::SelectionMode::None)
-        .homogeneous(true)
-        .min_children_per_line(2)
-        .max_children_per_line(6)
-        .column_spacing(14)
-        .row_spacing(14)
-        .margin_top(16)
-        .margin_bottom(16)
-        .margin_start(16)
-        .margin_end(16)
-        .valign(gtk::Align::Start)
-        .build();
-    let empty = adw::StatusPage::builder()
-        .icon_name("image-x-generic-symbolic")
-        .title("No wallpapers yet")
-        .description("Press + to add pictures or videos.\nThey're kept in your Wallpapers folder.")
-        .build();
+    // library page: heading + grid, or an empty state
+    let flow = gtk::FlowBox::builder().selection_mode(gtk::SelectionMode::None).min_children_per_line(1)
+        .max_children_per_line(8).column_spacing(16).row_spacing(16).valign(gtk::Align::Start).halign(gtk::Align::Start).build();
+    let empty = adw::StatusPage::builder().icon_name("image-x-generic-symbolic").title("No wallpapers yet")
+        .description("Import pictures or videos. They're kept in your Wallpapers folder.").vexpand(true).build();
     let stack = gtk::Stack::new();
-    stack.add_named(&gtk::ScrolledWindow::builder().child(&flow).vexpand(true).build(), Some("grid"));
+    stack.add_named(&flow, Some("grid"));
     stack.add_named(&empty, Some("empty"));
+    let (head, sub) = page_head("Your library", "", None);
+    let title = head.first_child().and_then(|c| c.first_child()).and_downcast::<gtk::Label>().unwrap();
+    let lib = gtk::Box::builder().orientation(gtk::Orientation::Vertical).build();
+    lib.append(&head);
+    lib.append(&stack);
+    let lib = scroll_page(&lib);
 
-    let body = gtk::Box::builder().orientation(gtk::Orientation::Vertical).build();
-    body.append(&header);
-    body.append(&stack);
-    toasts.set_child(Some(&body));
-    let win = adw::ApplicationWindow::builder().application(app).title("Decorii").default_width(980).default_height(640).content(&toasts).build();
+    sh.section("Library");
+    let c_all = sh.nav("all", "view-grid-symbolic", "All wallpapers", Some(lib.upcast_ref()));
+    let c_pic = sh.nav("pictures", "image-x-generic-symbolic", "Pictures", None);
+    let c_live = sh.nav("live", "media-playback-start-symbolic", "Live wallpapers", None);
+    sh.section("System");
+    sh.nav("settings", "emblem-system-symbolic", "Settings", Some(settings_page(&sh).upcast_ref()));
 
-    // (re)fill the grid from ~/Wallpapers
-    let refill: std::rc::Rc<dyn Fn()> = {
-        let (flow, stack, toasts) = (flow.clone(), stack.clone(), toasts.clone());
-        std::rc::Rc::new(move || {
-            while let Some(c) = flow.first_child() {
-                flow.remove(&c);
-            }
-            let items = library();
-            stack.set_visible_child_name(if items.is_empty() { "empty" } else { "grid" });
-            let current = Settings::load().current;
-            for p in items {
-                flow.append(&card(&p, current.as_ref() == Some(&p), &toasts, &flow));
-            }
-        })
-    };
-    refill();
+    let now = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(8).build();
+    sh.foot.append(&torii_kit::text("NOW PLAYING", "nav-label"));
+    sh.foot.append(&now);
+    sh.foot.set_visible(true);
 
-    let t = toasts.clone();
-    sound.connect_active_notify(move |sw| {
-        let mut s = Settings::load();
-        s.sound = sw.is_active();
-        apply_async(s, &t, "");
-    });
-    let t = toasts.clone();
-    game.connect_active_notify(move |sw| {
-        let mut s = Settings::load();
-        s.game_mode = sw.is_active();
-        apply_async(s, &t, "");
-    });
-    let t = toasts.clone();
-    fill.connect_active_notify(move |sw| {
-        let mut s = Settings::load();
-        s.fill = sw.is_active();
-        apply_async(s, &t, "");
-    });
-    let (t, r, p) = (toasts.clone(), refill.clone(), pop.clone());
-    reset.connect_clicked(move |_| {
-        p.popdown();
-        let mut s = Settings::load();
-        s.current = None;
-        apply_async(s, &t, "Back to the Torii wallpaper");
-        r();
-    });
+    let ui = Rc::new(Ui { sh: sh.clone(), flow, sub, title, stack, counts: [c_all, c_pic, c_live], now, filter: Cell::new(Filter::All),
+        az: Cell::new(false), query: RefCell::new(String::new()) });
 
-    // + : copy chosen files into ~/Wallpapers
-    let (w, t, r) = (win.clone(), toasts.clone(), refill.clone());
-    add.connect_clicked(move |_| {
+    // top bar: search, sort, import
+    let q = search_pill("Search your library…");
+    let u = ui.clone();
+    q.connect_search_changed(move |e| {
+        *u.query.borrow_mut() = e.text().to_lowercase();
+        refill(&u);
+    });
+    sh.top.append(&q);
+    let u = ui.clone();
+    sh.top.append(&chips(&["Recent", "A–Z"], move |i| {
+        u.az.set(i == 1);
+        refill(&u);
+    }));
+    sh.top.append(&gtk::Box::builder().hexpand(true).build());
+    let import = pill_button("Import", Some("list-add-symbolic"), "glass");
+    sh.top.append(&import);
+
+    let u = ui.clone();
+    sh.connect_nav(move |id| {
+        let f = match id {
+            "pictures" => Filter::Pictures,
+            "live" => Filter::Live,
+            "all" => Filter::All,
+            _ => return,
+        };
+        u.filter.set(f);
+        u.sh.stack.set_visible_child_name("all");
+        refill(&u);
+    });
+    sh.select("all");
+    refill(&ui);
+
+    // Import: copy chosen files into ~/Wallpapers
+    let u = ui.clone();
+    import.connect_clicked(move |_| {
         let filt = gtk::FileFilter::new();
         filt.set_name(Some("Pictures and videos"));
         for m in ["image/png", "image/jpeg", "image/webp", "video/mp4", "video/webm", "video/x-matroska", "video/quicktime"] {
@@ -524,9 +522,9 @@ fn build(app: &adw::Application) {
         }
         let filters = gio::ListStore::new::<gtk::FileFilter>();
         filters.append(&filt);
-        let dialog = gtk::FileDialog::builder().title("Add wallpapers").filters(&filters).build();
-        let (t, r) = (t.clone(), r.clone());
-        dialog.open_multiple(Some(&w), None::<&gio::Cancellable>, move |res| {
+        let dialog = gtk::FileDialog::builder().title("Import wallpapers").filters(&filters).build();
+        let u2 = u.clone();
+        dialog.open_multiple(Some(&u.sh.win), None::<&gio::Cancellable>, move |res| {
             let Ok(files) = res else { return };
             let dir = wallpapers();
             let _ = std::fs::create_dir_all(&dir);
@@ -538,61 +536,237 @@ fn build(app: &adw::Application) {
                     }
                 }
             }
-            t.add_toast(adw::Toast::new(&format!("Added {n} to ~/Wallpapers")));
-            r();
+            u2.sh.toast(&format!("Added {n} to ~/Wallpapers"));
+            refill(&u2);
         });
     });
 
     // files dropped into ~/Wallpapers by hand show up too
     let _ = std::fs::create_dir_all(wallpapers());
     if let Ok(mon) = gio::File::for_path(wallpapers()).monitor_directory(gio::FileMonitorFlags::NONE, None::<&gio::Cancellable>) {
-        let r = refill.clone();
+        let u = ui.clone();
         mon.connect_changed(move |_, _, _, ev| {
             if matches!(ev, gio::FileMonitorEvent::Created | gio::FileMonitorEvent::Deleted | gio::FileMonitorEvent::MovedIn | gio::FileMonitorEvent::MovedOut) {
-                r();
+                refill(&u);
             }
         });
-        unsafe { win.set_data("monitor", mon) }; // keep it alive with the window
+        unsafe { sh.win.set_data("monitor", mon) }; // keep it alive with the window
     }
-    win.present();
+    sh.win.present();
+    gtk::prelude::GtkWindowExt::set_focus(&sh.win, None::<&gtk::Widget>);
 }
 
-fn card(p: &Path, current: bool, toasts: &adw::ToastOverlay, flow: &gtk::FlowBox) -> gtk::Widget {
-    let pic = gtk::Picture::builder().content_fit(gtk::ContentFit::Cover).width_request(220).height_request(124).css_classes(["thumb"]).build();
-    let overlay = gtk::Overlay::builder().child(&pic).build();
-    if kind(p) == Some(Kind::Video) {
-        overlay.add_overlay(&gtk::Label::builder().label("LIVE").css_classes(["badge"]).halign(gtk::Align::Start).valign(gtk::Align::Start).build());
+fn pretty(p: &Path) -> String {
+    let s = p.file_stem().unwrap_or_default().to_string_lossy().replace(['_', '-'], " ");
+    let mut c = s.chars();
+    c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
+}
+
+/// Rebuild the grid, counts and "Now playing" from ~/Wallpapers and the current filter.
+fn refill(ui: &Rc<Ui>) {
+    let all = library();
+    let n = |k: Option<Kind>| all.iter().filter(|p| k.is_none() || kind(p) == k).count();
+    for (l, c) in ui.counts.iter().zip([n(None), n(Some(Kind::Image)), n(Some(Kind::Video))]) {
+        l.set_label(&c.to_string());
     }
-    let name = p.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-    let btn = gtk::Button::builder().child(&overlay).tooltip_text(&name).css_classes(["flat"]).build();
-    if current {
-        pic.add_css_class("current");
+    let q = ui.query.borrow().clone();
+    let mut items: Vec<PathBuf> = all
+        .into_iter()
+        .filter(|p| match ui.filter.get() {
+            Filter::All => true,
+            Filter::Pictures => kind(p) == Some(Kind::Image),
+            Filter::Live => kind(p) == Some(Kind::Video),
+        })
+        .filter(|p| q.is_empty() || pretty(p).to_lowercase().contains(&q))
+        .collect();
+    if ui.az.get() {
+        items.sort_by_key(|p| pretty(p).to_lowercase());
     }
+    ui.title.set_label(match ui.filter.get() {
+        Filter::All => "Your library",
+        Filter::Pictures => "Pictures",
+        Filter::Live => "Live wallpapers",
+    });
+    ui.sub.set_label(&format!("{} wallpaper{} · kept in your Wallpapers folder · live ones pause while you game", items.len(), if items.len() == 1 { "" } else { "s" }));
+    ui.sub.set_visible(true);
+    while let Some(c) = ui.flow.first_child() {
+        ui.flow.remove(&c);
+    }
+    ui.stack.set_visible_child_name(if items.is_empty() { "empty" } else { "grid" });
+    let current = Settings::load().current;
+    for p in items {
+        ui.flow.append(&card(ui, &p, current.as_ref() == Some(&p)));
+    }
+    now_playing(ui, current.as_deref());
+}
+
+fn thumb_into(pic: &gtk::Picture, p: &Path, width: u32) {
     // shortcut: one ffmpeg per thumbnail on GLib's worker pool, fine for a few hundred files; add a queue if libraries get huge
-    let (path, pic2) = (p.to_path_buf(), pic.clone());
+    let (path, pic) = (p.to_path_buf(), pic.clone());
     glib::spawn_future_local(async move {
-        if let Ok(Some(t)) = gio::spawn_blocking(move || frame(&path, 360)).await {
-            pic2.set_filename(Some(&t));
+        if let Ok(Some(t)) = gio::spawn_blocking(move || frame(&path, width)).await {
+            pic.set_filename(Some(&t));
         }
     });
-    let (path, toasts, flow) = (p.to_path_buf(), toasts.clone(), flow.clone());
-    btn.connect_clicked(move |b| {
+}
+
+fn now_playing(ui: &Rc<Ui>, current: Option<&Path>) {
+    while let Some(c) = ui.now.first_child() {
+        ui.now.remove(&c);
+    }
+    let row = gtk::Box::builder().spacing(10).build();
+    let pic = gtk::Picture::builder().content_fit(gtk::ContentFit::Cover).width_request(64).height_request(40).css_classes(["now-thumb"]).build();
+    pic.set_overflow(gtk::Overflow::Hidden);
+    let (name, what) = match current.filter(|p| p.exists()) {
+        Some(p) => {
+            thumb_into(&pic, p, 64);
+            (pretty(p), if kind(p) == Some(Kind::Video) { "Live · all screens" } else { "Picture · all screens" })
+        }
+        None => {
+            thumb_into(&pic, Path::new(TORII_WALLPAPER), 64);
+            ("Torii".to_string(), "Picture · default")
+        }
+    };
+    row.append(&pic);
+    let col = gtk::Box::builder().orientation(gtk::Orientation::Vertical).valign(gtk::Align::Center).build();
+    let nl = torii_kit::text(&name, "now-name");
+    nl.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    nl.set_max_width_chars(16);
+    col.append(&nl);
+    let st = gtk::Box::builder().spacing(6).build();
+    st.append(&torii_kit::dot("ok"));
+    st.append(&torii_kit::text(what, "count"));
+    col.append(&st);
+    row.append(&col);
+    ui.now.append(&row);
+}
+
+fn card(ui: &Rc<Ui>, p: &Path, current: bool) -> gtk::Widget {
+    let pic = gtk::Picture::builder().content_fit(gtk::ContentFit::Cover).build();
+    thumb_into(&pic, p, 480);
+    let overlay = gtk::Overlay::builder().child(&pic).css_classes(["wcard"]).build();
+    overlay.set_overflow(gtk::Overflow::Hidden);
+    if current {
+        overlay.add_css_class("current");
+    }
+    let video = kind(p) == Some(Kind::Video);
+    if current || video {
+        let badge = gtk::Box::builder().spacing(6).css_classes(["badge-live"]).halign(gtk::Align::Start).valign(gtk::Align::Start)
+            .margin_top(12).margin_start(12).build();
+        if current {
+            badge.append(&torii_kit::dot("ok"));
+        }
+        badge.append(&gtk::Label::new(Some(if current { "On screen" } else { "Live" })));
+        overlay.add_overlay(&badge);
+    }
+    let bar = gtk::Box::builder().spacing(10).css_classes(["namebar"]).valign(gtk::Align::End).build();
+    let col = gtk::Box::builder().orientation(gtk::Orientation::Vertical).hexpand(true).valign(gtk::Align::Center).build();
+    let name = torii_kit::text(&pretty(p), "wname");
+    name.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    col.append(&name);
+    col.append(&torii_kit::text(if video { "Live wallpaper · Wallpapers folder" } else { "Picture · Wallpapers folder" }, "wkind"));
+    bar.append(&col);
+    let play = gtk::Button::builder().icon_name("media-playback-start-symbolic").css_classes(["play"]).tooltip_text("Set as wallpaper").build();
+    bar.append(&play);
+    overlay.add_overlay(&bar);
+
+    let set = {
+        let (ui, path) = (ui.clone(), p.to_path_buf());
+        move || {
+            let mut s = Settings::load();
+            s.current = Some(path.clone());
+            apply_async(s, &ui.sh.toasts, "Wallpaper set · colors follow it");
+            refill(&ui);
+        }
+    };
+    let set2 = set.clone();
+    play.connect_clicked(move |_| set2());
+    let click = gtk::GestureClick::new();
+    click.connect_released(move |_, _, _, _| set());
+    overlay.add_controller(click);
+    overlay.set_cursor_from_name(Some("pointer"));
+    overlay.set_size_request(276, 176);
+    // a thumbnail's natural width is its pixel width (480): clamp it, or the grid fits one card per row
+    adw::Clamp::builder().maximum_size(276).tightening_threshold(276).child(&overlay).build().upcast()
+}
+
+/// Read the accent/surface colors Decorii wrote from the wallpaper (for the swatches).
+fn palette_now() -> Vec<(String, String)> {
+    let f = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|| home().join(".config")).join("torii/colors-dark.css");
+    let text = std::fs::read_to_string(f).unwrap_or_default();
+    [("accent_bg_color", "Accent"), ("window_bg_color", "Background"), ("card_bg_color", "Cards"), ("accent_fg_color", "On accent"), ("window_fg_color", "Text")]
+        .iter()
+        .filter_map(|(k, n)| {
+            let line = text.lines().find(|l| l.contains(&format!(" {k} ")))?;
+            Some((n.to_string(), line.split_whitespace().nth(2)?.trim_end_matches(';').to_string()))
+        })
+        .collect()
+}
+
+fn settings_page(sh: &Rc<torii_kit::Shell>) -> gtk::ScrolledWindow {
+    let s0 = Settings::load();
+    let col = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(22).build();
+    col.append(&torii_kit::page_head("Settings", "How wallpapers play, and the colors they give your desktop", None).0);
+
+    let colors = adw::PreferencesGroup::builder().title("Colors from your wallpaper")
+        .description("Apps, window borders, the lock screen, the launcher and the terminal follow the wallpaper on screen").build();
+    let sw_row = gtk::Box::builder().spacing(14).margin_top(4).build();
+    for (name, hex) in palette_now() {
+        let b = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(6).build();
+        let sw = gtk::Box::builder().css_classes(["swatch"]).build();
+        let prov = gtk::CssProvider::new();
+        prov.load_from_string(&format!("box {{ background: {hex}; }}"));
+        #[allow(deprecated)]
+        sw.style_context().add_provider(&prov, gtk::STYLE_PROVIDER_PRIORITY_USER);
+        b.append(&sw);
+        b.append(&torii_kit::label(&name, "count"));
+        sw_row.append(&b);
+    }
+    colors.add(&sw_row);
+    col.append(&colors);
+
+    let play = adw::PreferencesGroup::builder().title("Playback").build();
+    let row = |title: &str, sub: &str, on: bool| {
+        let r = adw::SwitchRow::builder().title(title).subtitle(sub).active(on).build();
+        play.add(&r);
+        r
+    };
+    let sound = row("Video sound", "Live wallpapers play their audio quietly", s0.sound);
+    let game = row("Pause during games", "Live wallpapers stop while a game is on screen, so the GPU is all yours", s0.game_mode);
+    let fill = row("Fill the screen", "Crop the edges instead of black bars", s0.fill);
+    col.append(&play);
+
+    let reset_g = adw::PreferencesGroup::new();
+    let reset = adw::ActionRow::builder().title("Back to the Torii wallpaper").subtitle("The torii gate at sea, and its calm colors").activatable(true).build();
+    reset.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+    reset_g.add(&reset);
+    col.append(&reset_g);
+
+    let t = sh.toasts.clone();
+    sound.connect_active_notify(move |sw| {
         let mut s = Settings::load();
-        s.current = Some(path.clone());
-        apply_async(s, &toasts, "Wallpaper set");
-        // move the highlight
-        let mut c = flow.first_child();
-        while let Some(w) = c {
-            if let Some(pic) = w.first_child().and_then(|b| b.first_child()).and_then(|o| o.first_child()) {
-                pic.remove_css_class("current");
-            }
-            c = w.next_sibling();
-        }
-        if let Some(pic) = b.child().and_then(|o| o.first_child()) {
-            pic.add_css_class("current");
-        }
+        s.sound = sw.is_active();
+        apply_async(s, &t, "");
     });
-    btn.upcast()
+    let t = sh.toasts.clone();
+    game.connect_active_notify(move |sw| {
+        let mut s = Settings::load();
+        s.game_mode = sw.is_active();
+        apply_async(s, &t, "");
+    });
+    let t = sh.toasts.clone();
+    fill.connect_active_notify(move |sw| {
+        let mut s = Settings::load();
+        s.fill = sw.is_active();
+        apply_async(s, &t, "");
+    });
+    let t = sh.toasts.clone();
+    reset.connect_activated(move |_| {
+        let mut s = Settings::load();
+        s.current = None;
+        apply_async(s, &t, "Back to the Torii wallpaper");
+    });
+    torii_kit::scroll_page(&adw::Clamp::builder().maximum_size(820).tightening_threshold(820).child(&col).halign(gtk::Align::Start).build())
 }
 
 #[cfg(test)]

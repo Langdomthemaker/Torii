@@ -10,21 +10,56 @@ use gtk::{gio, glib};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-/// Storii's own pieces; the shared Torii look comes from torii-kit.
+/// Storii's own pieces (Bazaar-style store front); the shared Torii look comes from torii-kit.
 const CSS: &str = r#"
-.appcard { padding: 12px 16px; }
-.source { font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 6px;
-          background: alpha(@accent_bg_color, 0.14); color: @accent_color; }
-.shelf { font-size: 17px; font-weight: 500; margin-top: 12px; }
-.action { min-height: 36px; padding: 0 16px; border-radius: 10px; font-weight: 500; }
+entry.store-search { min-height: 42px; border-radius: 999px; font-size: 15px; }
+.banner { border-radius: 24px; padding: 30px 34px; min-height: 250px; box-shadow: inset 0 0 0 1px alpha(white, 0.10); }
+.banner .bname { font-size: 34px; font-weight: 800; color: white; }
+.banner .bsum { font-size: 16px; color: alpha(white, 0.82); }
+.banner .bdev { font-size: 13px; font-weight: 600; color: alpha(white, 0.65); }
+.banner .kicker { font-size: 11px; font-weight: 800; letter-spacing: 1.6px; color: alpha(white, 0.75); }
+.banner button.white-btn { background: white; color: #111; border-radius: 999px; padding: 0 22px; min-height: 40px; font-weight: 700; }
+.banner button.ghost-btn { background: alpha(white, 0.16); color: white; border-radius: 999px; padding: 0 18px; min-height: 40px; font-weight: 600; }
+.bshot { border-radius: 14px; box-shadow: 0 16px 40px alpha(black, 0.45); }
+.feat-0 { background-image: linear-gradient(120deg, #1b2a47, #3c5a9a 60%, #6f8fd6); }
+.feat-1 { background-image: linear-gradient(120deg, #2b1b4a, #5a3cc4 60%, #9a7cf0); }
+.feat-2 { background-image: linear-gradient(120deg, #3a1d2b, #9c3d5a 60%, #e0806b); }
+.feat-3 { background-image: linear-gradient(120deg, #123a33, #1f7a64 60%, #5cc2a0); }
+carouselindicatordots { color: @window_fg_color; }
+.shelf-title { font-size: 21px; font-weight: 700; }
+.shelf-sub { font-size: 13px; color: alpha(@window_fg_color, 0.55); }
+button.apptile { padding: 14px; border-radius: 18px; background: alpha(@window_fg_color, 0.05);
+  box-shadow: inset 0 0 0 1px alpha(@window_fg_color, 0.07); }
+button.apptile:hover { background: alpha(@window_fg_color, 0.09); box-shadow: inset 0 0 0 1px alpha(@accent_bg_color, 0.45); }
+.apptile .tname { font-weight: 700; font-size: 15px; }
+.apptile .tsum { font-size: 13px; font-weight: 400; color: alpha(@window_fg_color, 0.62); }
+.banner .bsum, .banner .bdev { font-weight: 500; }
+.source { font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px;
+          background: alpha(@accent_bg_color, 0.16); color: @accent_color; }
+.source.flathub { background: alpha(#4a90d9, 0.18); color: #8cc0ff; }
+.hero-name { font-size: 34px; font-weight: 800; }
+.hero-dev { font-size: 15px; font-weight: 600; color: @accent_color; }
+.shot-big { border-radius: 18px; box-shadow: 0 18px 44px alpha(black, 0.40); }
+.info { padding: 14px 16px; border-radius: 16px; background: alpha(@window_fg_color, 0.05); box-shadow: inset 0 0 0 1px alpha(@window_fg_color, 0.07); }
+.info .k { font-size: 11px; font-weight: 700; letter-spacing: 1.2px; color: alpha(@window_fg_color, 0.50); }
+.info .v { font-size: 14px; font-weight: 600; }
+.desc { font-size: 15px; line-height: 1.5; color: alpha(@window_fg_color, 0.84); }
 "#;
 
 /// Home page shelves: AppStream IDs. Missing ones (catalog not fetched yet, app gone) are skipped.
-const SHELVES: [(&str, &[&str]); 4] = [
-    ("Games & launchers", &["com.heroicgameslauncher.hgl", "net.lutris.Lutris", "org.prismlauncher.PrismLauncher", "net.davidotek.pupgui2"]),
-    ("Chat & music", &["com.discordapp.Discord", "com.spotify.Client", "org.telegram.desktop", "com.github.IsmaelMartinez.teams_for_linux"]),
-    ("Create", &["com.obsproject.Studio", "org.kde.kdenlive", "org.gimp.GIMP", "org.kde.krita"]),
-    ("Everyday", &["org.videolan.VLC", "org.libreoffice.LibreOffice", "org.mozilla.Thunderbird", "org.gnome.Loupe"]),
+const SHELVES: [(&str, &str, &[&str]); 4] = [
+    ("Games & launchers", "Steam, Epic, GOG and Minecraft, ready for Proton", &["com.valvesoftware.Steam", "com.heroicgameslauncher.hgl", "net.lutris.Lutris", "org.prismlauncher.PrismLauncher", "net.davidotek.pupgui2", "io.github.ilya_zlobintsev.LACT"]),
+    ("Chat & music", "Talk to friends and play your music", &["com.discordapp.Discord", "com.spotify.Client", "org.telegram.desktop", "com.github.IsmaelMartinez.teams_for_linux", "im.riot.Riot", "io.bassi.Amberol"]),
+    ("Create", "Stream, edit and draw", &["com.obsproject.Studio", "org.kde.kdenlive", "org.gimp.GIMP", "org.kde.krita", "org.blender.Blender", "org.audacityteam.Audacity"]),
+    ("Everyday", "The basics, done well", &["org.videolan.VLC", "org.libreoffice.LibreOffice", "org.mozilla.Thunderbird", "org.gnome.Loupe", "org.gnome.Calculator", "md.obsidian.Obsidian"]),
+];
+
+/// The big banners at the top (they rotate). Each gets its own color, like a store front.
+const FEATURED: [(&str, &str); 4] = [
+    ("com.valvesoftware.Steam", "Game night"),
+    ("com.obsproject.Studio", "Start streaming"),
+    ("com.discordapp.Discord", "Your friends are here"),
+    ("org.blender.Blender", "Make something"),
 ];
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -36,6 +71,10 @@ struct App {
     flatpak: Option<String>, // Flathub app ID
     icon: Option<String>,
     description: String,
+    developer: String,
+    license: String,
+    homepage: String,
+    screenshot: Option<String>,
 }
 
 impl App {
@@ -56,6 +95,10 @@ fn parse_records(text: &str) -> Vec<App> {
         let (mut app, mut is_app, mut key) = (App::default(), false, String::new());
         for line in rec.lines() {
             if line.starts_with(' ') {
+                if key == "Default Screenshot URL" && app.screenshot.is_none() && line.trim().starts_with("https://") {
+                    app.screenshot = Some(line.trim().to_string());
+                    continue;
+                }
                 if key == "Description" {
                     // appstreamcli wraps at ~100 columns: rejoin lines, keep paragraphs and bullets
                     let (l, d) = (line.trim(), &mut app.description);
@@ -92,6 +135,10 @@ fn parse_records(text: &str) -> Vec<App> {
                     }
                 }
                 "Icon" if app.icon.is_none() && !v.is_empty() => app.icon = Some(v.to_string()),
+                "Developer" => app.developer = v.to_string(),
+                "License" => app.license = v.to_string(),
+                "Homepage" => app.homepage = v.to_string(),
+                "Default Screenshot URL" if v.starts_with("https://") => app.screenshot = Some(v.to_string()),
                 _ => {}
             }
         }
@@ -183,13 +230,37 @@ fn refresh() -> bool {
     run(&["pkexec".into(), "/usr/local/bin/torii-catalog-refresh".into()])
 }
 
+/// A screenshot, downloaded once into ~/.cache/storii (only https links from the catalog).
+fn screenshot_file(url: &str) -> Option<PathBuf> {
+    use std::hash::{Hash, Hasher};
+    if !url.starts_with("https://") {
+        return None;
+    }
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    url.hash(&mut h);
+    let dir = std::env::var_os("XDG_CACHE_HOME").map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cache")).join("storii");
+    let out = dir.join(format!("{:016x}.img", h.finish()));
+    if out.exists() {
+        return Some(out);
+    }
+    let _ = std::fs::create_dir_all(&dir);
+    let tmp = out.with_extension("part");
+    let ok = Command::new("curl").args(["-fsSL", "--max-time", "20", "--proto", "=https", "-o"]).arg(&tmp).arg(url)
+        .stdin(Stdio::null()).status().is_ok_and(|s| s.success());
+    (ok && std::fs::rename(&tmp, &out).is_ok()).then_some(out)
+}
+
 // ---------- UI ----------
 struct Ui {
-    win: adw::ApplicationWindow,
     toasts: adw::ToastOverlay,
-    list: gtk::Box,
     nav: adw::NavigationView,
+    home: gtk::Box,
+    results: gtk::Box,
+    stack: gtk::Stack,
 }
+
+type R = std::rc::Rc<Ui>;
 
 fn main() -> glib::ExitCode {
     let app = adw::Application::builder().application_id("org.torii.Storii").build();
@@ -205,30 +276,39 @@ fn main() -> glib::ExitCode {
 
 fn build(app: &adw::Application) {
     torii_kit::style(CSS);
-
-    let search_entry = gtk::SearchEntry::builder().placeholder_text("Search apps and games").hexpand(true).build();
-    let header = adw::HeaderBar::builder().title_widget(&search_entry).build();
-    let refresh_btn = gtk::Button::builder().icon_name("view-refresh-symbolic").tooltip_text("Get the newest app lists").build();
-    header.pack_end(&refresh_btn);
-
-    let list = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(8).margin_top(12).margin_bottom(16).margin_start(16).margin_end(16).build();
-    let clamp = adw::Clamp::builder().maximum_size(900).child(&list).build();
-    let body = gtk::Box::builder().orientation(gtk::Orientation::Vertical).build();
-    body.append(&header);
-    body.append(&gtk::ScrolledWindow::builder().child(&clamp).vexpand(true).build());
-    let home = adw::NavigationPage::builder().title("Storii").child(&body).build();
+    let home = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(26).build();
+    let results = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(16).build();
+    let stack = gtk::Stack::builder().transition_type(gtk::StackTransitionType::Crossfade).build();
+    let wrap = |b: &gtk::Box| torii_kit::scroll_page(&adw::Clamp::builder().maximum_size(1160).tightening_threshold(1160).child(b).build());
+    stack.add_named(&wrap(&home), Some("home"));
+    stack.add_named(&wrap(&results), Some("results"));
     let nav = adw::NavigationView::new();
-    nav.add(&home);
-    let toasts = adw::ToastOverlay::new();
-    toasts.set_child(Some(&nav));
-    let win = adw::ApplicationWindow::builder().application(app).title("Storii").default_width(900).default_height(680).content(&toasts).build();
-    let ui = std::rc::Rc::new(Ui { win, toasts, list, nav });
+    nav.add(&adw::NavigationPage::builder().title("Storii").tag("home").child(&stack).build());
 
+    let (win, toasts, top) = torii_kit::glass_window(app, "Storii", 1240, 820, &nav);
+    let back = gtk::Button::builder().icon_name("go-previous-symbolic").css_classes(["glass-btn"]).visible(false).valign(gtk::Align::Center).build();
+    top.append(&back);
+    top.append(&torii_kit::brand("Storii", "storii"));
+    let search = gtk::SearchEntry::builder().placeholder_text("Search apps and games").css_classes(["pill", "store-search"])
+        .hexpand(true).margin_start(40).margin_end(40).valign(gtk::Align::Center).build();
+    top.append(&search);
+    let refresh_btn = torii_kit::pill_button("Refresh", Some("view-refresh-symbolic"), "glass");
+    refresh_btn.set_tooltip_text(Some("Get the newest app lists"));
+    top.append(&refresh_btn);
+
+    let ui = std::rc::Rc::new(Ui { toasts, nav: nav.clone(), home, results, stack });
+    let n = nav.clone();
+    back.connect_clicked(move |_| {
+        n.pop();
+    });
+    let b = back.clone();
+    nav.connect_visible_page_notify(move |n| b.set_visible(n.visible_page().and_then(|p| p.tag()).as_deref() != Some("home")));
     let u = ui.clone();
-    search_entry.connect_search_changed(move |e| {
+    search.connect_search_changed(move |e| {
         let term = e.text().trim().to_string();
+        u.nav.pop_to_tag("home");
         if term.is_empty() {
-            show_home(&u);
+            u.stack.set_visible_child_name("home");
         } else if term.len() >= 2 {
             show_search(&u, term);
         }
@@ -237,7 +317,8 @@ fn build(app: &adw::Application) {
     refresh_btn.connect_clicked(move |b| do_refresh(&u, b));
 
     show_home(&ui);
-    ui.win.present();
+    win.present();
+    gtk::prelude::GtkWindowExt::set_focus(&win, None::<&gtk::Widget>);
 }
 
 fn clear(list: &gtk::Box) {
@@ -246,7 +327,7 @@ fn clear(list: &gtk::Box) {
     }
 }
 
-fn do_refresh(ui: &std::rc::Rc<Ui>, b: &gtk::Button) {
+fn do_refresh(ui: &R, b: &gtk::Button) {
     b.set_sensitive(false);
     ui.toasts.add_toast(adw::Toast::new("Getting the newest app lists…"));
     let (u, b) = (ui.clone(), b.clone());
@@ -258,8 +339,71 @@ fn do_refresh(ui: &std::rc::Rc<Ui>, b: &gtk::Button) {
     });
 }
 
-fn show_home(ui: &std::rc::Rc<Ui>) {
-    clear(&ui.list);
+fn load_picture(pic: &gtk::Picture, url: Option<String>) {
+    let Some(url) = url else { return };
+    let pic = pic.clone();
+    glib::spawn_future_local(async move {
+        if let Ok(Some(f)) = gio::spawn_blocking(move || screenshot_file(&url)).await {
+            pic.set_filename(Some(&f));
+        }
+    });
+}
+
+fn banner(ui: &R, i: usize, kicker: &str, app: App) -> gtk::Widget {
+    let b = gtk::Box::builder().spacing(28).css_classes(["banner", &format!("feat-{}", i % 4)]).hexpand(true).build();
+    let col = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(10).valign(gtk::Align::Center).hexpand(true).build();
+    col.append(&torii_kit::text(&kicker.to_uppercase(), "kicker"));
+    let row = gtk::Box::builder().spacing(16).build();
+    row.append(&app_icon(&app, 72));
+    let names = gtk::Box::builder().orientation(gtk::Orientation::Vertical).valign(gtk::Align::Center).build();
+    names.append(&torii_kit::text(&app.name, "bname"));
+    names.append(&torii_kit::text(if app.developer.is_empty() { app.source() } else { &app.developer }, "bdev"));
+    row.append(&names);
+    col.append(&row);
+    let sum = torii_kit::text(&app.summary, "bsum");
+    sum.set_max_width_chars(42);
+    col.append(&sum);
+    let btns = gtk::Box::builder().spacing(10).margin_top(10).build();
+    let inst = gtk::Button::builder().label(if installed(&app) { "Open details" } else { "Install" }).css_classes(["white-btn"]).build();
+    let more = gtk::Button::builder().label("Learn more").css_classes(["ghost-btn"]).build();
+    btns.append(&inst);
+    btns.append(&more);
+    col.append(&btns);
+    b.append(&col);
+    let pic = gtk::Picture::builder().content_fit(gtk::ContentFit::Cover).css_classes(["bshot"]).valign(gtk::Align::Center).build();
+    pic.set_overflow(gtk::Overflow::Hidden);
+    load_picture(&pic, app.screenshot.clone());
+    b.append(&adw::Clamp::builder().maximum_size(420).tightening_threshold(420).child(&{
+        let f = gtk::AspectFrame::builder().ratio(16.0 / 10.0).obey_child(false).child(&pic).width_request(380).build();
+        f
+    }).build());
+    for btn in [inst, more] {
+        let (u, a) = (ui.clone(), app.clone());
+        btn.connect_clicked(move |_| show_details(&u, &a));
+    }
+    b.upcast()
+}
+
+fn shelf(ui: &R, title: &str, sub: &str, apps: Vec<App>) -> gtk::Box {
+    let b = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(12).build();
+    let head = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(2).build();
+    head.append(&torii_kit::text(title, "shelf-title"));
+    if !sub.is_empty() {
+        head.append(&torii_kit::text(sub, "shelf-sub"));
+    }
+    b.append(&head);
+    let flow = gtk::FlowBox::builder().selection_mode(gtk::SelectionMode::None).homogeneous(true).min_children_per_line(1)
+        .max_children_per_line(3).column_spacing(12).row_spacing(12).build();
+    for a in apps {
+        flow.append(&app_tile(ui, a));
+    }
+    b.append(&flow);
+    b
+}
+
+fn show_home(ui: &R) {
+    clear(&ui.home);
+    ui.stack.set_visible_child_name("home");
     let (debian, flathub) = catalogs_present();
     if !debian && !flathub {
         let page = adw::StatusPage::builder()
@@ -267,43 +411,74 @@ fn show_home(ui: &std::rc::Rc<Ui>) {
             .title("Let's get the app lists")
             .description("Storii needs to download the list of apps once (Debian's and Flathub's). It asks for your password once.")
             .build();
-        let b = gtk::Button::builder().label("Get app lists").css_classes(["suggested-action", "action"]).halign(gtk::Align::Center).build();
+        let b = torii_kit::pill_button("Get app lists", None, "accent");
+        b.set_halign(gtk::Align::Center);
         let u = ui.clone();
         b.connect_clicked(move |b| do_refresh(&u, b));
         page.set_child(Some(&b));
-        ui.list.append(&page);
+        ui.home.append(&page);
         return;
     }
     let u = ui.clone();
     glib::spawn_future_local(async move {
-        let shelves = gio::spawn_blocking(|| {
-            SHELVES.iter().map(|(t, ids)| (t.to_string(), ids.iter().filter_map(|id| get(id)).collect::<Vec<_>>())).collect::<Vec<_>>()
+        let (feat, shelves) = gio::spawn_blocking(|| {
+            let feat: Vec<(String, App)> = FEATURED.iter().filter_map(|(id, k)| get(id).map(|a| (k.to_string(), a))).collect();
+            let shelves: Vec<(String, String, Vec<App>)> =
+                SHELVES.iter().map(|(t, sub, ids)| (t.to_string(), sub.to_string(), ids.iter().filter_map(|id| get(id)).collect())).collect();
+            (feat, shelves)
         })
         .await
         .unwrap_or_default();
-        for (title, apps) in shelves.into_iter().filter(|(_, a)| !a.is_empty()) {
-            u.list.append(&gtk::Label::builder().label(&title).xalign(0.0).css_classes(["shelf"]).build());
-            let flow = gtk::FlowBox::builder().selection_mode(gtk::SelectionMode::None).homogeneous(true).min_children_per_line(1).max_children_per_line(2).column_spacing(8).row_spacing(8).build();
-            for a in apps {
-                flow.append(&app_card(&u, a));
+        if !feat.is_empty() {
+            let car = adw::Carousel::builder().spacing(16).allow_scroll_wheel(false).build();
+            for (i, (k, a)) in feat.into_iter().enumerate() {
+                car.append(&banner(&u, i, &k, a));
             }
-            u.list.append(&flow);
+            let dots = adw::CarouselIndicatorDots::builder().carousel(&car).build();
+            let fb = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(6).build();
+            fb.append(&car);
+            fb.append(&dots);
+            u.home.append(&fb);
+            // rotate every 7 s like a store front
+            let c = car.downgrade();
+            glib::timeout_add_seconds_local(7, move || {
+                let Some(c) = c.upgrade() else { return glib::ControlFlow::Break };
+                let n = c.n_pages();
+                if n > 1 && c.is_mapped() {
+                    c.scroll_to(&c.nth_page(((c.position().round() as u32) + 1) % n), true);
+                }
+                glib::ControlFlow::Continue
+            });
+        }
+        let shelves: Vec<_> = shelves.into_iter().filter(|(_, _, a)| !a.is_empty()).collect();
+        let names: Vec<String> = std::iter::once("Everything".to_string()).chain(shelves.iter().map(|(t, _, _)| t.clone())).collect();
+        let boxes: Vec<gtk::Box> = shelves.into_iter().map(|(t, sub, a)| shelf(&u, &t, &sub, a)).collect();
+        let bx = boxes.clone();
+        let names_ref: Vec<&str> = names.iter().map(String::as_str).collect();
+        u.home.append(&torii_kit::chips(&names_ref, move |i| {
+            for (j, b) in bx.iter().enumerate() {
+                b.set_visible(i == 0 || i == j + 1);
+            }
+        }));
+        for b in boxes {
+            u.home.append(&b);
         }
     });
 }
 
-fn show_search(ui: &std::rc::Rc<Ui>, term: String) {
+fn show_search(ui: &R, term: String) {
     let u = ui.clone();
     glib::spawn_future_local(async move {
         let t = term.clone();
         let apps = gio::spawn_blocking(move || search(&t)).await.unwrap_or_default();
-        clear(&u.list);
+        clear(&u.results);
+        u.stack.set_visible_child_name("results");
         if apps.is_empty() {
-            u.list.append(&adw::StatusPage::builder().icon_name("system-search-symbolic").title("Nothing found").description(format!("No app matches “{term}”.")).build());
+            u.results.append(&adw::StatusPage::builder().icon_name("system-search-symbolic").title("Nothing found").description(format!("No app matches “{term}”.")).build());
+            return;
         }
-        for a in apps {
-            u.list.append(&app_card(&u, a));
-        }
+        let n = apps.len();
+        u.results.append(&shelf(&u, &format!("Results for “{term}”"), &format!("{n} app{}", if n == 1 { "" } else { "s" }), apps));
     });
 }
 
@@ -316,48 +491,93 @@ fn app_icon(app: &App, size: i32) -> gtk::Image {
     img
 }
 
-fn app_card(ui: &std::rc::Rc<Ui>, app: App) -> gtk::Widget {
-    let row = gtk::Box::builder().spacing(12).css_classes(["card", "appcard"]).build();
-    row.append(&app_icon(&app, 48));
-    let text = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(2).hexpand(true).valign(gtk::Align::Center).build();
-    let top = gtk::Box::builder().spacing(8).build();
-    top.append(&gtk::Label::builder().label(&app.name).xalign(0.0).css_classes(["heading"]).ellipsize(gtk::pango::EllipsizeMode::End).build());
-    top.append(&gtk::Label::builder().label(app.source()).css_classes(["source"]).valign(gtk::Align::Center).build());
-    text.append(&top);
-    text.append(&gtk::Label::builder().label(&app.summary).xalign(0.0).css_classes(["dim-label"]).ellipsize(gtk::pango::EllipsizeMode::End).build());
+fn source_badge(app: &App) -> gtk::Label {
+    let l = gtk::Label::builder().label(app.source()).css_classes(["source"]).valign(gtk::Align::Center).halign(gtk::Align::Start).build();
+    if app.package.is_none() {
+        l.add_css_class("flathub");
+    }
+    l
+}
+
+fn app_tile(ui: &R, app: App) -> gtk::Widget {
+    let row = gtk::Box::builder().spacing(14).build();
+    row.append(&app_icon(&app, 56));
+    let text = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(3).hexpand(true).valign(gtk::Align::Center).build();
+    let name = torii_kit::text(&app.name, "tname");
+    name.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    name.set_wrap(false);
+    text.append(&name);
+    let sum = torii_kit::text(&app.summary, "tsum");
+    sum.set_lines(2);
+    sum.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    sum.set_max_width_chars(30);
+    text.append(&sum);
+    text.append(&source_badge(&app));
     row.append(&text);
-    let btn = gtk::Button::builder().child(&row).css_classes(["flat"]).build();
+    let btn = gtk::Button::builder().child(&row).css_classes(["apptile"]).build();
     let u = ui.clone();
     btn.connect_clicked(move |_| show_details(&u, &app));
     btn.upcast()
 }
 
-fn show_details(ui: &std::rc::Rc<Ui>, app: &App) {
+fn info(k: &str, v: &str) -> gtk::Box {
+    let b = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(4).css_classes(["info"]).hexpand(true).build();
+    b.append(&torii_kit::text(&k.to_uppercase(), "k"));
+    let l = torii_kit::text(v, "v");
+    l.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    l.set_wrap(false);
+    b.append(&l);
+    b
+}
+
+fn show_details(ui: &R, app: &App) {
     // search results have no long description: fetch the full record
     let full = get(&app.id).filter(|a| a.package == app.package && a.flatpak == app.flatpak).unwrap_or_else(|| app.clone());
-    let body = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(14).margin_top(24).margin_bottom(24).margin_start(24).margin_end(24).build();
-    let top = gtk::Box::builder().spacing(16).build();
-    top.append(&app_icon(&full, 96));
+    let body = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(24).build();
+    let top = gtk::Box::builder().spacing(22).build();
+    top.append(&app_icon(&full, 112));
     let names = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(4).hexpand(true).valign(gtk::Align::Center).build();
-    names.append(&gtk::Label::builder().label(&full.name).xalign(0.0).css_classes(["title-1"]).wrap(true).build());
-    names.append(&gtk::Label::builder().label(&full.summary).xalign(0.0).wrap(true).css_classes(["dim-label"]).build());
-    let src = match (&full.package, &full.flatpak) {
-        (Some(p), _) => format!("From Debian · package {p}"),
-        (None, Some(id)) => format!("From Flathub · {id}"),
-        _ => String::new(),
-    };
-    names.append(&gtk::Label::builder().label(&src).xalign(0.0).css_classes(["caption"]).build());
+    names.append(&torii_kit::text(&full.name, "hero-name"));
+    if !full.developer.is_empty() {
+        names.append(&torii_kit::text(&full.developer, "hero-dev"));
+    }
+    let sum = torii_kit::text(&full.summary, "page-head-sub");
+    names.append(&sum);
+    names.append(&source_badge(&full));
     top.append(&names);
-    let action = gtk::Button::builder().css_classes(["action"]).valign(gtk::Align::Center).build();
+    let action = gtk::Button::builder().css_classes(["accent-btn"]).valign(gtk::Align::Center).build();
     top.append(&action);
     body.append(&top);
+
+    if full.screenshot.is_some() {
+        let pic = gtk::Picture::builder().content_fit(gtk::ContentFit::Contain).css_classes(["shot-big"]).halign(gtk::Align::Center).build();
+        pic.set_overflow(gtk::Overflow::Hidden);
+        load_picture(&pic, full.screenshot.clone());
+        body.append(&adw::Clamp::builder().maximum_size(860).child(&gtk::AspectFrame::builder().ratio(16.0 / 10.0).obey_child(false).child(&pic).build()).build());
+    }
+    let infos = gtk::Box::builder().spacing(12).homogeneous(true).build();
+    infos.append(&info("Source", match (&full.package, &full.flatpak) {
+        (Some(_), _) => "Debian, updates with Torii",
+        _ => "Flathub, sandboxed",
+    }));
+    infos.append(&info(if full.package.is_some() { "Package" } else { "App ID" }, full.package.as_deref().or(full.flatpak.as_deref()).unwrap_or("")));
+    let license = match full.license.as_str() {
+        "" => "Unknown",
+        l if l.starts_with("LicenseRef-proprietary") => "Proprietary",
+        l => l,
+    };
+    infos.append(&info("License", license));
+    infos.append(&info("Website", full.homepage.trim_start_matches("https://").trim_end_matches('/')));
+    body.append(&infos);
     if !full.description.is_empty() {
-        body.append(&gtk::Label::builder().label(full.description.trim_end()).xalign(0.0).wrap(true).selectable(true).build());
+        let d = torii_kit::text(full.description.trim_end(), "desc");
+        d.set_selectable(true);
+        body.append(&d);
     }
 
     let set_state = |b: &gtk::Button, inst: bool| {
         b.set_label(if inst { "Remove" } else { "Install" });
-        b.set_css_classes(if inst { &["action", "destructive-action"] } else { &["action", "suggested-action"] });
+        b.set_css_classes(if inst { &["glass-btn"] } else { &["accent-btn"] });
         b.set_sensitive(true);
     };
     set_state(&action, installed(&full));
@@ -381,11 +601,8 @@ fn show_details(ui: &std::rc::Rc<Ui>, app: &App) {
         });
     });
 
-    let header = adw::HeaderBar::new();
-    let page_body = gtk::Box::builder().orientation(gtk::Orientation::Vertical).build();
-    page_body.append(&header);
-    page_body.append(&gtk::ScrolledWindow::builder().child(&adw::Clamp::builder().maximum_size(800).child(&body).build()).vexpand(true).build());
-    ui.nav.push(&adw::NavigationPage::builder().title(&app.name).child(&page_body).build());
+    let page = torii_kit::scroll_page(&adw::Clamp::builder().maximum_size(1000).tightening_threshold(1000).child(&body).build());
+    ui.nav.push(&adw::NavigationPage::builder().title(&app.name).child(&page).build());
 }
 
 #[cfg(test)]

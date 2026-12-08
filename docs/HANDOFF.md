@@ -211,3 +211,17 @@ one theme, very lightweight, newbie-easy. All in `apps/` (workspace), installed 
 - **Next**: Torii Quickshell shell (approved: lightweight, removable; /usr/share/torii/shell, user's
   ~/.config/quickshell wins, `torii-shell off`), themed from the same palette; then polish the apps with the user
   via shot.sh; Kvantum/kdeglobals for Qt apps not done yet.
+
+## State at 2026-12-08 early (app redesign: frosted glass family)
+
+- torii-kit now has the shared look: `Shell` (frosted window, glass sidebar with brand/sections/nav counts/footer,
+  top bar + close), `glass_window`, `page_head`, `chips`, `search_pill`, `pill_button`, glass CSS, settings cards.
+  Window is transparent + Hyprland blur (skel blur now size 7 / passes 3 / popups). Dark by default:
+  /usr/share/glib-2.0/schemas/90_torii.gschema.override (compiled in post-10-system.sh with libglib's own
+  glib-compile-schemas; Torii has no `gsettings` CLI).
+- Decorii = Prism layout (library grid, On screen/Live badges, Now playing, settings with wallpaper swatches).
+  Storii = Bazaar-style (featured carousel with screenshots from the catalog, cached in ~/.cache/storii, chips,
+  tiles, app page with info cards). Tunii = Noctalia-style (accent pill tabs, section badge, full-width cards).
+  Termii/Mendii/Gamii on the Shell. fastfetch: 20-col logo + short lines (fits ~60 columns).
+- Screens: ~/.cache/torii-vm/preview/all-apps.png. Light mode of the glass look not reviewed yet.
+- Needs an ISO rebuild for blur, dark default, fastfetch and the apps; the dev VM already has them by hand.

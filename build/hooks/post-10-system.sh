@@ -37,6 +37,8 @@ for s in 16 24 32 48 64 128 256 512; do
 done
 install -D -m644 "$B/logo.svg" /usr/share/icons/hicolor/scalable/apps/torii.svg
 command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -qtf /usr/share/icons/hicolor || true
+# Torii defaults (90_torii.gschema.override); libglib ships the compiler for its own dpkg trigger
+/usr/lib/x86_64-linux-gnu/glib-2.0/glib-compile-schemas /usr/share/glib-2.0/schemas
 
 
 # --- live session: tty1 logs the live user in by itself, /etc/profile.d/torii-session.sh starts Hyprland.

@@ -1,6 +1,22 @@
 // Torii's fastfetch card: the clay torii gate. Users can override it in ~/.config/fastfetch/config.jsonc.
+// Kept narrow (logo 20 columns, short lines) so it fits a half-screen terminal without wrapping.
 {
-  "logo": { "type": "file", "source": "/usr/share/torii/branding/torii.txt", "color": { "1": "38;2;176;106;85" } },
-  "display": { "color": { "keys": "38;2;176;106;85" } },
-  "modules": ["title", "separator", "os", "kernel", "uptime", "packages", "shell", "wm", "terminal", "cpu", "gpu", "memory", "disk", "colors"]
+  "logo": { "type": "file", "source": "/usr/share/torii/branding/torii.txt", "color": { "1": "38;2;176;106;85" }, "padding": { "top": 1, "right": 3 } },
+  "display": { "color": { "keys": "38;2;176;106;85" }, "separator": "  " },
+  "modules": [
+    "title",
+    "separator",
+    { "type": "os", "key": "os", "format": "{2} {9}" },
+    { "type": "kernel", "key": "kernel", "format": "{2}" },
+    { "type": "uptime", "key": "uptime" },
+    { "type": "packages", "key": "pkgs" },
+    { "type": "wm", "key": "wm", "format": "{2} {5}" },
+    { "type": "terminal", "key": "term", "format": "{5} {6}" },
+    { "type": "cpu", "key": "cpu", "format": "{1}" },
+    { "type": "gpu", "key": "gpu", "format": "{2}" },
+    { "type": "memory", "key": "ram", "format": "{1} / {2}" },
+    { "type": "disk", "key": "disk", "format": "{1} / {2}", "folders": "/" },
+    "break",
+    { "type": "colors", "symbol": "circle" }
+  ]
 }

@@ -163,13 +163,12 @@ fn json_field(json: &str, key: &str) -> Option<String> {
 // ---------- the app ----------
 struct Ui {
     entries: Vec<Entry>,
-    win: adw::ApplicationWindow,
+    sh: Rc<torii_kit::Shell>,
     toasts: adw::ToastOverlay,
-    split: adw::NavigationSplitView,
     search: gtk::SearchEntry,
-    cat_list: gtk::ListBox,
-    content_title: adw::WindowTitle,
-    content_page: adw::NavigationPage,
+    current: RefCell<String>,
+    title: gtk::Label,
+    sub: gtk::Label,
     scroller: gtk::ScrolledWindow,
     banner: adw::Banner,
     rank_label: gtk::Label,
@@ -184,7 +183,7 @@ fn main() -> glib::ExitCode {
     let holder: App = Rc::new(RefCell::new(None));
     app.connect_activate(move |app| {
         if let Some(ui) = holder.borrow().as_ref() {
-            ui.win.present();
+            ui.sh.win.present();
             return;
         }
         let ui = build(app);
@@ -203,73 +202,50 @@ fn build(app: &adw::Application) -> Rc<Ui> {
         }
     }
 
-    let win = adw::ApplicationWindow::builder().application(app).title("Termii").default_width(1000).default_height(680).build();
-    let toasts = adw::ToastOverlay::new();
-    let split = adw::NavigationSplitView::builder().min_sidebar_width(230.0).max_sidebar_width(280.0).build();
+    let sh = torii_kit::Shell::new(app, "Termii", "forgot a command?", "termii", 1180, 780);
+    let search = torii_kit::search_pill("Search: copy, wifi, update…");
+    sh.top.append(&search);
 
-    // --- sidebar: search, topics, rank card ---
-    let side_tv = adw::ToolbarView::new();
-    let side_hb = adw::HeaderBar::new();
-    side_hb.set_title_widget(Some(&adw::WindowTitle::new("Termii", "forgot a command? normal.")));
-    side_tv.add_top_bar(&side_hb);
-    let side = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(8).margin_start(8).margin_end(8).margin_top(4).build();
-    let search = gtk::SearchEntry::builder().placeholder_text("Search: copy, wifi, update...").build();
-    side.append(&search);
-    let cat_list = gtk::ListBox::builder().css_classes(["navigation-sidebar"]).vexpand(true).build();
-    for name in [APPS.to_string(), RICE.to_string()].into_iter().chain(cats.iter().cloned()) {
-        let row = gtk::ListBoxRow::new();
-        row.set_widget_name(&name);
-        let h = gtk::Box::builder().spacing(10).margin_top(6).margin_bottom(6).margin_start(6).build();
-        h.append(&gtk::Image::from_icon_name(cat_icon(&name)));
-        h.append(&gtk::Label::builder().label(&name).xalign(0.0).build());
-        row.set_child(Some(&h));
-        cat_list.append(&row);
+    // sidebar: start here, then the command topics; the rank card sits at the bottom
+    sh.section("Start here");
+    for (i, name) in [APPS.to_string(), RICE.to_string()].into_iter().chain(cats.iter().cloned()).enumerate() {
+        if i == 2 {
+            sh.section("Commands");
+        }
+        sh.nav(&name, cat_icon(&name), &name, None);
     }
-    let sw = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).child(&cat_list).build();
-    side.append(&sw);
-    let rank_card = gtk::Box::builder().orientation(gtk::Orientation::Vertical).css_classes(["card"]).margin_bottom(10).margin_top(4).build();
-    let inner = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(4).margin_start(12).margin_end(12).margin_top(10).margin_bottom(10).build();
     let rank_label = gtk::Label::builder().xalign(0.0).css_classes(["rank"]).build();
-    let rank_sub = gtk::Label::builder().xalign(0.0).css_classes(["dim-label", "caption"]).build();
+    let rank_sub = gtk::Label::builder().xalign(0.0).css_classes(["count"]).wrap(true).build();
     let rank_bar = gtk::LevelBar::builder().min_value(0.0).max_value(1.0).build();
+    let inner = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(6).margin_start(8).margin_end(8).margin_bottom(4).build();
     inner.append(&rank_label);
     inner.append(&rank_bar);
     inner.append(&rank_sub);
-    rank_card.append(&inner);
-    side.append(&rank_card);
-    side_tv.set_content(Some(&side));
-    split.set_sidebar(Some(&adw::NavigationPage::new(&side_tv, "Termii")));
+    sh.foot.append(&inner);
+    sh.foot.set_visible(true);
 
-    // --- content: title, drivers banner, scrolling cards ---
-    let tv = adw::ToolbarView::new();
-    let hb = adw::HeaderBar::new();
-    let content_title = adw::WindowTitle::new("", "");
-    hb.set_title_widget(Some(&content_title));
-    tv.add_top_bar(&hb);
+    // content: big heading, drivers banner, scrolling cards
+    let (head, sub) = torii_kit::page_head("", "", None);
+    let title = head.first_child().and_then(|c| c.first_child()).and_downcast::<gtk::Label>().unwrap();
+    head.set_margin_start(18);
+    head.set_margin_end(22);
     let banner = adw::Banner::new("");
     banner.connect_button_clicked(|_| spawn(&["foot", "-e", "sh", "-c", "torii-drivers; echo; read -p 'Press Enter to close' x"]));
-    tv.add_top_bar(&banner);
-    let scroller = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).build();
-    tv.set_content(Some(&scroller));
-    let content_page = adw::NavigationPage::new(&tv, "Commands");
-    split.set_content(Some(&content_page));
-
-    toasts.set_child(Some(&split));
-    win.set_content(Some(&toasts));
-    // narrow window: sidebar and content become two pages
-    let bp = adw::Breakpoint::new(adw::BreakpointCondition::parse("max-width: 640sp").expect("breakpoint"));
-    bp.add_setter(&split, "collapsed", Some(&true.to_value()));
-    win.add_breakpoint(bp);
+    let scroller = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).build();
+    let main = gtk::Box::builder().orientation(gtk::Orientation::Vertical).build();
+    main.append(&head);
+    main.append(&banner);
+    main.append(&scroller);
+    sh.stack.add_named(&main, Some("main"));
 
     let ui = Rc::new(Ui {
         entries,
-        win,
-        toasts,
-        split,
+        toasts: sh.toasts.clone(),
+        sh: sh.clone(),
         search,
-        cat_list,
-        content_title,
-        content_page,
+        current: RefCell::new(APPS.to_string()),
+        title,
+        sub,
         scroller,
         banner,
         rank_label,
@@ -277,31 +253,33 @@ fn build(app: &adw::Application) -> Rc<Ui> {
         rank_bar,
     });
 
-    let u = ui.clone();
-    ui.cat_list.connect_row_selected(move |_, row| {
-        if let Some(row) = row {
-            show_category(&u, &row.widget_name());
+    let u = Rc::downgrade(&ui);
+    sh.connect_nav(move |id| {
+        if let Some(u) = u.upgrade() {
+            *u.current.borrow_mut() = id.to_string();
+            show_category(&u, id);
         }
     });
     let u = ui.clone();
     ui.search.connect_search_changed(move |s| on_search(&u, &s.text()));
 
     update_rank(&ui);
-    ui.win.present();
-    ui.cat_list.select_row(ui.cat_list.row_at_index(0).as_ref());
+    sh.win.present();
+    sh.select(APPS);
+    gtk::prelude::GtkWindowExt::set_focus(&sh.win, None::<&gtk::Widget>);
     check_drivers(&ui);
     ui
 }
 
 fn show(ui: &Rc<Ui>, title: &str, subtitle: &str, widgets: Vec<gtk::Widget>) {
-    ui.content_title.set_title(title);
-    ui.content_title.set_subtitle(subtitle);
-    ui.content_page.set_title(title);
+    ui.title.set_label(title);
+    ui.sub.set_label(subtitle);
+    ui.sub.set_visible(!subtitle.is_empty());
     let col = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(12).build();
     for w in widgets {
         col.append(&w);
     }
-    let clamp = adw::Clamp::builder().maximum_size(760).margin_start(16).margin_end(16).margin_top(12).margin_bottom(24).child(&col).build();
+    let clamp = adw::Clamp::builder().maximum_size(900).tightening_threshold(900).halign(gtk::Align::Start).margin_start(18).margin_end(22).margin_top(4).margin_bottom(24).child(&col).build();
     ui.scroller.set_child(Some(&clamp));
     ui.scroller.vadjustment().set_value(0.0);
 }
@@ -318,15 +296,13 @@ fn show_category(ui: &Rc<Ui>, name: &str) {
         let cards: Vec<gtk::Widget> = ui.entries.iter().filter(|e| e.cat == name).map(|e| cmd_card(ui, e).upcast()).collect();
         show(ui, name, &format!("{} commands", cards.len()), cards);
     }
-    ui.split.set_show_content(true);
 }
 
 fn on_search(ui: &Rc<Ui>, text: &str) {
     let q = text.trim().to_lowercase();
     if q.is_empty() {
-        if let Some(row) = ui.cat_list.selected_row() {
-            show_category(ui, &row.widget_name());
-        }
+        let cur = ui.current.borrow().clone();
+        show_category(ui, &cur);
         return;
     }
     let hits: Vec<gtk::Widget> = ui
@@ -351,7 +327,7 @@ fn on_search(ui: &Rc<Ui>, text: &str) {
 
 // ---------- command card ----------
 fn cmd_card(ui: &Rc<Ui>, e: &Entry) -> gtk::Box {
-    let card = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(8).css_classes(["card", "cmdcard"]).build();
+    let card = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(8).css_classes(["tile"]).build();
     let top = gtk::Box::builder().spacing(8).build();
     top.append(&gtk::Label::builder().label(&e.cmd).xalign(0.0).selectable(true).css_classes(["cmd"]).hexpand(true).wrap(true).build());
     top.append(&gtk::Label::builder().label(level_name(&e.level)).css_classes(["levelpill"]).valign(gtk::Align::Center).build());
@@ -363,14 +339,14 @@ fn cmd_card(ui: &Rc<Ui>, e: &Entry) -> gtk::Box {
 
     let out = gtk::Label::builder().xalign(0.0).yalign(0.0).selectable(true).wrap(true).css_classes(["output"]).visible(false).build();
     let btns = gtk::Box::builder().spacing(8).halign(gtk::Align::End).build();
-    let copy = gtk::Button::builder().label("Copy").css_classes(["flat"]).tooltip_text("Copy the command, then paste it in a terminal").build();
+    let copy = gtk::Button::builder().label("Copy").css_classes(["glass-btn"]).tooltip_text("Copy the command, then paste it in a terminal").build();
     let (u, cmd) = (ui.clone(), e.cmd.clone());
     copy.connect_clicked(move |_| copy_text(&u, &cmd));
     btns.append(&copy);
     if e.tryit != "-" {
         let run = gtk::Button::builder()
             .label("Try it")
-            .css_classes(["suggested-action", "action"])
+            .css_classes(["accent-btn"])
             .tooltip_text(format!("Runs a safe example:  {}", e.tryit))
             .build();
         let (u, e2, out2, tried2) = (ui.clone(), e.clone(), out.clone(), tried.clone());
@@ -385,7 +361,7 @@ fn cmd_card(ui: &Rc<Ui>, e: &Entry) -> gtk::Box {
 }
 
 fn copy_text(ui: &Rc<Ui>, text: &str) {
-    ui.win.clipboard().set_text(text);
+    ui.sh.win.clipboard().set_text(text);
     toast(ui, "Copied! Paste it in a terminal with Ctrl+Shift+V");
 }
 
@@ -467,21 +443,34 @@ fn check_drivers(ui: &Rc<Ui>) {
 
 // ---------- "Your Torii apps": what each one is for (first page, so the welcome shows it) ----------
 fn app_cards() -> Vec<gtk::Widget> {
-    [
-        ("Tunii", "tunii", "Settings: screens, night light, sound, Bluetooth, mouse, keyboard, battery, dark mode", "Open Tunii"),
-        ("Storii", "storii", "Get apps and game launchers: Discord, Spotify, Steam games, Heroic and more", "Open Storii"),
-        ("Gamii", "gamii", "Game won't start or runs badly? Checks your drivers and gives Steam launch options that help", "Open Gamii"),
-        ("Mendii", "mendii", "Something not working? Finds the problem and fixes it. Broke something? Go back in time", "Open Mendii"),
-        ("Decorii", "decorii", "Wallpapers: pictures or live videos that pause while you game", "Open Decorii"),
-    ]
-    .into_iter()
-    .map(|(name, cmd, what, open)| rice_card(name, what, Some((open, Box::new(move || spawn(&[cmd])))), cmd))
-    .collect()
+    let flow = gtk::FlowBox::builder().selection_mode(gtk::SelectionMode::None).homogeneous(true).min_children_per_line(1)
+        .max_children_per_line(2).column_spacing(14).row_spacing(14).build();
+    for (name, cmd, what) in [
+        ("Tunii", "tunii", "Settings: screens, night light, sound, Bluetooth, mouse, keyboard, battery, dark mode"),
+        ("Storii", "storii", "Get apps and game launchers: Discord, Spotify, Steam games, Heroic and more"),
+        ("Decorii", "decorii", "Wallpapers, pictures or live videos. Your whole desktop takes its colors from it"),
+        ("Gamii", "gamii", "Game won't start or runs badly? Checks your drivers and gives Steam launch options that help"),
+        ("Mendii", "mendii", "Something not working? Finds the problem and fixes it. Broke something? Go back in time"),
+    ] {
+        let b = gtk::Box::builder().spacing(16).build();
+        b.append(&gtk::Image::builder().icon_name(cmd).pixel_size(52).valign(gtk::Align::Start).build());
+        let col = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(4).hexpand(true).build();
+        col.append(&torii_kit::text(name, "section-title"));
+        let w = torii_kit::text(what, "fine");
+        w.set_lines(3);
+        col.append(&w);
+        b.append(&col);
+        b.append(&gtk::Image::builder().icon_name("go-next-symbolic").valign(gtk::Align::Center).css_classes(["dim-label"]).build());
+        let btn = gtk::Button::builder().child(&b).css_classes(["tile"]).build();
+        btn.connect_clicked(move |_| spawn(&[cmd]));
+        flow.append(&btn);
+    }
+    vec![flow.upcast()]
 }
 
 // ---------- "Make it yours": ricing ----------
 fn rice_card(title: &str, body: &str, button: Option<(&str, Box<dyn Fn() + 'static>)>, icon: &str) -> gtk::Widget {
-    let card = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(8).css_classes(["card", "cmdcard"]).build();
+    let card = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(8).css_classes(["tile"]).build();
     let top = gtk::Box::builder().spacing(10).build();
     let img = gtk::Image::from_icon_name(icon);
     if !icon.ends_with("-symbolic") { img.set_pixel_size(32) } // a real app icon, not a line symbol
@@ -490,7 +479,7 @@ fn rice_card(title: &str, body: &str, button: Option<(&str, Box<dyn Fn() + 'stat
     card.append(&top);
     card.append(&gtk::Label::builder().label(body).xalign(0.0).wrap(true).use_markup(true).build());
     if let Some((label, action)) = button {
-        let b = gtk::Button::builder().label(label).css_classes(["suggested-action", "action"]).halign(gtk::Align::End).build();
+        let b = gtk::Button::builder().label(label).css_classes(["accent-btn"]).halign(gtk::Align::End).build();
         b.connect_clicked(move |_| action());
         card.append(&b);
     }
@@ -565,7 +554,7 @@ fn rice_cards(ui: &Rc<Ui>) -> Vec<gtk::Widget> {
              scripts won't run on Torii, but the config files usually do. If something breaks, restore (card 8).",
             Some((
                 "Browse Hyprland setups",
-                Box::new(move || gtk::UriLauncher::new("https://github.com/topics/hyprland-dotfiles").launch(Some(&u6.win), None::<&gio::Cancellable>, |_| {})),
+                Box::new(move || gtk::UriLauncher::new("https://github.com/topics/hyprland-dotfiles").launch(Some(&u6.sh.win), None::<&gio::Cancellable>, |_| {})),
             )),
             "system-search-symbolic",
         ),
@@ -575,7 +564,7 @@ fn rice_cards(ui: &Rc<Ui>) -> Vec<gtk::Widget> {
              wallpaper picker, gaming panel and built-in apps. Made by <b>Sarods2D</b>, free under the MIT license.",
             Some((
                 "See Iridium Shell",
-                Box::new(move || gtk::UriLauncher::new("https://github.com/sarodscommits/IridumShell-IridiumDots").launch(Some(&u7.win), None::<&gio::Cancellable>, |_| {})),
+                Box::new(move || gtk::UriLauncher::new("https://github.com/sarodscommits/IridumShell-IridiumDots").launch(Some(&u7.sh.win), None::<&gio::Cancellable>, |_| {})),
             )),
             "starred-symbolic",
         ),
@@ -585,7 +574,7 @@ fn rice_cards(ui: &Rc<Ui>) -> Vec<gtk::Widget> {
              dotfiles to borrow from.",
             Some((
                 "Open the Hyprland wiki",
-                Box::new(move || gtk::UriLauncher::new("https://wiki.hypr.land").launch(Some(&u4.win), None::<&gio::Cancellable>, |_| {})),
+                Box::new(move || gtk::UriLauncher::new("https://wiki.hypr.land").launch(Some(&u4.sh.win), None::<&gio::Cancellable>, |_| {})),
             )),
             "help-browser-symbolic",
         ),

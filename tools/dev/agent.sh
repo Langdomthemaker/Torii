@@ -2,6 +2,7 @@
 # VM half of the design loop. Runs inside the TEST VM's Hyprland session only (never in the ISO):
 # asks the host for a command every second, runs it as this user, sends the output back.
 H=http://10.0.2.2:8765
+pkill -x hypridle   # test VM: never dim, lock or sleep under the design loop
 while :; do
   job=$(curl -fsS --max-time 5 "$H/cmd" 2>/dev/null)
   if [ -n "$job" ]; then

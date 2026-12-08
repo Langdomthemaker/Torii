@@ -525,55 +525,83 @@ fn look_page() -> Rc<Page> {
             && gio::Settings::new("org.gnome.desktop.interface").set_string("color-scheme", scheme).is_ok();
         p2.note(&if ok { format!("Same as: gsettings set org.gnome.desktop.interface color-scheme {scheme}") } else { "Couldn't change it".into() });
     });
+    let colors = adw::ActionRow::builder().title("Wallpaper and colors").subtitle("Apps, borders, lock screen and terminal take their colors from your wallpaper. Pick one in Decorii").activatable(true).build();
+    colors.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+    colors.connect_activated(|_| { let _ = std::process::Command::new("decorii").spawn(); });
+    g.add(&colors);
     p
+}
+
+/// Noctalia-style settings: solid accent pill for the open section, a big icon badge on each page.
+const CSS: &str = r#"
+list.nav > row:selected { background: @accent_bg_color; box-shadow: none; }
+list.nav > row:selected image, list.nav > row:selected label { color: @accent_fg_color; }
+list.nav > row:selected .count { color: alpha(@accent_fg_color, 0.7); }
+.sec-badge { min-width: 52px; min-height: 52px; border-radius: 16px; background: alpha(@accent_bg_color, 0.20); color: @accent_color; }
+.tunii-head { margin: 4px 26px 0 22px; }
+preferencespage > scrolledwindow > viewport > clamp { margin-top: 0; }
+"#;
+
+/// PreferencesPage centers a 600px column; Torii's settings fill the width, aligned with the page title.
+fn widen(w: &gtk::Widget) -> bool {
+    let mut c = w.first_child();
+    while let Some(x) = c {
+        if let Some(cl) = x.downcast_ref::<adw::Clamp>() {
+            cl.set_maximum_size(1400);
+            cl.set_tightening_threshold(1400);
+            cl.set_margin_start(10);
+            cl.set_margin_end(14);
+            return true;
+        }
+        if widen(&x) { return true }
+        c = x.next_sibling();
+    }
+    false
 }
 
 fn main() -> glib::ExitCode {
     let app = adw::Application::builder().application_id("org.torii.Tunii").build();
     app.connect_activate(|app| {
         if let Some(w) = app.active_window() { return w.present() }
-        torii_kit::style("");
-        let win = adw::ApplicationWindow::builder().application(app).title("Tunii").default_width(940).default_height(680).build();
+        torii_kit::style(CSS);
+        let sh = torii_kit::Shell::new(app, "Tunii", "settings", "tunii", 1180, 780);
         let conf = Rc::new(RefCell::new(load_conf()));
-        let sections: Vec<(&str, &str, Box<dyn Fn() -> Rc<Page>>)> = vec![
-            ("Display", "video-display-symbolic", { let (w, c) = (win.clone(), conf.clone()); Box::new(move || display_page(&w, &c)) }),
-            ("Sound", "audio-volume-high-symbolic", Box::new(sound_page)),
-            ("Bluetooth", "bluetooth-symbolic", Box::new(bluetooth_page)),
-            ("Mouse and keyboard", "input-mouse-symbolic", { let c = conf.clone(); Box::new(move || input_page(&c)) }),
-            ("Power", "battery-symbolic", Box::new(power_page)),
-            ("Appearance", "applications-graphics-symbolic", Box::new(look_page)),
+        type Make = Box<dyn Fn() -> Rc<Page>>;
+        let sections: Vec<(&str, &str, &str, &str, Make)> = vec![
+            ("display", "Display", "video-display-symbolic", "Screens, resolution, size and night light", { let (w, c) = (sh.win.clone(), conf.clone()); Box::new(move || display_page(&w, &c)) }),
+            ("sound", "Sound", "audio-volume-high-symbolic", "Where sound plays, and how loud", Box::new(sound_page)),
+            ("bluetooth", "Bluetooth", "bluetooth-symbolic", "Headphones, controllers and speakers", Box::new(bluetooth_page)),
+            ("input", "Mouse and keyboard", "input-mouse-symbolic", "Pointer speed, scrolling and keyboard layout", { let c = conf.clone(); Box::new(move || input_page(&c)) }),
+            ("power", "Power", "battery-symbolic", "Performance or battery, and screen brightness", Box::new(power_page)),
+            ("look", "Appearance", "applications-graphics-symbolic", "Light or dark, and colors from your wallpaper", Box::new(look_page)),
         ];
-        let sidebar = gtk::ListBox::builder().css_classes(["navigation-sidebar"]).build();
-        for (name, icon, _) in &sections {
-            let b = gtk::Box::builder().spacing(12).margin_top(4).margin_bottom(4).build();
-            b.append(&gtk::Image::from_icon_name(icon));
-            b.append(&text(name, ""));
-            sidebar.append(&b);
+        sh.section("Device");
+        for (i, (id, name, icon, _, _)) in sections.iter().enumerate() {
+            if i == 4 { sh.section("Personal") }
+            sh.nav(id, icon, name, None);
         }
-        let content = adw::ToolbarView::new();
-        let header = adw::HeaderBar::new();
-        content.add_top_bar(&header);
-        let split = adw::NavigationSplitView::builder()
-            .sidebar(&adw::NavigationPage::builder().title("Tunii").child(&{
-                let v = adw::ToolbarView::new();
-                v.add_top_bar(&adw::HeaderBar::new());
-                v.set_content(Some(&sidebar));
-                v
-            }).build())
-            .content(&adw::NavigationPage::builder().title("Display").child(&content).build())
-            .min_sidebar_width(240.0).max_sidebar_width(280.0).build();
-        let (cnt, split2) = (content.clone(), split.clone());
+        let sections = Rc::new(sections);
+        let sh2 = Rc::downgrade(&sh);
         // pages are built when opened, so Tunii starts fast and each page shows fresh values
-        sidebar.connect_row_selected(move |_, row| {
-            let Some(row) = row else { return };
-            let (name, _, make) = &sections[row.index() as usize];
-            cnt.set_content(Some(&make().finish().page));
-            if let Some(p) = split2.content() { p.set_title(name) }
-            split2.set_show_content(true);
+        sh.connect_nav(move |id| {
+            let (Some(sh), Some((_, name, icon, desc, make))) = (sh2.upgrade(), sections.iter().find(|s| s.0 == id)) else { return };
+            let head = gtk::Box::builder().spacing(16).css_classes(["tunii-head"]).build();
+            let badge = gtk::Box::builder().css_classes(["sec-badge"]).valign(gtk::Align::Center).build();
+            badge.append(&gtk::Image::builder().icon_name(*icon).pixel_size(24).halign(gtk::Align::Center).valign(gtk::Align::Center).hexpand(true).build());
+            badge.set_hexpand(false);
+            head.append(&badge);
+            head.append(&torii_kit::page_head(name, desc, None).0);
+            let col = gtk::Box::builder().orientation(gtk::Orientation::Vertical).build();
+            col.append(&head);
+            let page = make().finish();
+            page.page.set_vexpand(true);
+            widen(page.page.upcast_ref());
+            col.append(&page.page);
+            sh.set_page(id, &col);
         });
-        if let Some(first) = sidebar.row_at_index(std::env::var("TUNII_PAGE").ok().and_then(|p| p.parse().ok()).unwrap_or(0)) { sidebar.select_row(Some(&first)) }
-        win.set_content(Some(&split));
-        win.present();
+        let first = std::env::var("TUNII_PAGE").ok().and_then(|p| p.parse::<usize>().ok()).unwrap_or(0);
+        sh.select(["display", "sound", "bluetooth", "input", "power", "look"].get(first).copied().unwrap_or("display"));
+        sh.win.present();
     });
     app.run()
 }
