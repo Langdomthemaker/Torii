@@ -451,6 +451,14 @@ hl.on("hyprland.start", function() hl.exec_cmd("termii --welcome") end)
 hl.bind(mainMod .. " + F1", hl.dsp.exec_cmd("termii"))
 
 
+-- Torii: window border colors from your wallpaper (Decorii writes torii-colors.lua; delete it to keep these)
+local colors = (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/hypr/torii-colors.lua"
+local cf = io.open(colors)
+if cf then
+    cf:close()
+    pcall(dofile, colors)
+end
+
 -- Torii: Tunii (the settings app) saves your choices in tunii.lua; they go last so they win.
 -- A broken tunii.lua is skipped instead of breaking the desktop (delete it to start over).
 local tunii = (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/hypr/tunii.lua"

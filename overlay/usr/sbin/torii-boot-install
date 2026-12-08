@@ -81,6 +81,13 @@ fi
 
 # --- live-session leftovers that must not reach the installed system ---
 rm -f /etc/live/config.conf.d/torii.conf
-
+# tty1 auto-login: the live USB's drop-in (user "live") came along with the system files. Replace it with the
+# account the installer put in the "autologin" group ("Log in automatically" ticked), or a normal text login.
+auto=$(getent group autologin | cut -d: -f4 | cut -d, -f1)
+if [ -n "$auto" ] && getent passwd "$auto" >/dev/null; then
+  say "tty1 logs $auto in by itself (the desktop starts at the lock screen)"; torii-autologin "$auto"
+else
+  say "No auto-login: tty1 asks for the account"; torii-autologin --off
+fi
 
 torii-boot-sync     # final menu: now with the snapshot config in place

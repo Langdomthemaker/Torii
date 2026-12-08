@@ -1,11 +1,13 @@
 //! Decorii: Torii's wallpaper app. Pictures (swaybg) and live videos (mpvpaper) from ~/Wallpapers.
 //!
 //!   decorii            open the picker (it closes fully when you close it; wallpapers keep running)
-//!   decorii --restore  put the saved wallpaper back (Hyprland runs this at login)
+//!   decorii --restore  put the saved wallpaper back (Hyprland runs this at login); colors it all if never done
 //!   decorii --stop     back to the Torii wallpaper
 //!   decorii --gamewatch pause live wallpapers while a game is on screen (Decorii starts this itself)
 //!
 //! GTK4 + libadwaita, limited to what Debian 13 ships (GTK 4.18, libadwaita 1.7).
+
+mod theme;
 
 use adw::prelude::*;
 use gtk::{gio, glib};
@@ -233,6 +235,12 @@ fn apply(s: &Settings) {
     }
 }
 
+/// Apps + desktop colors from the wallpaper on screen (the Torii photo when nothing is picked).
+fn retheme(s: &Settings) {
+    let p = s.current.clone().filter(|p| p.exists()).unwrap_or_else(|| TORII_WALLPAPER.into());
+    theme::apply_from(&p);
+}
+
 // ---------- game mode ----------
 fn gamewatch_pidfile() -> PathBuf {
     cache().join("gamewatch.pid")
@@ -361,6 +369,9 @@ fn main() -> glib::ExitCode {
             if s.current.is_some() {
                 apply(&s);
             }
+            if !theme::has_theme() {
+                retheme(&s); // first login: apps + desktop take their colors from the wallpaper
+            }
             return glib::ExitCode::SUCCESS;
         }
         Some("--stop") => {
@@ -368,6 +379,7 @@ fn main() -> glib::ExitCode {
             s.current = None;
             s.save();
             apply(&s);
+            retheme(&s);
             return glib::ExitCode::SUCCESS;
         }
         Some("--gamewatch") => {
@@ -392,7 +404,11 @@ fn apply_async(s: Settings, toasts: &adw::ToastOverlay, msg: &str) {
     s.save();
     let (toasts, msg) = (toasts.clone(), msg.to_string());
     glib::spawn_future_local(async move {
-        let _ = gio::spawn_blocking(move || apply(&s)).await;
+        let _ = gio::spawn_blocking(move || {
+            apply(&s);
+            retheme(&s);
+        })
+        .await;
         if !msg.is_empty() {
             toasts.add_toast(adw::Toast::new(&msg));
         }

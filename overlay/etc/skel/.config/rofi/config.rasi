@@ -15,16 +15,19 @@ configuration {
 }
 
 * {
-    /* colors from the torii photo: deep sea slate + mist */
+    /* defaults; colors.rasi (imported at the end, written by Decorii from your wallpaper) overrides them */
     main-bg:          #1c1e22d9;
     main-ex:          #ffffff12;
     accent:           #5e81acff;
     accent-fg:        #ffffffff;
     glass-line:       #ffffff2e;
     dim-fg:           #c9d6e2c0;
+    fg:               #e8eef3ff;
+    sel-bg:           #ffffffc4;
+    sel-fg:           #1c1e22ff;
 
     background-color: transparent;
-    text-color:       #e8eef3ff;
+    text-color:       @fg;
 }
 
 window {
@@ -82,11 +85,11 @@ element {
     border-radius:    12px;
     background-color: transparent;
 }
-element normal.normal, element alternate.normal, element normal.urgent { background-color: transparent; text-color: #e8eef3ff; }
+element normal.normal, element alternate.normal, element normal.urgent { background-color: transparent; text-color: @fg; }
 element normal.active, element alternate.active { text-color: @accent; }
 element selected.normal, element selected.active {
-    background-color: #ffffffc4;
-    text-color:       #1c1e22ff;
+    background-color: @sel-bg;
+    text-color:       @sel-fg;
 }
 
 element-icon {
@@ -103,3 +106,5 @@ element-text {
 }
 
 message, textbox { background-color: transparent; text-color: @dim-fg; }
+
+@import "colors"

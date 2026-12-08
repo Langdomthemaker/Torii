@@ -66,11 +66,33 @@ pub fn style(extra: &str) {
     gtk::style_context_add_provider_for_display(&display, &light, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
     let dark = gtk::CssProvider::new();
     dark.load_from_string(CSS_DARK);
+    // Colors from the wallpaper (Decorii writes them); reloaded live when the wallpaper changes.
+    let dir = std::env::var_os("XDG_CONFIG_HOME")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config"))
+        .join("torii");
+    let (wall, wall_dark) = (gtk::CssProvider::new(), gtk::CssProvider::new());
+    let load = {
+        let (dir, wall, wall_dark) = (dir.clone(), wall.clone(), wall_dark.clone());
+        move || {
+            wall.load_from_string(&std::fs::read_to_string(dir.join("colors.css")).unwrap_or_default());
+            wall_dark.load_from_string(&std::fs::read_to_string(dir.join("colors-dark.css")).unwrap_or_default());
+        }
+    };
+    load();
+    gtk::style_context_add_provider_for_display(&display, &wall, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 2);
+    let _ = std::fs::create_dir_all(&dir);
+    if let Ok(mon) = gtk::gio::File::for_path(&dir).monitor_directory(gtk::gio::FileMonitorFlags::WATCH_MOVES, gtk::gio::Cancellable::NONE) {
+        mon.connect_changed(move |_, _, _, _| load());
+        std::mem::forget(mon); // lives as long as the app
+    }
     let apply = move |sm: &adw::StyleManager| {
         if sm.is_dark() {
             gtk::style_context_add_provider_for_display(&display, &dark, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
+            gtk::style_context_add_provider_for_display(&display, &wall_dark, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 3);
         } else {
             gtk::style_context_remove_provider_for_display(&display, &dark);
+            gtk::style_context_remove_provider_for_display(&display, &wall_dark);
         }
     };
     let sm = adw::StyleManager::default();

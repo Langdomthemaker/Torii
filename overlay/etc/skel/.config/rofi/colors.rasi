@@ -1,0 +1,10 @@
+/* Launcher colors. Decorii rewrites this from your wallpaper; these are Torii's defaults. */
+* {
+    main-bg: #1c1e22d9;
+    accent: #5e81acff;
+    accent-fg: #ffffffff;
+    fg: #e8eef3ff;
+    dim-fg: #c9d6e2c0;
+    sel-bg: #ffffffc4;
+    sel-fg: #1c1e22ff;
+}

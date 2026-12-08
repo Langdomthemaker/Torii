@@ -111,7 +111,7 @@ one theme, very lightweight, newbie-easy. All in `apps/` (workspace), installed 
 - User's call: Torii Setup "looks AI", so it's gone (apps/setup, torii-setup-apply, its polkit rule, the
   setup-apps/cleanup units, /usr/share/torii/setup). Like CachyOS, Calamares has a Users page again
   (users.conf: name, login, `${login}-torii` hostname, password >= 6, "Log in automatically" ticked by
-  default -> autologin group -> shellprocess@torii-user runs `torii-autologin USER`). Desktop starts at hyprlock
+  default -> autologin group -> torii-boot-install runs `torii-autologin USER`, replacing the live drop-in). Desktop starts at hyprlock
   only when the tty1 autologin drop-in exists. First login opens `termii --welcome` (existing). The
   "Setup" notes below are history. Looks get refined later (glass mockups in the scratchpad were put on hold).
 - NEXT: Decorii themes apps + desktop from the wallpaper like the user's matugen setup (Material You via the
@@ -190,3 +190,24 @@ one theme, very lightweight, newbie-easy. All in `apps/` (workspace), installed 
    first run `hyprctl eval 'hl.config({ input = { repeat_delay = 30000 } })'` in the VM, or serve a
    script from the host (`python3 -m http.server --bind 127.0.0.1`, VM: `curl 10.0.2.2:PORT/f | sh`).
    A failed Calamares run leaves the target mounted (Erase disk disappears): `umount -R /tmp/calamares-root-*`.
+
+## State at 2026-12-07 night 2 (design loop + wallpaper theming)
+
+- **Installer autologin bug found + fixed**: first boot after a GUI install showed "Authentication failure" on
+  tty1 because the live USB's getty drop-in (`--autologin live`) was copied into the install. The
+  `shellprocess@torii-user` step is gone; `torii-boot-install` now reads the `autologin` group (ticked box) and runs
+  `torii-autologin USER`, else `torii-autologin --off`. Verified by hand in the dev VM (lookup + torii-autologin ->
+  boots to hyprlock with the installer's full name). NOT yet verified through a fresh ISO install: do that next build.
+- **Design loop, no ISO rebuild** (`tools/dev/`, see its README): persistent hidden dev VM in ~/.cache/torii-vm/dev
+  (installed from the 568723a ISO, user samt / kiraz-gate-77, autologin), `shot.sh APP` = incremental build in the
+  `torii-rust` image -> run in the VM -> window screenshot -> notification + Gwenview on the user's desktop
+  (~40 s incl. build). `screen.sh`, `run.sh`, `put.sh`. Agent lives only in the dev VM's ~/.config/hypr/hyprland.lua.
+- **Wallpaper theming (Decorii)**: `apps/decorii/src/theme.rs`, material-colors 0.4 (matugen's maths: Celebi +
+  Score + TonalSpot), pixels via ffmpeg. Runs on every apply, on `--stop`, and on `--restore` when
+  ~/.config/torii/colors.css is missing (first login). ~290 ms in the VM. Writes torii/colors{,-dark}.css (torii-kit
+  watches the dir and reloads live), hypr/torii-colors.lua (borders; hyprland.lua pcall-loads it before tunii.lua,
+  then `hyprctl reload`), hypr/hyprlock-colors.conf, rofi/colors.rasi, foot/colors.ini (ANSI hues stay in
+  foot.ini), gtk-{3,4}.0/gtk.css only if absent or ours. Skel ships default copies of each include.
+- **Next**: Torii Quickshell shell (approved: lightweight, removable; /usr/share/torii/shell, user's
+  ~/.config/quickshell wins, `torii-shell off`), themed from the same palette; then polish the apps with the user
+  via shot.sh; Kvantum/kdeglobals for Qt apps not done yet.
