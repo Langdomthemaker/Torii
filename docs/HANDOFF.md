@@ -66,7 +66,7 @@ password screen"). Design:
   file (a file bind-mount pins the old inode after a rebuild). Don't name CSS classes `title` (libadwaita rows use it).
 
 ## Torii apps (2026-12-07): one look, all Rust, all on torii-kit
-User asked for "storii, decorii and what else to help him learn" -> picked all four, -ii names, unslop UI,
+Goal: included apps that help a new Linux user learn -> all four built, -ii names, unslop UI,
 one theme, very lightweight, newbie-easy. All in `apps/` (workspace), installed by build-iso.sh step 0.
 - `apps/kit` (torii-kit): the shared unslop CSS (light + dark ink ramp, slate accent), label/text/page/
   keycaps/dot helpers, `run()` (no shell) and `background()` (off the UI thread). Every app uses it, incl.

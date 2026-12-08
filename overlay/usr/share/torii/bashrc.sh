@@ -5,7 +5,7 @@ alias ez='termii'
 alias ll='ls -lah --color=auto'
 alias update='sudo apt update && sudo apt upgrade'
 
-# Friendly (not scary) typo handler: points him at Termii instead of a wall of text.
+# Friendly (not scary) typo handler: points you at Termii instead of a wall of text.
 command_not_found_handle() {
   printf '\033[1;33m"%s" isn'"'"'t a command I know.\033[0m Typo? Hit Tab to autocomplete, or run \033[1;34mtermii\033[0m and find the right one.\n' "$1" >&2
   return 127

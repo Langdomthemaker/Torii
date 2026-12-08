@@ -4,9 +4,8 @@ A bare-bones, gaming-tuned, hardened Debian 13 ("trixie") remix: stock Hyprland 
 (Fortnite-ready), a boot-menu time machine, NVIDIA ready, encrypted DNS, no telemetry, no bloat.
 Built for a first-time Linux user who games.
 
-> **Status: v0.1 in testing.** The ISO builds and boots with Secure Boot on (QEMU + Microsoft keys).
-> A scripted install boots to a working system. The Calamares GUI and real hardware are untested.
-> See `docs/TESTING.md`.
+> **Status: v0.1 in testing.** The ISO builds and boots with Secure Boot on (QEMU + Microsoft keys), and the
+> GUI install + first-boot Setup work in a VM. Real hardware is next. See `docs/TESTING.md`.
 
 ## Build it (on CachyOS or any Linux with podman/docker)
 
@@ -29,16 +28,33 @@ test use the `OVMF_CODE_4M.secboot.fd` + `OVMF_VARS_4M.ms.fd` pair from Debian's
 | `config/distro.conf` | name, version, Debian suite, which package lists to install |
 | `config/packages/*.list` | package lists (`pkg?` = optional, skipped if missing) |
 | `build/` | `podman-build.sh` wrapper, `build-iso.sh` (bootstrap, squashfs, ISO), chroot hooks |
+| `apps/` | Torii's own apps (Rust + GTK4/libadwaita workspace; `kit/` is the shared look) |
 | `overlay/` | files copied into the image: tuning, branding, tools, desktop launchers |
 | `branding/` | logo SVG + generator, `wallpaper.jpg`; `render.sh` makes every PNG the OS needs |
-| `tools/` | `check-packages.sh` (pre-flight), `test-boot-sync.sh` (boot menu self-check) |
+| `tools/` | `check-packages.sh` (pre-flight), `test-apps.sh` (app tests), `test-boot-sync.sh` (boot menu self-check) |
 | `docs/` | testing checklist + roadmap |
+
+## Torii's apps
+
+Small Rust apps (about 0.5 MB each, nothing running in the background) with one shared look. Tap Super and
+type the name, or just what you want ("settings", "fix", "undo", "games"):
+
+| App | What it's for |
+|---|---|
+| Torii Setup | First boot, like a new Mac: Wi-Fi, your account and photo, light or dark, apps to install |
+| Tunii | Settings: display (with "keep or go back"), night light, sound, Bluetooth, mouse, keyboard, power, dark mode |
+| Storii | App store: Debian's apps and Flathub (Discord, Spotify, game launchers) in one place |
+| Decorii | Wallpapers, pictures or live videos (paused while you game) |
+| Mendii | Finds and fixes common problems (internet, sound, disk, updates) and shows the commands it ran |
+| Memorii | Time machine: go back to before an install or update; your files are never touched |
+| Gamii | Game doctor: driver checks, your Steam games and their Proton, launch options, crash errors |
+| Termii | Forgot a command? Every command in plain English, a safe "Try it", and a ricing guide (`Super+F1`) |
 
 ## Torii's own tools
 
 | Command | What it does |
 |---|---|
-| `termii` | The app (GTK4/libadwaita, `Super+F1` or the app launcher): every command in plain English with a memory trick, a safe "Try it" button, ranks, and a **Make it yours** ricing guide (backup/restore, wallpaper, config). `termii <word>` / `termii --cli` = terminal version. |
+| `termii <word>` | Termii in the terminal, e.g. `termii copy`; `termii --cli` to browse. |
 | `torii-update` | Snapshot, then update everything (apps, system, drivers, safe kernel), tidy up, refresh the boot menu. |
 | `torii-drivers` | Detects CPU + GPUs from `/sys`, sets up NVIDIA (NVIDIA's repo for RTX 20+, Debian 550 for GTX 900/1000), finishes the NVIDIA Secure Boot key, and checks **Fortnite-readiness** with a plain fix per missing item. Termii shows a banner when something's missing. |
 | `torii-dns` | Encrypted DNS status; `torii-dns off` / `on` for hotel/airport Wi-Fi login pages. |
@@ -72,7 +88,7 @@ None of it touches the GPU path or the scheduler. The build fails if any system 
 
 ## Desktop: Hyprland
 
-Stock Hyprland 0.55 config (Lua) from trixie-backports, so every tutorial matches while he learns to rice.
+Stock Hyprland 0.55 config (Lua) from trixie-backports, so every tutorial matches while you learn to rice.
 Torii only adds a clearly marked block at the bottom: wallpaper, polkit agent, idle lock, game tearing
 rule, shader cache sizes, highest refresh rate, VRR + direct scanout for fullscreen games, smoother
 ease-out/spring animations, `Super+F1` for Termii. Launcher: rofi 2.x (native Wayland; Debian only has the
