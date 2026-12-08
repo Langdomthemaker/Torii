@@ -1,10 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <title>Torii</title>
-  <!-- minimal torii gate in ink #2f3437: top beam, crossbeam, two posts. Reads at 16px. -->
-  <g fill="#2f3437">
-    <rect x="56"  y="104" width="400" height="48" rx="6"/>
-    <rect x="104" y="208" width="304" height="32" rx="4"/>
-    <rect x="140" y="152" width="48"  height="264"/>
-    <rect x="324" y="152" width="48"  height="264"/>
+  <!-- myojin torii in muted clay #b06a55: upturned top beam, second beam, centre strut, crossbeam, leaning posts. Reads at 16px. -->
+  <g fill="#b06a55">
+    <path d="M28,64 C130,110 382,110 484,64 L476,94 C386,142 126,142 36,94 Z"/>
+    <rect x="72" y="124" width="368" height="24" rx="3"/>
+    <rect x="238" y="146" width="36" height="74"/>
+    <rect x="92" y="216" width="328" height="28" rx="3"/>
+    <path d="M150,146 H192 L184,444 H134 Z"/>
+    <path d="M320,146 H362 L378,444 H328 Z"/>
   </g>
 </svg>

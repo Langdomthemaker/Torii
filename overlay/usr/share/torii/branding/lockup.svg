@@ -1,10 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 897 512"><title>Torii</title><defs><linearGradient id="wm" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="464.8" y2="0"><stop offset="0" stop-color="#2f3437"/><stop offset="1" stop-color="#4b5a5e"/></linearGradient></defs><svg x="0" y="0" width="512" height="512" viewBox="0 0 512 512">
   <title>Torii</title>
-  <!-- minimal torii gate in ink #2f3437: top beam, crossbeam, two posts. Reads at 16px. -->
-  <g fill="#2f3437">
-    <rect x="56"  y="104" width="400" height="48" rx="6"/>
-    <rect x="104" y="208" width="304" height="32" rx="4"/>
-    <rect x="140" y="152" width="48"  height="264"/>
-    <rect x="324" y="152" width="48"  height="264"/>
+  <!-- myojin torii in muted clay #b06a55: upturned top beam, second beam, centre strut, crossbeam, leaning posts. Reads at 16px. -->
+  <g fill="#b06a55">
+    <path d="M28,64 C130,110 382,110 484,64 L476,94 C386,142 126,142 36,94 Z"/>
+    <rect x="72" y="124" width="368" height="24" rx="3"/>
+    <rect x="238" y="146" width="36" height="74"/>
+    <rect x="92" y="216" width="328" height="28" rx="3"/>
+    <path d="M150,146 H192 L184,444 H134 Z"/>
+    <path d="M320,146 H362 L378,444 H328 Z"/>
   </g>
 </svg><g transform="translate(536,298)" fill="url(#wm)"><path d="M58.2 -82.2 57.4 -75.8H33.2V0.0H26.2V-75.8H1.8V-82.2Z"/><path d="M148.4 -41.0Q148.4 -27.7 144.3 -18.2Q140.1 -8.6 132.6 -3.7Q125.0 1.3 114.8 1.3Q104.8 1.3 97.3 -3.6Q89.7 -8.5 85.5 -18.0Q81.3 -27.5 81.3 -40.9Q81.3 -54.2 85.5 -63.8Q89.7 -73.4 97.3 -78.5Q105.0 -83.5 114.8 -83.5Q124.9 -83.5 132.4 -78.7Q140.0 -73.8 144.2 -64.2Q148.4 -54.6 148.4 -41.0ZM88.9 -40.9Q88.9 -23.0 95.9 -13.9Q102.9 -4.8 114.8 -4.8Q127.2 -4.8 134.0 -13.9Q140.8 -22.9 140.8 -41.0Q140.8 -59.3 133.9 -68.3Q127.0 -77.4 114.8 -77.4Q102.8 -77.4 95.8 -68.2Q88.9 -59.0 88.9 -40.9Z"/><path d="M207.3 -36.8H190.8V0.0H183.6V-82.2H203.6Q232.8 -82.2 232.8 -59.9Q232.8 -51.0 228.2 -45.7Q223.5 -40.4 214.5 -38.2L237.0 0.0H228.5ZM204.5 -42.7Q225.2 -42.7 225.2 -59.9Q225.2 -68.3 220.0 -72.3Q214.8 -76.3 203.3 -76.3H190.8V-42.7Z"/><path d="M275.6 -82.2V0.0H268.4V-82.2Z"/><path d="M323.5 -82.2V0.0H316.3V-82.2Z"/></g></svg>

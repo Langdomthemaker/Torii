@@ -1,0 +1,6 @@
+// Torii's fastfetch card: the clay torii gate. Users can override it in ~/.config/fastfetch/config.jsonc.
+{
+  "logo": { "type": "file", "source": "/usr/share/torii/branding/torii.txt", "color": { "1": "38;2;176;106;85" } },
+  "display": { "color": { "keys": "38;2;176;106;85" } },
+  "modules": ["title", "separator", "os", "kernel", "uptime", "packages", "shell", "wm", "terminal", "cpu", "gpu", "memory", "disk", "colors"]
+}
