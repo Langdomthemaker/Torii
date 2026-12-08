@@ -1,0 +1,36 @@
+/* Storii keeps its own orange (its icon), like a console store: it doesn't follow the wallpaper */
+:root { --accent: #f2661c !important; --on-accent: #fff !important; }
+.search svg, .nav svg { width: 18px; height: 18px; }
+.banner { position: relative; height: 270px; border-radius: 18px; overflow: hidden; display: flex; align-items: flex-end; background: #2a2f3a center / cover no-repeat; cursor: pointer; border: 1px solid var(--line); }
+.banner::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10, 12, 18, .88), rgba(10, 12, 18, .45) 55%, rgba(10, 12, 18, .1)); }
+.banner .body { position: relative; z-index: 1; padding: 26px 28px; display: flex; align-items: center; gap: 18px; max-width: 70%; }
+.banner .body img { width: 84px; height: 84px; border-radius: 20px; background: #fff; padding: 8px; flex: none; }
+.banner .kicker { color: var(--accent); font-weight: 700; font-size: 13px; }
+.banner h2 { font-size: 30px; line-height: 1.1; letter-spacing: -.02em; margin: 2px 0 4px; }
+.banner p { color: var(--dim); }
+.dots { display: flex; gap: 6px; justify-content: center; margin: 10px 0 2px; }
+.dots i { width: 8px; height: 8px; border-radius: 9px; background: rgba(255, 255, 255, .25); cursor: pointer; }
+.dots i.on { width: 22px; background: var(--accent); }
+.shelf { display: grid; grid-auto-flow: column; grid-auto-columns: 148px; gap: 14px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; }
+.tile { text-align: left; display: flex; flex-direction: column; gap: 8px; }
+.tile .art { aspect-ratio: 1; border-radius: 16px; background: rgba(255, 255, 255, .92); display: grid; place-items: center; border: 1px solid var(--line); transition: transform .15s; }
+.tile:hover .art { transform: translateY(-3px); }
+.tile:focus-visible .art { outline: 3px solid var(--accent); outline-offset: 2px; }
+.tile .art img { width: 62%; height: 62%; object-fit: contain; }
+.tile .art .mono { font: 700 44px/1 system-ui, sans-serif; color: #3a3f4b; }
+.tile b { font-weight: 600; font-size: 13px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tile small { color: var(--faint); font-size: 12px; margin-top: -6px; }
+.results { --min: 148px; }
+.app-head { display: flex; gap: 20px; align-items: center; margin: 6px 0 18px; }
+.app-head .art { width: 112px; height: 112px; border-radius: 26px; background: rgba(255, 255, 255, .92); display: grid; place-items: center; flex: none; }
+.app-head .art img { width: 70%; height: 70%; object-fit: contain; }
+.app-head h1 { font-size: 28px; letter-spacing: -.02em; }
+.app-head p { color: var(--dim); }
+.app-head .acts { display: flex; gap: 8px; margin-top: 12px; }
+.shot { width: 100%; max-height: 420px; object-fit: contain; border-radius: 14px; background: rgba(0, 0, 0, .3); border: 1px solid var(--line); }
+.desc { white-space: pre-line; color: var(--dim); max-width: 80ch; line-height: 1.6; user-select: text; }
+.facts { --min: 180px; margin: 16px 0; }
+.facts .box small { color: var(--faint); display: block; font-size: 12px; }
+.facts .box b { font-weight: 600; word-break: break-word; }
+.list .row img, .list .row .ph { width: 40px; height: 40px; border-radius: 10px; object-fit: contain; background: rgba(255, 255, 255, .9); padding: 4px; flex: none; }
+.back { margin-bottom: 4px; }

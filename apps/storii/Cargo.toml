@@ -3,10 +3,13 @@ name = "storii"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.85"      # Debian 13's rustc: the build compiles with Debian's toolchain
-description = "Torii's app store: Debian apps and Flathub in one place"
+description = "Torii's app store, eShop-style: Debian and Flathub in one place"
 license = "MIT"
 
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
 [dependencies]
-gtk = { package = "gtk4", version = "0.10", features = ["v4_14"] }          # Debian 13 ships GTK 4.18
-adw = { package = "libadwaita", version = "0.8", features = ["v1_5"] }      # Debian 13 ships libadwaita 1.7
-torii-kit = { path = "../kit" }
+tauri = { version = "2", features = ["custom-protocol", "protocol-asset"] }   # WebKitGTK window
+torii-web = { path = "../webkit" }   # the shared shell: window, one `call` command, kit.css/kit.js
+serde_json = "1"

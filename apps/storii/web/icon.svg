@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Storii</title>
+  <rect x="32" y="32" width="448" height="448" rx="112" fill="#f2661c"/><rect x="32" y="32" width="448" height="448" rx="112" fill="none" stroke="#000" stroke-opacity=".08" stroke-width="6"/>
+  <path d="M140 200 h232 l-16 180 a30 30 0 0 1 -30 26 h-140 a30 30 0 0 1 -30 -26 z" fill="#fff"/><path d="M204 200 v-26 a52 52 0 0 1 104 0 v26" fill="none" stroke="#fff" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/><path d="M184 256 q72 -16 144 0 l-6 20 q-66 -12 -132 0 z" fill="#f2661c"/><path d="M206 300 h100" stroke="#f2661c" stroke-width="16" stroke-linecap="round"/><path d="M224 270 v100 M288 270 v100" stroke="#f2661c" stroke-width="20" stroke-linecap="round"/>
+</svg>

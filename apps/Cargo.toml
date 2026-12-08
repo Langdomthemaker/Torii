@@ -1,6 +1,6 @@
 # All Torii apps build as one Rust workspace (one lockfile, one shared build cache)
 [workspace]
-members = ["termii", "decorii", "storii", "kit", "mendii", "gamii", "tunii"]
+members = ["termii", "decorii", "storii", "kit", "webkit", "mendii", "gamii", "tunii"]
 resolver = "3"      # picks crate versions that still build on Debian 13's rustc
 
 [profile.release]

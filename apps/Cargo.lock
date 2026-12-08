@@ -3200,9 +3200,10 @@ checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
 name = "storii"
 version = "0.1.0"
 dependencies = [
- "gtk4",
- "libadwaita",
- "torii-kit",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "torii-web",
 ]
 
 [[package]]
@@ -3911,6 +3912,14 @@ version = "0.1.0"
 dependencies = [
  "gtk4",
  "libadwaita",
+]
+
+[[package]]
+name = "torii-web"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "tauri",
 ]
 
 [[package]]

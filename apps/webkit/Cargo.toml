@@ -1,0 +1,11 @@
+[package]
+name = "torii-web"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "The shared Tauri shell of the Torii apps: window, one `call` command, accent colors, kit.css/kit.js"
+license = "MIT"
+
+[dependencies]
+tauri = { version = "2", features = ["custom-protocol", "protocol-asset"] }
+serde_json = "1"

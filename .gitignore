@@ -5,3 +5,7 @@ apps/target/
 __pycache__/
 .graph-indexer/
 apps/*/gen/
+apps/*/web/kit.css
+apps/*/web/kit.js
+!apps/webkit/web/kit.css
+!apps/webkit/web/kit.js
