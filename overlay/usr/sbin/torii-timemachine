@@ -1,10 +1,12 @@
 #!/bin/sh
-# torii-timemachine N: start snapshot N once on the next boot (the boot menu's "Time machine" entry for it).
+# torii-timemachine N: start snapshot N once on the next boot. Its boot entry exists only for that one boot
+# (written here, removed by the next torii-boot-sync), so the boot menu can't roll back without a password.
 # Mendii runs this through pkexec, then reboots. The restore itself is the torii-restore initramfs script,
 # which keeps the current system as @broken-before-N.
 set -eu
 [ "$(id -u)" -eq 0 ] || { echo "must run as root" >&2; exit 1; }
 case "${1:-}" in ''|*[!0-9]*) echo "usage: torii-timemachine SNAPSHOT-NUMBER" >&2; exit 2 ;; esac
 entry="torii-snapshot-$1.conf"
+TORII_RESTORE="$1" /usr/sbin/torii-boot-sync
 [ -f "/boot/loader/entries/$entry" ] || { echo "That copy can't be started (it's too old, or its kernel was removed)" >&2; exit 1; }
 bootctl set-oneshot "$entry"

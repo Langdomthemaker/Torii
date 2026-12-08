@@ -170,7 +170,7 @@ fn load(root: PathBuf) -> Vec<Item> {
 
 fn go_back(win: &adw::ApplicationWindow, item_n: u32, headline: &str, status: &gtk::Label) {
     let d = adw::AlertDialog::new(Some("Go back to this copy?"), Some(&format!(
-        "The computer restarts as it was: {headline}.\n\nYour files in Home stay as they are. The system you have now is kept, so this can be undone from the boot menu.")));
+        "The computer restarts as it was: {headline}.\n\nYour files in Home stay as they are. The system you have now is kept, so this can be undone here in Mendii.")));
     d.add_responses(&[("cancel", "Cancel"), ("go", "Restart and go back")]);
     d.set_response_appearance("go", adw::ResponseAppearance::Suggested);
     d.set_default_response(Some("cancel"));

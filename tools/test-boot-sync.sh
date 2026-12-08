@@ -26,8 +26,9 @@ snap 3 post apt $GAME $SAFE                   # "post" snapshots are hidden
 snap 4 single "old" 6.1.0-old                 # no matching kernel on /boot -> no entry
 snap 10 single "before torii-update" $GAME    # numeric sort: 10 is newest
 
-TORII_BOOT="$B" TORII_SNAPSHOTS="$S" TORII_EFI_SRC="$L" TORII_GAMING='7.*' \
-  bash "$ROOT/overlay/usr/sbin/torii-boot-sync"
+sync_() { TORII_BOOT="$B" TORII_SNAPSHOTS="$S" TORII_EFI_SRC="$L" TORII_GAMING='7.*' \
+  bash "$ROOT/overlay/usr/sbin/torii-boot-sync"; }
+sync_
 E_="$B/loader/entries"
 
 fail() { echo "FAIL: $*"; for f in "$B/loader/loader.conf" "$E_"/*.conf; do echo "--- $f"; cat "$f"; done; exit 1; }
@@ -38,14 +39,18 @@ grep -q "lockdown=integrity" "$E_/torii.conf"                    || fail "defaul
 grep -q "kexec_load_disabled=1" "$E_/torii.conf"                 || fail "kexec not disabled on default entry"
 [ -f "$E_/torii-safe-$SAFE.conf" ]                               || fail "no safe kernel entry"
 grep -q "lockdown" "$E_/torii-safe-$SAFE.conf"                   && fail "safe entry must not use lockdown"
-[ "$(ls "$E_"/torii-snapshot-*.conf | wc -l)" -eq 3 ]            || fail "expected 3 snapshots (1, 2, 10)"
-[ -f "$E_/torii-snapshot-3.conf" ]                               && fail "post snapshot listed"
-[ -f "$E_/torii-snapshot-4.conf" ]                               && fail "snapshot without a matching kernel listed"
-[ -f "$E_/torii-snapshot-99.conf" ]                              && fail "stale entry not removed"
+ls "$E_"/torii-snapshot-*.conf >/dev/null 2>&1                  && fail "snapshots in the boot menu (rollback without a password)"
 [ -f "$E_/other.conf" ]                                          || fail "another distro's entry was deleted"
-grep -q "vmlinuz-$SAFE" "$E_/torii-snapshot-1.conf"              || fail "snapshot 1 should boot the safe kernel"
+# Mendii's "Go back in time" (torii-timemachine N): exactly that one entry, for a one-shot boot
+TORII_RESTORE=10 sync_
+[ "$(ls "$E_"/torii-snapshot-*.conf | wc -l)" -eq 1 ]            || fail "restore should write only snapshot 10"
 grep -q "torii.restore=10" "$E_/torii-snapshot-10.conf"          || fail "restore parameter missing"
-grep -q "^version   000010$" "$E_/torii-snapshot-10.conf"        || fail "snapshot version not zero-padded (menu order)"
+TORII_RESTORE=1 sync_
+grep -q "vmlinuz-$SAFE" "$E_/torii-snapshot-1.conf"              || fail "snapshot 1 should boot the safe kernel"
+[ -f "$E_/torii-snapshot-10.conf" ]                              && fail "previous restore entry not removed"
+TORII_RESTORE=3 sync_; [ -f "$E_/torii-snapshot-3.conf" ]        && fail "post snapshot restorable"
+TORII_RESTORE=4 sync_; [ -f "$E_/torii-snapshot-4.conf" ]        && fail "snapshot without a matching kernel restorable"
+sync_; ls "$E_"/torii-snapshot-*.conf >/dev/null 2>&1           && fail "restore entry left in the menu"
 [ "$(cat "$B/EFI/BOOT/BOOTX64.EFI")" = shim ]                    || fail "fallback path is not shim"
 [ "$(cat "$B/EFI/torii/grubx64.efi")" = sdboot ]                 || fail "shim's next stage is not systemd-boot"
 [ -f "$B/EFI/torii/mmx64.efi" ]                                  || fail "MokManager missing"

@@ -3,7 +3,9 @@
 #   - copies the signed boot files: shim (Microsoft-signed) -> systemd-boot (Debian-signed)
 #   - newest backports kernel = "Torii" (Fortnite-ready: lockdown, IOMMU, no kexec)
 #   - Debian stable kernel   = "Torii (safe kernel)": no lockdown, so it boots even if a driver is unsigned
-#   - snapper snapshots      = "Time machine" entries (restored by the torii-restore initramfs script)
+#   - snapper snapshots: NOT in the menu (picking one would roll back with no password). Mendii's
+#     "Go back in time" runs torii-timemachine N (pkexec), which calls TORII_RESTORE=N torii-boot-sync to
+#     write that one entry for a one-shot boot; the next run without TORII_RESTORE removes it again.
 #   - Windows is found by systemd-boot itself
 # Runs after kernel installs/removals, apt runs, new snapshots and at boot. Safe to run any time.
 set -euo pipefail
@@ -64,6 +66,7 @@ done
 if [ -d "$SNAPS" ]; then
   for info in $(ls -1d "$SNAPS"/[0-9]*/info.xml 2>/dev/null | awk -F/ '{print $(NF-1)"\t"$0}' | sort -rn | cut -f2 | head -n 12); do
     dir="${info%/info.xml}"; n="${dir##*/}"
+    [ "$n" = "${TORII_RESTORE:-}" ] || continue
     type="$(sed -n 's:.*<type>\(.*\)</type>.*:\1:p' "$info")"
     [ "$type" = post ] && continue
     when="$(sed -n 's:.*<date>\(.*\)</date>.*:\1:p' "$info")"           # UTC, from snapper
