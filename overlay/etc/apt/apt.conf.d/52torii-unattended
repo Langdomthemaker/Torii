@@ -1,0 +1,4 @@
+// Torii's own apps update themselves overnight too, like Debian's security fixes (nothing reboots).
+Unattended-Upgrade::Origins-Pattern {
+        "origin=Torii,label=Torii";
+};

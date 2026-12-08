@@ -6,9 +6,7 @@
 
 ## Next up
 - Fortnite on NVIDIA: does Epic accept dkms modules signed with a per-PC MOK key? Test on real hardware
-- Package rofi as a .deb in our own repo so torii-update can update it
-- Real `.deb` packages (`torii-apps`, `torii-base`, `torii-gaming`, `torii-branding`) and our own apt repo, replacing the
-  overlay copy. This is how installed PCs (the friend's laptop) get new apps and fixes through torii-update / Storii
+- Move Torii's /etc defaults (hypr skel, sysctl, ...) into packages too (only /usr + the repo source update today)
 - Opt-in `torii-boost` toggle (e.g. `mitigations=off`) with a clear security warning, off by default
 - Final AI-generated Torii logo (branding/LOGO-PROMPT.md)
 - Measure idle RAM / boot time vs Windows, put the numbers in the README
@@ -17,7 +15,7 @@
 ## Done in v0.1 testing
 Secure Boot chain (shim + systemd-boot, USB + installed), lockdown/IOMMU for Fortnite, btrfs + snapper time machine, gaming + safe kernel, torii-update, torii-drivers,
 NVIDIA 620 preinstalled (removed on non-NVIDIA installs), all seven Torii apps on Tauri 2, stock Hyprland (Lua),
-noatime + zstd compression on btrfs, encrypted DNS, no telemetry, sysctl/kernel hardening, rofi 2.x,
+the Torii apt repo (torii-desktop package on GitHub Pages, signed), noatime + zstd compression on btrfs, encrypted DNS, no telemetry, sysctl/kernel hardening, rofi 2.x,
 brightnessctl/playerctl.
 
 ## Known risks in v0.1

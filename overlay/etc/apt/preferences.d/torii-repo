@@ -1,0 +1,8 @@
+# The Torii repo may only ever install Torii's own packages: never a replacement for a Debian one.
+Package: *
+Pin: origin "langdomthemaker.github.io"
+Pin-Priority: -1
+
+Package: torii-*
+Pin: origin "langdomthemaker.github.io"
+Pin-Priority: 500

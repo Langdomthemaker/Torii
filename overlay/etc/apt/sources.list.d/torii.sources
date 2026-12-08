@@ -1,0 +1,6 @@
+# Torii's own apps and tools (the torii-desktop package), served from the Torii repo on GitHub Pages.
+# torii-update and the nightly automatic updates pull new apps and fixes from here.
+Types: deb
+URIs: https://langdomthemaker.github.io/Torii/
+Suites: ./
+Signed-By: /usr/share/keyrings/torii-archive-keyring.gpg

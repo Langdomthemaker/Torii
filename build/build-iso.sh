@@ -50,40 +50,9 @@ umount_chroot
 rm -rf "$WORK"
 mkdir -p "$WORK" "$OUT" "$ROOT/cache"
 
-# ---------- 0. rofi 2.x (Debian has only the X11 1.7): build the pinned release, Wayland only ----
-ROFI_TAR="$ROOT/cache/rofi-$ROFI_VERSION.tar.xz"
-log "Building rofi $ROFI_VERSION"
-if [ ! -f "$ROFI_TAR" ]; then
-  curl -fL -o "$ROFI_TAR.part" "https://github.com/davatorium/rofi/releases/download/$ROFI_VERSION/rofi-$ROFI_VERSION.tar.xz"
-  mv "$ROFI_TAR.part" "$ROFI_TAR"
-fi
-echo "$ROFI_SHA256  $ROFI_TAR" | sha256sum -c --quiet || { rm -f "$ROFI_TAR"; die "rofi checksum mismatch"; }
-tar -xf "$ROFI_TAR" -C "$WORK"
-( cd "$WORK/rofi-$ROFI_VERSION" &&
-  meson setup b --prefix=/usr --buildtype=release -Dxcb=disabled -Dwayland=enabled -Dimdkit=false \
-    -Dcheck=disabled -Dwindow=false >/dev/null &&
-  ninja -C b >/dev/null && DESTDIR="$WORK/rofi-root" meson install -C b >/dev/null ) || die "rofi build failed"
-
-# mpvpaper (video wallpapers for Decorii; not in Debian): pinned tag, checksum-verified
-MPVP_TAR="$ROOT/cache/mpvpaper-$MPVPAPER_VERSION.tar.gz"
-log "Building mpvpaper $MPVPAPER_VERSION"
-if [ ! -f "$MPVP_TAR" ]; then
-  curl -fL -o "$MPVP_TAR.part" "https://github.com/GhostNaN/mpvpaper/archive/refs/tags/$MPVPAPER_VERSION.tar.gz"
-  mv "$MPVP_TAR.part" "$MPVP_TAR"
-fi
-echo "$MPVPAPER_SHA256  $MPVP_TAR" | sha256sum -c --quiet || { rm -f "$MPVP_TAR"; die "mpvpaper checksum mismatch"; }
-tar -xzf "$MPVP_TAR" -C "$WORK"
-( cd "$WORK/mpvpaper-$MPVPAPER_VERSION" && meson setup b --prefix=/usr --buildtype=release >/dev/null &&
-  ninja -C b >/dev/null && DESTDIR="$WORK/apps-root" meson install -C b >/dev/null ) || die "mpvpaper build failed"
-
-# Torii apps (Rust workspace in apps/), built with Debian's own toolchain; cache/ keeps crates + objects
-log "Building Torii apps"
-( cd "$ROOT/apps" && CARGO_HOME="$ROOT/cache/cargo" CARGO_TARGET_DIR="$ROOT/cache/cargo-target" \
-  cargo build --release --locked ) || die "Torii apps build failed"
-install -Dm755 "$ROOT/cache/cargo-target/release/termii" "$WORK/apps-root/usr/lib/torii/termii-app"
-install -Dm755 "$ROOT/cache/cargo-target/release/decorii" "$WORK/apps-root/usr/local/bin/decorii"
-install -Dm755 "$ROOT/cache/cargo-target/release/storii" "$WORK/apps-root/usr/local/bin/storii"
-for app in mendii gamii tunii; do install -Dm755 "$ROOT/cache/cargo-target/release/$app" "$WORK/apps-root/usr/local/bin/$app"; done
+# ---------- 0. everything Torii compiles, plus overlay/usr, as one package: torii-desktop ----------
+WORK="$WORK" OUT="$OUT" bash "$ROOT/build/build-deb.sh"
+DEB="$(ls -t "$OUT"/debs/torii-desktop_*.deb | head -1)"
 
 # ---------- 1. bootstrap ----------------------------------------------------
 log "Bootstrapping Debian $SUITE ($ARCH)"
@@ -163,8 +132,9 @@ run_hooks pre
 log "Copying overlay"
 # root:root, never the host user's uid: otherwise the first user on every install would own /etc and /usr
 cp -a --no-preserve=ownership "$ROOT/overlay/." "$ROOTFS/"
-cp -a --no-preserve=ownership "$WORK/rofi-root/." "$ROOTFS/"   # rofi 2.x built in step 0
-cp -a --no-preserve=ownership "$WORK/apps-root/." "$ROOTFS/"   # Torii apps built in step 0
+# torii-desktop from step 0: dpkg owns those files from now on, so the Torii repo can update them
+cp "$DEB" "$ROOTFS/tmp/torii-desktop.deb"
+inchroot dpkg -i /tmp/torii-desktop.deb
 chmod 755 "$ROOTFS"/usr/local/bin/* 2>/dev/null || true
 # Limine for the installed system (the installer and torii-update use these)
 run_hooks post

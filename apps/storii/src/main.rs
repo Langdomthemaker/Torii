@@ -263,7 +263,9 @@ fn updates() -> Value {
     let debian: Vec<Value> = apt.lines().filter(|l| l.contains("[upgradable from")).map(|l| {
         let name = l.split('/').next().unwrap_or_default();
         let ver = l.split_whitespace().nth(1).unwrap_or_default();
-        json!({ "name": name, "version": ver, "source": "Debian" })
+        // torii-desktop comes from the Torii repo: new Torii apps and fixes
+        let source = if name.starts_with("torii-") { "Torii" } else { "Debian" };
+        json!({ "name": if name == "torii-desktop" { "Torii apps and tools" } else { name }, "version": ver, "source": source })
     }).collect();
     let (_, fl) = torii_web::sh(&["flatpak", "remote-ls", "--updates", "--app", "--columns=name,application,version"]);
     let flathub: Vec<Value> = fl.lines().filter(|l| l.contains('\t')).map(|l| {

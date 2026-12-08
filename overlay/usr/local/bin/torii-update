@@ -17,11 +17,13 @@ else
 fi
 
 step "Checking for updates"
-apt-get update
+# one unreachable source (say GitHub, for Torii's own apps) must not block Debian's security fixes
+apt-get update || echo "${D}(a source couldn't be reached; installing the updates that did arrive)${Z}"
 
 step "Installing updates"
 # --with-new-pkgs lets new kernels in; plain "upgrade" never removes packages you chose
-DEBIAN_FRONTEND=noninteractive apt-get -y --with-new-pkgs upgrade
+# a config file you changed keeps your version instead of stopping the update with a question
+DEBIAN_FRONTEND=noninteractive apt-get -y --with-new-pkgs -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade
 
 step "Keeping the safe kernel up to date"
 torii-safe-kernel

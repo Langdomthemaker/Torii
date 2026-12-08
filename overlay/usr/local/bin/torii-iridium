@@ -88,7 +88,7 @@ if ! command -v lact >/dev/null; then
   ok "LACT (GPU panel in the gaming menu)"
 fi
 pipx list --short 2>/dev/null | grep -q "^pywal16 " || run pipx install --quiet pywal16
-command -v awww >/dev/null || warn "awww isn't on Torii yet: Iridium's wallpaper picker won't change the wallpaper (Decorii still does)"
+command -v awww >/dev/null || warn "awww is missing (Torii 0.1 builds include it; run torii-update): Iridium's wallpaper picker won't change the wallpaper until then"
 
 # ---------- 3. the dotfiles ----------
 if [[ ! -d "$REPO/config/quickshell" ]]; then

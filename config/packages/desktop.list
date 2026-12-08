@@ -15,6 +15,7 @@ playerctl                    # media keys: play/pause/next (stock Hyprland binds
 swaybg                       # wallpaper (tiny, works on any Wayland WM)
 libmpv2                      # Decorii video wallpapers: mpv's library for mpvpaper (compiled by the build)
 ffmpeg                       # Decorii: video thumbnails (its libraries already come with libmpv2)
+gstreamer1.0-libav           # video and sound inside Torii apps (WebKit plays H.264/AAC through it): previews in Storii and Decorii
 xwayland                     # runs older X11 apps + many games
 foot                         # tiny, fast terminal
 dolphin                      # file manager (Super+E); the user's pick, ~94 MB of KDE libraries
@@ -32,5 +33,6 @@ libxkbcommon0
 lxpolkit?                    # password pop-up when apps need admin (the installer needs it)
 fonts-noto-core              # readable font
 fonts-noto-color-emoji       # emoji instead of empty boxes (Termii tips, chats, websites)
+fonts-noto-cjk               # Japanese, Chinese and Korean text (game titles, websites) instead of boxes
 librsvg2-common              # GTK/rofi can read SVG icons (GTK only Recommends it, so it was missing: broken icons)
 firefox-esr                  # web browser

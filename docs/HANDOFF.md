@@ -80,7 +80,21 @@ Supersedes the torii-kit section below (kept for history).
   commands with Try it, ricing steps). Keybinds in skel hyprland.lua carry `description =` for Tunii.
 - Tests: `tools/test-apps.sh` (Debian rustc). Dev loop: `tools/dev/builder.sh APP`, `WAIT=6 tools/dev/shot.sh APP`.
 - `torii-iridium`: installs Sarods2D's Iridium Shell on Torii (Debian names, pinned+sha256 extras, Arch path
-  shims, `--undo`). Missing on Debian: awww (needs rustc 1.89), Google Sans (fallback font is used).
+  shims, `--undo`). awww is built into the ISO (pinned Rust 1.89, build machine only). Missing: Google Sans (fallback font is used).
+
+## Updates for installed PCs: the Torii apt repo (2026-12-08)
+- `build/build-deb.sh` compiles rofi 2.x, mpvpaper, awww (pinned Rust 1.89 via rustup, build machine only) and
+  the apps, and packs them with `overlay/usr` into ONE package, `torii-desktop` (version 0.1.<UTC date+time>).
+  The ISO build installs that .deb (dpkg owns the files), so later versions replace them cleanly.
+- Ship an update: `tools/publish-repo.sh` (= `build/podman-build.sh repo` + sign + force-push one commit to
+  the gh-pages branch). Served at https://langdomthemaker.github.io/Torii/ (flat repo, `Suites: ./`).
+- Installs read it via `/etc/apt/sources.list.d/torii.sources` (shipped in the package as a conffile, plus
+  `preferences.d/torii-repo` = only torii-* packages may come from there, and `52torii-unattended` = updates
+  overnight). torii-update + Storii's Updates page pick it up; Storii labels it "Torii apps and tools".
+- Signing key: ed25519 `7765AE65CB8DDA87388F8FFADDF29D68D4B3A716`, private half in `~/.local/share/torii-repo`
+  (NOT in git; the user must back it up). Public half: `overlay/usr/share/keyrings/torii-archive-keyring.gpg`.
+- A PC installed before the repo existed: download the .deb from the Pages site, `sudo apt install ./torii-desktop_*.deb`.
+- /etc changes (skel, hypr defaults, sysctl) still only reach new installs.
 
 ## Torii apps (2026-12-07): one look, all Rust, all on torii-kit (SUPERSEDED: see above)
 Goal: included apps that help a new Linux user learn -> all four built, -ii names, unslop UI,
