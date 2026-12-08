@@ -30,7 +30,7 @@ async function discover(v) {
     i = (n + home.featured.length) % home.featured.length;
     const a = home.featured[i];
     const b = h(`<div class="banner" role="button" tabindex="0"><div class="body">${a.icon ? `<img src="${esc(a.icon)}" alt="">` : ''}<div><div class="kicker">${esc(a.kicker)}</div><h2>${esc(a.name)}</h2><p>${esc(a.summary)}</p></div></div></div>`);
-    if (a.screenshot) b.style.backgroundImage = `url("${a.screenshot.replace(/"/g, '%22')}")`;
+    if (a.screenshot) b.style.backgroundImage = `url("${a.screenshot.replace(/["\\\n]/g, encodeURIComponent)}")`;
     b.onclick = () => details(a.id);
     b.onkeydown = e => { if (e.key === 'Enter') details(a.id); };
     box.replaceChildren(b);

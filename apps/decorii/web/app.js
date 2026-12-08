@@ -207,7 +207,7 @@ function isFav(uid) { return S.app && S.app.favorites.includes(uid); }
 function card(it, i = 0) {
   const el = h(`<div class="card ${isLive(it.uid) ? 'live' : ''}" style="--i:${Math.min(i, 20)}" data-uid="${esc(it.uid)}">
     <div class="media"><img alt="" loading="lazy" decoding="async"><div class="shimmer"></div></div>
-    <div class="tl">${it.quality ? `<span class="badge q">${esc(it.quality)}</span>` : ''}${it.type && it.source === 'workshop' ? `<span class="badge">${TYPE_NAME[it.type] || it.type}</span>` : ''}${isLive(it.uid) ? '<span class="badge ok live-tag"><i class="dot"></i>Live</span>' : ''}</div>
+    <div class="tl">${it.quality ? `<span class="badge q">${esc(it.quality)}</span>` : ''}${it.type && it.source === 'workshop' ? `<span class="badge">${esc(TYPE_NAME[it.type] || it.type)}</span>` : ''}${isLive(it.uid) ? '<span class="badge ok live-tag"><i class="dot"></i>Live</span>' : ''}</div>
     <div class="tr ${isFav(it.uid) ? 'keep' : ''}">${localOf(it) ? '<button class="icon-btn del" data-act="del" title="Delete wallpaper"><span class="ic ic-trash"></span></button>' : ''}<button class="icon-btn ${isFav(it.uid) ? 'fav' : ''}" data-act="fav" title="Favorite"><span class="ic ${isFav(it.uid) ? 'ic-heart-f' : 'ic-heart'}"></span></button></div>
     <div class="pick"><span class="ic ic-check"></span></div>
     <div class="info"><div class="t"><b>${esc(it.title)}</b><small>${esc(cardSub(it))}</small></div></div>
@@ -288,7 +288,7 @@ function markLive() {
 
 function setAmbient(url) {
   if (!url) return;
-  S.ambient.style.backgroundImage = `url("${url}")`;
+  S.ambient.style.backgroundImage = `url("${String(url).replace(/["\\\n]/g, encodeURIComponent)}")`;
   S.ambient.classList.add('on');
 }
 

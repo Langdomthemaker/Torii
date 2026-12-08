@@ -1,4 +1,4 @@
-# Torii: where work stands (handoff, 2026-12-06)
+# Torii: where work stands (handoff, updated 2026-12-08)
 
 Read this first in a new session, then `docs/ROADMAP.md` and `docs/TESTING.md`.
 
@@ -65,7 +65,24 @@ password screen"). Design:
   `TORII_SETUP_PAGE=look TORII_SETUP_DARK=1 torii-setup` opens any page. Mount the target DIR, not the binary
   file (a file bind-mount pins the old inode after a rebuild). Don't name CSS classes `title` (libadwaita rows use it).
 
-## Torii apps (2026-12-07): one look, all Rust, all on torii-kit
+## Torii apps now (2026-12-08): all seven on Tauri 2 (WebKitGTK), GTK4 kit removed
+Supersedes the torii-kit section below (kept for history).
+- `apps/webkit` (crate torii-web): window setup, one `call(ch, args)` command, built-in channels (accent, open,
+  win), `already_open`, accent poller. `web/kit.css` + `web/kit.js` = the shared look and helpers
+  (`torii.call/on/h/esc/toast/nav/icon/fmt`), copied into each app's web/ by its build.rs.
+- New app: `tools/dev/tauri-scaffold.py NAME Title "desc" W H '[asset scope]' [extra deps]`, then src/main.rs
+  with `fn dispatch(ch, args)` + `torii_web::app("org.torii.Name", tauri::generate_context!(), dispatch)`.
+- WebKit renderer: `WEBKIT_DMABUF_RENDERER_FORCE_SHM=1` (set by torii-web). The legacy path leaves blank
+  areas; never use CSS backdrop-filter on the transparent window (paints blank).
+- Decorii (Workshop/MotionBGs/MoeWalls), Storii (eShop-style), Mendii (plain-words troubleshooter,
+  "check while I'm away" timer), Gamii (tweak a game, task manager, suggested tweaks), Tunii (look and feel
+  presets + sliders, display keep-or-revert, devices, startup/default apps, shortcuts), Termii (app hub,
+  commands with Try it, ricing steps). Keybinds in skel hyprland.lua carry `description =` for Tunii.
+- Tests: `tools/test-apps.sh` (Debian rustc). Dev loop: `tools/dev/builder.sh APP`, `WAIT=6 tools/dev/shot.sh APP`.
+- `torii-iridium`: installs Sarods2D's Iridium Shell on Torii (Debian names, pinned+sha256 extras, Arch path
+  shims, `--undo`). Missing on Debian: awww (needs rustc 1.89), Google Sans (fallback font is used).
+
+## Torii apps (2026-12-07): one look, all Rust, all on torii-kit (SUPERSEDED: see above)
 Goal: included apps that help a new Linux user learn -> all four built, -ii names, unslop UI,
 one theme, very lightweight, newbie-easy. All in `apps/` (workspace), installed by build-iso.sh step 0.
 - `apps/kit` (torii-kit): the shared unslop CSS (light + dark ink ramp, slate accent), label/text/page/

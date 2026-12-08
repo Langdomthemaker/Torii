@@ -1,5 +1,5 @@
-// Torii's fastfetch card: the clay torii gate. Users can override it in ~/.config/fastfetch/config.jsonc.
-// Kept narrow (logo 20 columns, short lines) so it fits a half-screen terminal without wrapping.
+// Torii's fastfetch card: an ASCII torii gate in clay. Users can override it in ~/.config/fastfetch/config.jsonc.
+// Kept narrow (logo 26 columns, short lines) so it fits a half-screen terminal without wrapping.
 {
   "logo": { "type": "file", "source": "/usr/share/torii/branding/torii.txt", "color": { "1": "38;2;176;106;85" }, "padding": { "top": 1, "right": 3 } },
   "display": { "color": { "keys": "38;2;176;106;85" }, "separator": "  " },

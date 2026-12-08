@@ -486,6 +486,11 @@ fn end(name: &str, pids: &[i32]) -> Result<(), String> {
     }
     let me = std::process::id() as i32;
     for &pid in pids {
+        // each pid is checked again here: the page's list is never trusted on its own
+        let comm = std::fs::read_to_string(format!("/proc/{pid}/comm")).unwrap_or_default();
+        if KEEP.iter().any(|k| comm.trim().starts_with(k)) {
+            continue;
+        }
         if pid > 1 && pid != me {
             unsafe { libc::kill(pid, libc::SIGTERM) };
         }

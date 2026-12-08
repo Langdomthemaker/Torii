@@ -28,7 +28,7 @@ test use the `OVMF_CODE_4M.secboot.fd` + `OVMF_VARS_4M.ms.fd` pair from Debian's
 | `config/distro.conf` | name, version, Debian suite, which package lists to install |
 | `config/packages/*.list` | package lists (`pkg?` = optional, skipped if missing) |
 | `build/` | `podman-build.sh` wrapper, `build-iso.sh` (bootstrap, squashfs, ISO), chroot hooks |
-| `apps/` | Torii's own apps (Rust + GTK4/libadwaita workspace; `kit/` is the shared look) |
+| `apps/` | Torii's own apps (Rust + Tauri 2 workspace; `webkit/` is the shared window and look) |
 | `overlay/` | files copied into the image: tuning, branding, tools, desktop launchers |
 | `branding/` | logo SVG + generator, `wallpaper.jpg`; `render.sh` makes every PNG the OS needs |
 | `tools/` | `check-packages.sh` (pre-flight), `test-apps.sh` (app tests), `test-boot-sync.sh` (boot menu self-check) |

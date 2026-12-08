@@ -12,7 +12,7 @@ SUDO=""; [ "$(id -u)" -eq 0 ] || SUDO="sudo"
 $SUDO "$ENGINE" run --rm -v "$ROOT":/torii -w /torii/apps -e HOST_ID="$(id -u):$(id -g)" \
   docker.io/library/debian:trixie bash -c '
     set -e
-    apt-get update -qq && apt-get install -y -qq --no-install-recommends cargo rustc libgtk-4-dev libadwaita-1-dev pkg-config >/dev/null
+    apt-get update -qq && apt-get install -y -qq --no-install-recommends cargo rustc libwebkit2gtk-4.1-dev pkg-config >/dev/null
     rc=0; CARGO_HOME=/torii/cache/cargo CARGO_TARGET_DIR=/torii/cache/cargo-target cargo test --release "$@" || rc=$?
     # (no --locked: a new app adds itself to Cargo.lock here; the ISO build then uses --locked)
     find /torii/cache /torii/apps/Cargo.lock -xdev -exec chown -h "$HOST_ID" {} + 2>/dev/null || true
