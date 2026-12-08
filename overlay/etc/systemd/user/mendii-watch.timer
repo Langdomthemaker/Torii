@@ -1,0 +1,10 @@
+[Unit]
+Description=Mendii checks the computer while you're away (switch off in Mendii)
+
+[Timer]
+OnStartupSec=10min
+OnUnitActiveSec=6h
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

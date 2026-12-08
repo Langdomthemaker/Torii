@@ -2,11 +2,9 @@
 //! says in plain words what changed since ("Before installing VLC"), and can start the computer from one.
 //! Restoring is done at boot by the torii-restore initramfs script; the current system is kept, and /home
 //! is a separate subvolume, so personal files are never touched.
-use adw::prelude::*;
-use gtk::glib;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use torii_kit::{background, run, text};
+use torii_web::{json, run, Value};
 
 const SNAPS: &str = "/.snapshots";
 
@@ -137,22 +135,16 @@ fn bootable(root: &Path, n: u32) -> bool {
     kernels.iter().any(|k| root.join(n.to_string()).join("snapshot/usr/lib/modules").join(k).is_dir())
 }
 
-/// "Today, 14:02" / "Yesterday, 09:10" / "Mon 7 Dec, 18:30", in local time.
-fn when(utc: &str) -> String {
-    let iso = format!("{}Z", utc.replace(' ', "T"));
-    let Ok(t) = glib::DateTime::from_iso8601(&iso, None).and_then(|t| t.to_local()) else { return utc.into() };
-    let Ok(now) = glib::DateTime::now_local() else { return utc.into() };
-    let days = now.ymd();
-    let day = if t.ymd() == days { "Today".to_string() }
-        else if now.add_days(-1).map(|y| y.ymd()).ok() == Some(t.ymd()) { "Yesterday".to_string() }
-        else { t.format("%a %-d %b").map(|s| s.to_string()).unwrap_or_default() };
-    format!("{day}, {}", t.format("%H:%M").map(|s| s.to_string()).unwrap_or_default())
+fn root() -> PathBuf {
+    std::env::var_os("MENDII_SNAPSHOTS").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(SNAPS))
 }
 
-// ---------- UI ----------
-struct Item { snap: Snap, headline: String, details: Vec<String>, bootable: bool }
+/// The copies, newest first (the page formats the UTC date), each with what changed after it.
+pub fn copies() -> Value {
+    json!(load(root()))
+}
 
-fn load(root: PathBuf) -> Vec<Item> {
+fn load(root: PathBuf) -> Vec<Value> {
     let all = snapshots(&root);
     all.iter().filter(|s| s.kind != "post").take(20).map(|s| {
         let c = if s.desc == "apt" { changes(&root, &all, s) } else { None };
@@ -164,65 +156,15 @@ fn load(root: PathBuf) -> Vec<Item> {
                 }
             }
         }
-        Item { headline: headline(s, c.as_ref()), details, bootable: bootable(&root, s.n), snap: s.clone() }
+        json!({ "n": s.n, "date": s.date, "headline": headline(s, c.as_ref()), "details": details, "bootable": bootable(&root, s.n) })
     }).collect()
 }
 
-fn go_back(win: &adw::ApplicationWindow, item_n: u32, headline: &str, status: &gtk::Label) {
-    let d = adw::AlertDialog::new(Some("Go back to this copy?"), Some(&format!(
-        "The computer restarts as it was: {headline}.\n\nYour files in Home stay as they are. The system you have now is kept, so this can be undone here in Mendii.")));
-    d.add_responses(&[("cancel", "Cancel"), ("go", "Restart and go back")]);
-    d.set_response_appearance("go", adw::ResponseAppearance::Suggested);
-    d.set_default_response(Some("cancel"));
-    let status = status.clone();
-    d.connect_response(None, move |_, r| {
-        if r != "go" { return }
-        status.set_visible(true);
-        status.set_label("Getting the copy ready");
-        let n = item_n.to_string();
-        let status = status.clone();
-        background(move || run(&["pkexec", "/usr/sbin/torii-timemachine", &n]).and_then(|_| run(&["systemctl", "reboot"])), move |r| {
-            if let Err(e) = r {
-                status.set_label(&format!("Didn't go back: {e}"));
-            }
-        });
-    });
-    d.present(Some(win));
-}
-
-/// Mendii's "Go back in time" section: the copies, newest first, each with what changed since and a way back.
-pub fn section(win: &adw::ApplicationWindow) -> gtk::Widget {
-    let list = gtk::ListBox::builder().css_classes(["boxed-list"]).selection_mode(gtk::SelectionMode::None).visible(false).build();
-    let status = text("Looking for copies", "fine");
-    let content = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(12).build();
-    content.append(&list);
-    content.append(&status);
-
-    let root = std::env::var_os("MENDII_SNAPSHOTS").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(SNAPS));
-    let w = win.clone();
-    background(move || load(root), move |items| {
-        status.set_label(if items.is_empty() { "No copies yet. Torii makes one the first time you install or update something." } else { "" });
-        status.set_visible(items.is_empty());
-        list.set_visible(!items.is_empty());
-        for it in items {
-            let row = adw::ExpanderRow::builder().title(glib::markup_escape_text(&it.headline).as_str()).subtitle(when(&it.snap.date)).build();
-            let inner = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(12).margin_top(12).margin_bottom(12).margin_start(16).margin_end(16).build();
-            for d in &it.details {
-                inner.append(&text(d, "fine"));
-            }
-            if it.bootable {
-                let b = gtk::Button::builder().label("Go back to this").css_classes(["secondary"]).halign(gtk::Align::Start).build();
-                let (w, h, n, st) = (w.clone(), it.headline.clone(), it.snap.n, status.clone());
-                b.connect_clicked(move |_| go_back(&w, n, &h, &st));
-                inner.append(&b);
-            } else {
-                inner.append(&text("This copy can't be started any more: its system kernel has been removed.", "fine"));
-            }
-            row.add_row(&inner);
-            list.append(&row);
-        }
-    });
-    content.upcast()
+/// Get the copy ready (as root, asks for the password) and restart into it.
+pub fn go_back(n: u32) -> Result<(), String> {
+    let n = n.to_string();
+    run(&["pkexec", "/usr/sbin/torii-timemachine", &n])?;
+    run(&["systemctl", "reboot"]).map(|_| ())
 }
 
 #[cfg(test)]
@@ -266,13 +208,7 @@ mod tests {
         let items = load(root.clone());
         std::fs::remove_dir_all(&root).unwrap();
         assert_eq!(items.len(), 1);
-        assert_eq!(items[0].headline, "Before installing vlc");
+        assert_eq!(items[0]["headline"], "Before installing vlc");
         assert_eq!(list(&["libx".into(), "liby".into()]), "libx and liby");
-    }
-
-    #[test]
-    fn local_times() {
-        assert!(when("2020-01-02 03:04:05").contains("Jan"));
-        assert_eq!(when("nonsense"), "nonsense");
     }
 }

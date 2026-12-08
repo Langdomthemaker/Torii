@@ -1,11 +1,9 @@
 //! Mendii: Torii's fix-it app. Checks the usual suspects (internet, sound, disk, updates, services, Bluetooth),
 //! says in plain words what's wrong, fixes it with one button, and always shows the commands it used,
-//! so next time you know them.
-use adw::prelude::*;
-use gtk::glib;
-use std::cell::RefCell;
-use std::rc::Rc;
-use torii_kit::{background, dot, run, text};
+//! so next time you know them. New: describe the problem in your own words, recent errors, and a watcher
+//! (`mendii --watch`, a user timer) that fixes what needs no password while you're away.
+use std::path::PathBuf;
+use torii_web::{json, run, Value};
 
 mod timemachine;
 
@@ -33,18 +31,19 @@ fn found(state: &'static str, summary: impl Into<String>, label: &'static str, s
 }
 
 struct Check {
+    id: &'static str,
     title: &'static str,
     how: &'static str, // the command(s) shown under "How Mendii checks"
     run: fn() -> Found,
 }
 
 const CHECKS: [Check; 6] = [
-    Check { title: "Internet", how: "nmcli radio wifi\nnmcli -t -f CONNECTIVITY general", run: check_internet },
-    Check { title: "Sound", how: "wpctl get-volume @DEFAULT_AUDIO_SINK@", run: check_sound },
-    Check { title: "Disk space", how: "df -B1 --output=size,avail /", run: check_disk },
-    Check { title: "Updates", how: "dpkg --audit", run: check_updates },
-    Check { title: "Background services", how: "systemctl --failed --plain --no-legend", run: check_services },
-    Check { title: "Bluetooth", how: "bluetoothctl show", run: check_bluetooth },
+    Check { id: "internet", title: "Internet", how: "nmcli radio wifi\nnmcli -t -f CONNECTIVITY general", run: check_internet },
+    Check { id: "sound", title: "Sound", how: "wpctl get-volume @DEFAULT_AUDIO_SINK@", run: check_sound },
+    Check { id: "disk", title: "Disk space", how: "df -B1 --output=size,avail /", run: check_disk },
+    Check { id: "updates", title: "Updates", how: "dpkg --audit", run: check_updates },
+    Check { id: "services", title: "Background services", how: "systemctl --failed --plain --no-legend", run: check_services },
+    Check { id: "bluetooth", title: "Bluetooth", how: "bluetoothctl show", run: check_bluetooth },
 ];
 
 // ---------- checks ----------
@@ -151,111 +150,169 @@ fn shown(fix: &Fix) -> String {
     fix.steps.iter().map(|s| s.join(" ")).collect::<Vec<_>>().join("\n")
 }
 
-// ---------- UI ----------
-struct Row {
-    check: &'static Check,
-    row: adw::ExpanderRow,
-    dot: gtk::Box,
-    button: gtk::Button,
-    ran: gtk::Label,
-    said: gtk::Label,
-    fix: RefCell<Option<Fix>>,
+fn found_json(c: &Check, f: &Found) -> Value {
+    json!({ "id": c.id, "title": c.title, "how": c.how, "state": f.state, "summary": f.summary, "said": f.said,
+            "fix": f.fix.as_ref().map(|x| json!({ "label": x.label, "commands": shown(x) })) })
 }
 
-fn check_row(check: &'static Check) -> Rc<Row> {
-    let row = adw::ExpanderRow::builder().title(check.title).subtitle("Checking").build();
-    let d = dot("");
-    row.add_prefix(&d);
-    let button = gtk::Button::builder().css_classes(["secondary"]).valign(gtk::Align::Center).visible(false).build();
-    row.add_suffix(&button);
-    let detail = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(8).margin_top(12).margin_bottom(12).margin_start(16).margin_end(16).build();
-    detail.append(&text("How Mendii checks", "fine"));
-    detail.append(&text(check.how, "code"));
-    let said = text("", "code");
-    said.set_visible(false);
-    said.set_selectable(true);
-    detail.append(&said);
-    let ran = text("", "code");
-    ran.set_visible(false);
-    detail.append(&ran);
-    row.add_row(&detail);
-    let r = Rc::new(Row { check, row, dot: d, button, ran, said, fix: RefCell::new(None) });
-    let r2 = r.clone();
-    r.button.connect_clicked(move |b| {
-        let Some(fix) = r2.fix.borrow().clone() else { return };
-        b.set_sensitive(false);
-        r2.row.set_subtitle("Fixing");
-        r2.ran.set_label(&format!("What the fix ran\n{}", shown(&fix)));
-        r2.ran.set_visible(true);
-        let r3 = r2.clone();
-        background(move || apply(&fix), move |res| match res {
-            Ok(()) => recheck(&r3),
-            Err(e) => {
-                r3.row.set_subtitle(&glib::markup_escape_text(&format!("The fix didn't work: {e}")));
-                r3.button.set_sensitive(true);
+fn check(id: &str) -> Option<&'static Check> {
+    CHECKS.iter().find(|c| c.id == id)
+}
+
+/// Plain words -> which checks to run and what else to try. Offline keyword rules, no AI.
+const PROBLEMS: [(&[&str], &[&str], &str); 9] = [
+    (&["wifi", "wi-fi", "internet", "network", "connect", "offline", "ethernet", "website", "online"], &["internet"],
+     "If one website fails but others work, it's the website. A sign-in page (hotel, school) opens when you visit any http site in the browser."),
+    (&["sound", "audio", "speaker", "speakers", "headphone", "headphones", "hear", "volume", "mic", "microphone", "noise"], &["sound"],
+     "Headphones or HDMI: pick where sound goes in Tunii > Sound. A microphone that isn't heard is usually muted in the app itself (Discord, OBS)."),
+    (&["bluetooth", "earbuds", "airpods", "pair", "controller", "gamepad"], &["bluetooth"],
+     "To pair: put the device in pairing mode first, then add it in Tunii > Bluetooth. Controllers pair the same way."),
+    (&["slow", "slower", "lag", "lags", "laggy", "lagging", "stutter", "stutters", "stuttering", "fps", "freeze", "freezes", "freezing", "frozen", "hot", "overheating", "fan", "hang", "hangs"], &["disk", "services"],
+     "Gamii shows what's using the computer right now and can close it. For one game, Gamii > Tweak a game sets the best options for it."),
+    (&["space", "full", "storage", "disk", "gb left"], &["disk"],
+     "Big folders are usually Downloads, old Steam games and Videos. Free up space also clears saved installer files."),
+    (&["update", "updates", "updating", "install", "installing", "apt", "package", "dpkg", "broken", "storii"], &["updates", "disk"],
+     "If an update broke something, Go back in time (below) restarts the computer as it was before that update."),
+    (&["screen", "display", "monitor", "flicker", "resolution", "hdmi", "blurry", "black screen", "tearing"], &[],
+     "Resolution, refresh rate and scale are in Tunii > Display. On NVIDIA, open Termii and run torii-drivers to check the graphics driver."),
+    (&["crash", "crashes", "crashed", "crashing", "close", "closes", "closing", "won't open", "wont open", "doesn't open", "not opening", "error"], &["services"],
+     "Recent errors (below) shows what crashed. Removing and reinstalling the app in Storii fixes most broken apps."),
+    (&["boot", "start", "startup", "login", "after update", "broke", "worked yesterday"], &["updates"],
+     "Go back in time (below) restarts the computer from a copy made before the change. Your files are never touched."),
+];
+
+fn diagnose(text: &str) -> Value {
+    let (ids, tips) = matches(text);
+    let results: Vec<Value> = ids.iter().filter_map(|id| check(id)).map(|c| found_json(c, &(c.run)())).collect();
+    json!({ "matched": !tips.is_empty(), "results": results, "tips": tips })
+}
+
+/// Which checks and tips fit the words (pure, so it's tested).
+fn matches(text: &str) -> (Vec<&'static str>, Vec<&'static str>) {
+    let t = text.to_lowercase();
+    let mut ids: Vec<&str> = Vec::new();
+    let mut tips: Vec<&str> = Vec::new();
+    // whole words ("hot" must not match "screenshot"); phrases with a space match as phrases
+    let said: Vec<&str> = t.split(|c: char| !(c.is_alphanumeric() || c == '-' || c == '\'')).filter(|w| !w.is_empty()).collect();
+    for (words, checks, tip) in PROBLEMS {
+        if words.iter().any(|w| if w.contains(' ') { t.contains(w) } else { said.contains(w) }) {
+            tips.push(tip);
+            for c in checks {
+                if !ids.contains(c) {
+                    ids.push(c);
+                }
             }
-        });
-    });
-    r
-}
-
-fn recheck(r: &Rc<Row>) {
-    r.row.set_subtitle("Checking");
-    r.dot.set_css_classes(&["dot"]);
-    r.button.set_visible(false);
-    let r = r.clone();
-    background(r.check.run, move |f| show(&r, f));
-}
-
-fn show(r: &Row, f: Found) {
-    r.row.set_subtitle(&glib::markup_escape_text(&f.summary));
-    r.dot.set_css_classes(&["dot"]);
-    if !f.state.is_empty() {
-        r.dot.add_css_class(f.state);
-    }
-    r.said.set_label(&format!("What it said\n{}", f.said.trim()));
-    r.said.set_visible(!f.said.trim().is_empty());
-    r.button.set_visible(f.fix.is_some());
-    r.button.set_sensitive(true);
-    if let Some(fix) = &f.fix {
-        r.button.set_label(fix.label);
-    }
-    *r.fix.borrow_mut() = f.fix;
-}
-
-fn main() -> glib::ExitCode {
-    let app = adw::Application::builder().application_id("org.torii.Mendii").build();
-    app.connect_activate(|app| {
-        if let Some(w) = app.active_window() { return w.present() }
-        torii_kit::style("");
-        let sh = torii_kit::Shell::new(app, "Mendii", "fix or undo", "mendii", 1080, 780);
-        let list = gtk::ListBox::builder().css_classes(["boxed-list"]).selection_mode(gtk::SelectionMode::None).build();
-        let rows: Vec<Rc<Row>> = CHECKS.iter().map(check_row).collect();
-        for r in &rows {
-            list.append(&r.row);
         }
-        let again = torii_kit::pill_button("Check again", Some("view-refresh-symbolic"), "glass");
-        let health = gtk::Box::builder().orientation(gtk::Orientation::Vertical).build();
-        health.append(&torii_kit::page_head("Check this computer", "Finds common problems, fixes them, and shows you the commands", Some(again.upcast_ref())).0);
-        health.append(&list);
-        let back = gtk::Box::builder().orientation(gtk::Orientation::Vertical).build();
-        back.append(&torii_kit::page_head("Go back in time", "Something broke after an install or update? Torii keeps a copy of the system from before each one. Your files are never touched", None).0);
-        back.append(&timemachine::section(&sh.win));
-        let page = |b: &gtk::Box| torii_kit::scroll_page(&adw::Clamp::builder().maximum_size(980).tightening_threshold(980).child(b).build());
-        sh.section("Mendii");
-        sh.nav("health", "security-high-symbolic", "Health check", Some(page(&health).upcast_ref()));
-        sh.nav("back", "document-open-recent-symbolic", "Go back in time", Some(page(&back).upcast_ref()));
+    }
+    (ids, tips)
+}
 
-        let check_all = {
-            let rows = rows.clone();
-            move || rows.iter().for_each(recheck)
-        };
-        check_all();
-        again.connect_clicked(move |_| check_all());
-        sh.select("health");
-        sh.win.present();
-    });
-    app.run()
+/// This boot's errors, grouped by program, newest first: "pipewire: 3 errors, last: ...".
+fn recent_errors() -> Value {
+    let out = run(&["journalctl", "-b", "-p", "err", "-o", "json", "--no-pager", "-n", "300"]).unwrap_or_default();
+    let mut groups: Vec<(String, u32, String)> = Vec::new();
+    for l in out.lines().rev() {
+        let Ok(v) = serde_json::from_str::<Value>(l) else { continue };
+        let who = v["SYSLOG_IDENTIFIER"].as_str().or(v["_COMM"].as_str()).unwrap_or("system").to_string();
+        let msg = v["MESSAGE"].as_str().unwrap_or_default().chars().take(220).collect::<String>();
+        match groups.iter_mut().find(|g| g.0 == who) {
+            Some(g) => g.1 += 1,
+            None => groups.push((who, 1, msg)),
+        }
+    }
+    json!(groups.iter().take(15).map(|(w, n, m)| json!({ "who": w, "count": n, "last": m })).collect::<Vec<_>>())
+}
+
+// ---------- the watcher (mendii --watch, from a user timer) ----------
+fn watch_file() -> PathBuf {
+    torii_web::cache_dir("mendii").join("watch.json")
+}
+
+fn notify(title: &str, body: &str) {
+    // the desktop's notification service, if one runs (Torii's shell brings it); nothing happens otherwise
+    let _ = run(&["gdbus", "call", "--session", "--dest", "org.freedesktop.Notifications", "--object-path", "/org/freedesktop/Notifications",
+        "--method", "org.freedesktop.Notifications.Notify", "Mendii", "0", "mendii", title, body, "[]", "{}", "8000"]);
+}
+
+/// Check everything; fix what needs no password (a stuck sound service); write what's left for the app; notify.
+fn watch() {
+    let mut left = Vec::new();
+    let mut fixed = Vec::new();
+    for c in &CHECKS {
+        let f = (c.run)();
+        if f.state != "bad" && f.state != "warn" {
+            continue;
+        }
+        let quiet = f.fix.as_ref().is_some_and(|x| x.steps.iter().all(|s| s[0] != "pkexec") && c.id == "sound" && f.summary.contains("isn't answering"));
+        if quiet && f.fix.as_ref().is_some_and(|x| apply(x).is_ok()) {
+            fixed.push(format!("{}: fixed by itself", c.title));
+            continue;
+        }
+        if f.state == "bad" || c.id == "disk" || c.id == "services" {
+            left.push(found_json(c, &f));
+        }
+    }
+    let _ = std::fs::create_dir_all(watch_file().parent().unwrap_or(std::path::Path::new("/tmp")));
+    let _ = std::fs::write(watch_file(), json!({ "at": now(), "left": left, "fixed": fixed }).to_string());
+    if !left.is_empty() {
+        let names: Vec<&str> = left.iter().filter_map(|v| v["title"].as_str()).collect();
+        notify("Mendii found something", &format!("{}. Open Mendii to fix it.", names.join(", ")));
+    }
+}
+
+fn now() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+fn watcher_on() -> bool {
+    run(&["systemctl", "--user", "is-enabled", "mendii-watch.timer"]).is_ok_and(|s| s.trim() == "enabled")
+}
+
+fn dispatch(ch: &str, a: &[Value]) -> Result<Value, String> {
+    let arg = a.first().and_then(Value::as_str).unwrap_or_default();
+    Ok(match ch {
+        "checks" => json!(CHECKS.iter().map(|c| json!({ "id": c.id, "title": c.title, "how": c.how })).collect::<Vec<_>>()),
+        "check" => {
+            let c = check(arg).ok_or("no such check")?;
+            found_json(c, &(c.run)())
+        }
+        // the page names a check; the fix is the one Mendii finds now (the page never sends commands)
+        "fix" => {
+            let c = check(arg).ok_or("no such check")?;
+            let f = (c.run)();
+            if let Some(fix) = &f.fix {
+                apply(fix)?;
+            }
+            found_json(c, &(c.run)())
+        }
+        "diagnose" => diagnose(arg),
+        "errors" => recent_errors(),
+        "watch" => json!({ "on": watcher_on(), "last": std::fs::read_to_string(watch_file()).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()) }),
+        "setWatch" => {
+            let on = a.first().and_then(Value::as_bool).unwrap_or(true);
+            // it's switched on for everyone in /etc: a user switches it off by masking it, on by unmasking
+            if on {
+                run(&["systemctl", "--user", "unmask", "mendii-watch.timer"])?;
+                run(&["systemctl", "--user", "start", "mendii-watch.timer"])?;
+            } else {
+                run(&["systemctl", "--user", "mask", "--now", "mendii-watch.timer"])?;
+            }
+            json!(watcher_on())
+        }
+        "snapshots" => timemachine::copies(),
+        "goBack" => {
+            timemachine::go_back(a.first().and_then(Value::as_u64).ok_or("which copy?")? as u32)?;
+            Value::Null
+        }
+        _ => return Err(format!("unknown call {ch}")),
+    })
+}
+
+fn main() {
+    if std::env::args().nth(1).as_deref() == Some("--watch") {
+        return watch();
+    }
+    torii_web::app("org.torii.Mendii", tauri::generate_context!(), dispatch);
 }
 
 #[cfg(test)]
@@ -271,6 +328,18 @@ mod tests {
         assert_eq!(parse_df(""), None);
         assert_eq!(failed_units("bad.service loaded failed failed Bad thing\nx.mount loaded failed failed X\n"), vec!["bad.service", "x.mount"]);
         assert!(failed_units("").is_empty());
+    }
+
+    #[test]
+    fn plain_words_find_the_right_checks() {
+        assert_eq!(matches("my wifi keeps dropping").0, vec!["internet"]);
+        assert_eq!(matches("no SOUND in headphones").0, vec!["sound"]);
+        let (ids, tips) = matches("games stutter and the disk is full");
+        assert!(ids.contains(&"disk") && ids.contains(&"services") && tips.len() == 2);
+        assert!(matches("hello").1.is_empty());
+        assert!(matches("took a screenshot").1.is_empty());
+        assert_eq!(matches("Discord won't open").0, vec!["services"]);
+        assert!(PROBLEMS.iter().all(|(_, c, _)| c.iter().all(|id| check(id).is_some())));
     }
 
     #[test]

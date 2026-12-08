@@ -84,6 +84,10 @@
   call('accent').then(paint).catch(() => {});
   on('accent', paint);
 
+  // a Torii app is one page: no form submit or link may navigate it away (that leaves an empty, see-through window)
+  document.addEventListener('submit', e => e.preventDefault(), true);
+  document.addEventListener('click', e => { const a = e.target.closest('a[href]'); if (a) { e.preventDefault(); if (/^https:\/\//.test(a.href)) call('open', a.href); } }, true);
+
   // window: drag the sidebar/top bar, double-click to maximize, the three dots
   document.addEventListener('mousedown', e => {
     if (e.button !== 0 || !e.target.closest('[data-drag]') || e.target.closest('button, input, select, a, [data-nodrag]')) return;
@@ -91,17 +95,4 @@
   });
   document.addEventListener('click', e => { const b = e.target.closest('[data-win]'); if (b) call('win', b.dataset.win); });
   document.addEventListener('keydown', e => { if (e.ctrlKey && (e.key === 'q' || e.key === 'w')) call('win', 'close'); });
-
-  // WebKitGTK's shared-memory renderer only redraws what changed; on a see-through window the rest can come up
-  // blank. One full redraw after anything changes fixes it, without a constant animation.
-  let queued = false;
-  const full = () => {
-    if (queued) return;
-    queued = true;
-    requestAnimationFrame(() => { root.classList.toggle('torii-redraw'); requestAnimationFrame(() => { root.classList.toggle('torii-redraw'); queued = false; }); });
-  };
-  addEventListener('load', () => { full(); setTimeout(full, 400); });
-  // (its own class flip on <html> is ignored, or it would redraw forever)
-  new MutationObserver(rs => { if (rs.some(r => r.target !== root)) full(); }).observe(root, { childList: true, subtree: true, attributes: true, characterData: true });
-  ['pointerover', 'pointerout', 'focusin', 'scroll'].forEach(ev => addEventListener(ev, full, { passive: true, capture: true }));
 })();

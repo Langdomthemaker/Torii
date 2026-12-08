@@ -27,19 +27,3 @@
     }
   });
 })();
-// WebKitGTK's shared-memory renderer only redraws what changed, and on a see-through window the rest of the
-// buffer can come up blank. One full-window redraw after anything changes fixes it, with no constant animation.
-(() => {
-  let queued = false;
-  const full = () => {
-    if (queued) return;
-    queued = true;
-    requestAnimationFrame(() => {
-      document.documentElement.classList.toggle('torii-redraw');
-      requestAnimationFrame(() => { document.documentElement.classList.toggle('torii-redraw'); queued = false; });
-    });
-  };
-  addEventListener('load', () => { full(); setTimeout(full, 400); });
-  new MutationObserver(full).observe(document.documentElement, { childList: true, subtree: true });
-  ['pointerover', 'pointerout', 'focusin', 'scroll'].forEach(e => addEventListener(e, full, { passive: true, capture: true }));
-})();

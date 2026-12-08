@@ -123,5 +123,4 @@ pre.out { white-space: pre-wrap; background: rgba(0, 0, 0, .3); border: 1px soli
 .toast small { color: var(--dim); }
 .toast.err { border-color: color-mix(in srgb, var(--bad) 55%, transparent); }
 
-/* kit.js full redraw (see there) */
-.torii-redraw .shell { outline: 1px solid rgba(0, 0, 0, .004); outline-offset: -1px; }
+.btn svg { width: 16px; height: 16px; flex: none; }

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Mendii</title>
+  <rect x="32" y="32" width="448" height="448" rx="112" fill="#e2433f"/><rect x="32" y="32" width="448" height="448" rx="112" fill="none" stroke="#000" stroke-opacity=".08" stroke-width="6"/>
+  <g transform="rotate(-45 256 256)"><rect x="126" y="200" width="260" height="112" rx="56" fill="#fff"/><rect x="216" y="200" width="80" height="112" fill="#e2433f" fill-opacity=".22"/><circle cx="240" cy="236" r="9" fill="#e2433f"/><circle cx="272" cy="236" r="9" fill="#e2433f"/><circle cx="240" cy="276" r="9" fill="#e2433f"/><circle cx="272" cy="276" r="9" fill="#e2433f"/></g>
+</svg>

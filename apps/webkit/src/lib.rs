@@ -1,6 +1,6 @@
 //! The shared shell of the Torii apps (Tauri). An app gives its id, its generated context and one handler:
 //!
-//!     torii_web::run("org.torii.Storii", tauri::generate_context!(), dispatch);
+//!     torii_web::app("org.torii.Storii", tauri::generate_context!(), dispatch);
 //!
 //! The page talks to the handler with `torii.call(channel, ...args)` (web/kit.js). Built in, before the handler:
 //!   accent  the wallpaper's accent that Decorii wrote (also pushed as the "accent" event when it changes)
@@ -46,6 +46,17 @@ pub fn sh(argv: &[&str]) -> (bool, String) {
     match Command::new(argv[0]).args(&argv[1..]).stdin(Stdio::null()).output() {
         Ok(o) => (o.status.success(), format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr))),
         Err(e) => (false, e.to_string()),
+    }
+}
+
+/// Run a program (no shell): its stdout, or its stderr as the error (what most fixes want to show).
+pub fn run(argv: &[&str]) -> Result<String, String> {
+    let out = Command::new(argv[0]).args(&argv[1..]).stdin(Stdio::null()).output().map_err(|e| format!("{}: {e}", argv[0]))?;
+    if out.status.success() {
+        Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+    } else {
+        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        Err(if err.is_empty() { format!("{} failed ({})", argv[0], out.status) } else { err })
     }
 }
 
@@ -127,14 +138,15 @@ fn mtime(p: &Path) -> u64 {
     p.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0)
 }
 
-pub fn run(id: &'static str, ctx: tauri::Context<tauri::Wry>, handler: Handler) {
+pub fn app(id: &'static str, ctx: tauri::Context<tauri::Wry>, handler: Handler) {
     if already_open(id) {
         return;
     }
     let _ = HANDLER.set(handler);
-    // shared-memory rendering: works on every GPU (NVIDIA included) and uses far less memory than WebKit's dmabuf path
-    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
-        std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+    // WebKit's modern renderer with plain shared-memory buffers: no GPU needed (NVIDIA-safe), redraws correctly.
+    // (The old non-dmabuf path saves ~120 MB but leaves a see-through window blank around a blinking caret.)
+    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() && std::env::var_os("WEBKIT_DMABUF_RENDERER_FORCE_SHM").is_none() {
+        std::env::set_var("WEBKIT_DMABUF_RENDERER_FORCE_SHM", "1");
     }
     // Wayland app_id = GLib's program name: window rules and .desktop files use org.torii.<App>
     extern "C" {

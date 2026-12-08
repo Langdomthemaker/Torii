@@ -385,8 +385,6 @@ body.idle *, body.idle *::before, body.idle *::after {
 .nav.on .ic { color: var(--accent); }
 .badge.q { background: color-mix(in srgb, var(--accent) 30%, rgba(12, 14, 22, .7)); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 .note { background: rgba(255, 255, 255, .05); border-color: var(--line-2); }
-/* shim.js full redraw: a change WebKit has to paint over the whole window, invisible to the eye */
-.torii-redraw .shell { outline: 1px solid rgba(0, 0, 0, .004); outline-offset: -1px; }
 .nav img.fav { width: 18px; height: 18px; border-radius: 5px; flex: none; }
 .brand .logo { border-radius: 9px; }
 /* a normal-size window: the toolbar scrolls sideways instead of cutting chips off */

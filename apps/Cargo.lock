@@ -2053,9 +2053,10 @@ dependencies = [
 name = "mendii"
 version = "0.1.0"
 dependencies = [
- "gtk4",
- "libadwaita",
- "torii-kit",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "torii-web",
 ]
 
 [[package]]

@@ -40,7 +40,7 @@ conf = {"productName": title, "version": ver, "identifier": f"org.torii.{title}"
         "app": {"withGlobalTauri": True,
                 "windows": [{"label": "main", "title": title, "width": int(w), "height": int(hgt), "minWidth": 760, "minHeight": 520,
                              "transparent": True, "decorations": False, "center": True}],
-                "security": {"csp": None, "assetProtocol": {"enable": bool(scope), "scope": {"allow": scope, "requireLiteralLeadingDot": False}}}},
+                "security": {"csp": None, "assetProtocol": {"enable": True, "scope": {"allow": scope, "requireLiteralLeadingDot": False}}}},
         "bundle": {"active": False}}
 (app / 'tauri.conf.json').write_text(json.dumps(conf, indent=2) + '\n')
 (app / 'capabilities').mkdir(exist_ok=True)

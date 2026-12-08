@@ -695,9 +695,10 @@ async fn call(ch: String, args: Vec<Value>) -> Result<Value, String> {
 }
 
 pub fn run() {
-    // shared-memory rendering: no blank windows on NVIDIA, and much less memory than WebKit's dmabuf path
-    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
-        std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+    // WebKit's modern renderer with plain shared-memory buffers: no GPU needed (NVIDIA-safe), redraws correctly.
+    // (The old non-dmabuf path saves ~120 MB but leaves a see-through window blank around a blinking caret.)
+    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() && std::env::var_os("WEBKIT_DMABUF_RENDERER_FORCE_SHM").is_none() {
+        std::env::set_var("WEBKIT_DMABUF_RENDERER_FORCE_SHM", "1");
     }
     // Wayland app_id = GLib's program name: Torii's window rules and the .desktop file use org.torii.Decorii
     extern "C" {
