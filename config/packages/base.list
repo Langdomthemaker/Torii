@@ -16,6 +16,7 @@ less                      # page through long output
 man-db                    # `man <command>` manuals
 fzf                       # Termii's searchable menu (it falls back to numbers without it)
 curl                      # download things from the terminal
+iputils-ping              # ping: "is the internet there?" (Termii teaches it)
 htop                      # live task manager in the terminal
 fastfetch?                # system info card (Termii has a lesson on it)
 
