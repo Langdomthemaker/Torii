@@ -25,3 +25,4 @@
 .steps .step:first-child { border-top: 0; }
 .steps .n { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #3a0e1e; background: linear-gradient(140deg, var(--brand), var(--brand-2)); }
 .steps p { margin: 3px 0 0; color: var(--dim); }
+.fine { margin: 18px 2px 0; font-size: 12px; color: var(--dim); opacity: .6; }

@@ -18,7 +18,7 @@ window.FIX = {
   streamState: { installed: true, running: false, ports: false, ufw: true, addresses: ['192.168.1.20'] },
   streamStart: { games: 2 }, streamSync: { games: 2 },
   keys: { prod: true, title: false, found: '/home/you/.switch' },
-  settings: { folder: '/home/you/Games/Switch', uncapNew: false, docked: true },
+  settings: { folder: '/home/you/Games/Switch', uncapNew: false, docked: true, reports: true },
   setSettings: p => Object.assign(FIX.settings, p),
   saves: [{ id: '0100abcd12340000', name: 'Mountain Climb', size: '2 MB' }, { id: '0100beef00010000', name: 'Pixel Racer', size: '1 MB' }],
 };

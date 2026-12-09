@@ -21,6 +21,21 @@ fn settings_file() -> PathBuf {
     torii_web::config_dir().join("portii/settings.json")
 }
 
+/// Crash reports (Sinch's sinch_report.py) are on unless this file exists; the script checks it too.
+fn reports_off_file() -> PathBuf { torii_web::config_dir().join("portii/reports-off") }
+
+/// After a failed build, or a game that ended with an error the user didn't cause: Sinch's crash report,
+/// encrypted to the developer, in the background. Never game files, saves or keys (see sinch_report.py).
+fn report(dir: &Path, step: &str, code: i32) {
+    let script = sinch_dir().join("sinch_report.py");
+    if !script.is_file() || reports_off_file().exists() { return }
+    let mut c = Command::new("nice");
+    c.args(["-n", "10", "python3"]).arg(script).arg(dir).arg(step).arg(code.to_string())
+        .env("PYTHONDONTWRITEBYTECODE", "1").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    // started now (it outlives a `portii --play` that exits right after), reaped on its own thread: no zombie
+    if let Ok(mut child) = c.spawn() { std::thread::spawn(move || { let _ = child.wait(); }); }
+}
+
 fn settings() -> Value {
     let mut v = json!({ "folder": torii_web::home().join("Games/Switch").to_string_lossy(), "uncapNew": false, "docked": true });
     if let Some(Value::Object(m)) = std::fs::read_to_string(settings_file()).ok().and_then(|t| serde_json::from_str(&t).ok()) {
@@ -30,6 +45,7 @@ fn settings() -> Value {
             }
         }
     }
+    v["reports"] = json!(!reports_off_file().exists());
     v
 }
 
@@ -50,8 +66,13 @@ fn set_settings(p: &Value) -> Result<Value, String> {
         }
     }
     std::fs::create_dir_all(settings_file().parent().unwrap()).map_err(|e| e.to_string())?;
+    if let Some(on) = p["reports"].as_bool() {
+        let f = reports_off_file();
+        if on { let _ = std::fs::remove_file(&f); } else { std::fs::write(&f, b"").map_err(|e| e.to_string())?; }
+    }
+    v.as_object_mut().unwrap().remove("reports");   // lives in the reports-off file, not settings.json
     std::fs::write(settings_file(), v.to_string()).map_err(|e| e.to_string())?;
-    Ok(v)
+    Ok(settings())
 }
 
 fn folder() -> PathBuf {
@@ -262,6 +283,7 @@ fn add(file: &str, update: Option<&str>) -> Result<(), String> {
     *b = Some((g.id(), g.name.clone(), None));
     std::thread::spawn(move || {
         let r = build_game(&g.dir, &base, update.as_deref());
+        if r.is_err() { report(&g.dir, "build", 1); }
         if let Some(x) = BUILD.lock().unwrap().as_mut() {
             x.2 = Some(r);
         }
@@ -278,6 +300,8 @@ fn progress() -> Value {
 
 // ---------- playing ----------
 static PLAYING: Mutex<Option<(String, Child)>> = Mutex::new(None);
+/// Stop was pressed (our SIGTERM): that exit isn't a crash
+static STOPPED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// The game as a PC program: its own save folder, frame cap lifted if asked. Output in play.log.
 /// `handheld`: draw the handheld look (streaming to the Switch's 720p screen) whatever the TV-mode setting says.
@@ -306,6 +330,7 @@ fn play(g: &Game) -> Result<(), String> {
         }
     }
     let child = game_cmd(g, false)?.spawn().map_err(|e| e.to_string())?;
+    STOPPED.store(false, std::sync::atomic::Ordering::Relaxed);
     *p = Some((g.id(), child));
     Ok(())
 }
@@ -317,6 +342,10 @@ fn playing() -> Value {
     match c.try_wait() {
         Ok(None) => json!({ "id": id, "running": true }),
         Ok(Some(st)) => {
+            if !st.success() && !STOPPED.load(std::sync::atomic::Ordering::Relaxed) {
+                use std::os::unix::process::ExitStatusExt;
+                report(&data_dir().join("games").join(&*id), "play", st.code().or(st.signal()).unwrap_or(-1));
+            }
             let out = json!({ "id": id, "running": false, "ok": st.success(),
                 "error": (!st.success()).then(|| last_lines(&data_dir().join("games").join(&*id).join("play.log"), 4)) });
             *p = None;
@@ -328,6 +357,7 @@ fn playing() -> Value {
 
 fn stop() {
     if let Some((_, c)) = PLAYING.lock().unwrap().as_mut() {
+        STOPPED.store(true, std::sync::atomic::Ordering::Relaxed);
         unsafe { libc::kill(c.id() as i32, libc::SIGTERM) };
     }
 }
@@ -410,10 +440,17 @@ fn main() {
     // `portii --play ID [--handheld]`: run one game and wait for it (what Sunshine starts when the Switch picks it)
     let args: Vec<String> = std::env::args().collect();
     if args.get(1).map(String::as_str) == Some("--play") {
-        let code = match game(args.get(2).map(String::as_str).unwrap_or_default())
-            .and_then(|g| game_cmd(&g, args.iter().any(|a| a == "--handheld")))
+        let g = game(args.get(2).map(String::as_str).unwrap_or_default());
+        let code = match g.as_ref().map_err(String::clone).and_then(|g| game_cmd(&g, args.iter().any(|a| a == "--handheld")))
             .and_then(|mut c| c.status().map_err(|e| e.to_string())) {
-            Ok(st) => st.code().unwrap_or(1),
+            Ok(st) => {
+                use std::os::unix::process::ExitStatusExt;
+                // a stream that ends with an error is a crash too (Sunshine ends sessions with SIGTERM: not one)
+                if !st.success() && st.signal() != Some(libc::SIGTERM) {
+                    if let Ok(g) = &g { report(&g.dir, "play", st.code().or(st.signal()).unwrap_or(-1)); }
+                }
+                st.code().unwrap_or(1)
+            }
             Err(e) => { eprintln!("portii: {e}"); 1 }
         };
         std::process::exit(code);

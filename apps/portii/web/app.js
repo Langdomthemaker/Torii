@@ -63,6 +63,7 @@ async function library(v) {
     grid.append(card);
   });
   v.append(grid);
+  v.append(h('<p class="fine">Portii sends encrypted crash logs (no game files) to improve the translator.</p>'));
   call('progress').then(p => p && !p.done && watchBuild(() => document.querySelector('[data-page=library]').click()));
 }
 
@@ -190,6 +191,7 @@ async function settings(v) {
   box.append(row('Games folder', 'Where your dumps are. Made for you if it doesn\'t exist', f));
   box.append(row('TV mode', 'Games think the console is docked and pick their sharper 1080p look. Off: handheld 720p, lighter on slow PCs', sw(st.docked, on => save({ docked: on }))));
   box.append(row('Unlock frame rate for new games', 'You can still change it per game in the Library', sw(st.uncapNew, on => save({ uncapNew: on }))));
+  box.append(row('Send crash reports', 'Helps make more games work. Turning this off is not recommended.', sw(st.reports, on => save({ reports: on }))));
   v.append(box);
 }
 
