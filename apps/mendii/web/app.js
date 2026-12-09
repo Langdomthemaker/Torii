@@ -48,6 +48,17 @@ async function health(v) {
   sum.innerHTML = '';
   sum.append(h(`<span class="dot ${bad.length ? (results.some(f => f.state === 'bad') ? 'bad' : 'warn') : 'ok'}" style="width:14px;height:14px"></span>`),
     h(`<div><div class="big">${bad.length ? `${bad.length} thing${bad.length === 1 ? '' : 's'} to look at` : 'All good'}</div><small style="color:var(--dim)">${bad.length ? 'Each card below has a fix button.' : 'Nothing needs fixing right now.'}</small></div>`));
+  // one button for every card's own fix, run one after another (each may ask for the password)
+  const fixable = () => cards.map(c => c.querySelector('.acts .btn.primary')).filter(b => b && !b.disabled);
+  if (fixable().length > 1) {
+    const all = h(`<button class="btn primary">Fix all (${fixable().length})</button>`);
+    all.onclick = async () => {
+      all.disabled = true;
+      for (const b of fixable()) { all.textContent = 'Fixing'; await b.onclick(); }
+      all.textContent = 'Done';
+    };
+    sum.append(h('<span class="grow"></span>'), all);
+  }
 }
 
 async function ask(v) {

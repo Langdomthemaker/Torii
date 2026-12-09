@@ -12,4 +12,5 @@
 .err .who { font-weight: 600; }
 .err .msg { color: var(--dim); font-size: 12.5px; word-break: break-word; user-select: text; }
 .summary { display: flex; align-items: center; gap: 14px; padding: 16px 18px; margin-bottom: 16px; }
+.summary .grow { flex: 1; }
 .summary .big { font-size: 17px; font-weight: 650; }
