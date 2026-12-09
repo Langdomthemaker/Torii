@@ -8,11 +8,11 @@
 1@@Look around@@cd ..@@Go up one folder.@@One step back out of the room into the hallway.@@cd /usr/share && pwd && cd .. && pwd
 1@@Look around@@cd ~@@Jump straight back to your home folder from anywhere.@@The "go home" button on a game map.@@cd ~ && pwd
 2@@Look around@@tree -L 1 <folder>@@Draw a folder as a branching tree (1 level deep).@@A family tree, but for files.@@tree -L 1 /usr
-1@@Files@@mkdir <name>@@Make a new folder.@@Unfolding a fresh cardboard box and writing a label on it.@@mkdir -p /tmp/termii-lab && ls -d /tmp/termii-lab
-1@@Files@@touch <file>@@Create a new empty file.@@Slapping a blank sticky note on the desk.@@mkdir -p /tmp/termii-lab && touch /tmp/termii-lab/note.txt && ls /tmp/termii-lab
-1@@Files@@cp <from> <to>@@Copy a file. The original stays put.@@A photocopier: you keep the paper AND get a twin.@@mkdir -p /tmp/termii-lab && touch /tmp/termii-lab/a && cp /tmp/termii-lab/a /tmp/termii-lab/b && ls /tmp/termii-lab
-1@@Files@@mv <from> <to>@@Move a file, or rename it (same command, two jobs).@@Carrying a box to another room, or just slapping a new label on it.@@mkdir -p /tmp/termii-lab && touch /tmp/termii-lab/old && mv /tmp/termii-lab/old /tmp/termii-lab/new && ls /tmp/termii-lab
-1@@Files@@rm <file>@@Delete a file FOR REAL. No trash can, no undo.@@A paper shredder. Powerful, so aim before you press.@@mkdir -p /tmp/termii-lab && touch /tmp/termii-lab/trash && rm /tmp/termii-lab/trash && echo "gone forever"
+1@@Files@@mkdir <name>@@Make a new folder.@@Unfolding a fresh cardboard box and writing a label on it.@@mkdir -p "$XDG_RUNTIME_DIR"/termii-lab && ls -d "$XDG_RUNTIME_DIR"/termii-lab
+1@@Files@@touch <file>@@Create a new empty file.@@Slapping a blank sticky note on the desk.@@mkdir -p "$XDG_RUNTIME_DIR"/termii-lab && touch "$XDG_RUNTIME_DIR"/termii-lab/note.txt && ls "$XDG_RUNTIME_DIR"/termii-lab
+1@@Files@@cp <from> <to>@@Copy a file. The original stays put.@@A photocopier: you keep the paper AND get a twin.@@mkdir -p "$XDG_RUNTIME_DIR"/termii-lab && touch "$XDG_RUNTIME_DIR"/termii-lab/a && cp "$XDG_RUNTIME_DIR"/termii-lab/a "$XDG_RUNTIME_DIR"/termii-lab/b && ls "$XDG_RUNTIME_DIR"/termii-lab
+1@@Files@@mv <from> <to>@@Move a file, or rename it (same command, two jobs).@@Carrying a box to another room, or just slapping a new label on it.@@mkdir -p "$XDG_RUNTIME_DIR"/termii-lab && touch "$XDG_RUNTIME_DIR"/termii-lab/old && mv "$XDG_RUNTIME_DIR"/termii-lab/old "$XDG_RUNTIME_DIR"/termii-lab/new && ls "$XDG_RUNTIME_DIR"/termii-lab
+1@@Files@@rm <file>@@Delete a file FOR REAL. No trash can, no undo.@@A paper shredder. Powerful, so aim before you press.@@mkdir -p "$XDG_RUNTIME_DIR"/termii-lab && touch "$XDG_RUNTIME_DIR"/termii-lab/trash && rm "$XDG_RUNTIME_DIR"/termii-lab/trash && echo "gone forever"
 1@@Files@@cat <file>@@Print a whole file on screen.@@Lifting the lid off a box so you can read what's inside.@@cat /etc/os-release
 1@@Files@@head -n 5 <file>@@Show just the first few lines of a file.@@Peeking at the top card of the deck.@@head -n 5 /etc/os-release
 1@@Files@@less <file>@@Read a long file one page at a time. Press q to quit.@@Unrolling a scroll slowly. Space = next page, q = roll it back up.@@-
@@ -27,7 +27,7 @@
 1@@Power moves@@Tab key@@Start typing a name, press Tab, and the terminal finishes it.@@A cheat code: half a word in, the computer completes your sentence.@@-
 1@@Power moves@@Up arrow@@Bring back the last command you typed.@@The rewind button on a tape.@@-
 1@@Power moves@@history@@List the commands you've run before.@@A replay tape of everything you did.@@-
-2@@Power moves@@chmod +x <file>@@Make a file allowed to run as a program.@@Handing a file a permission slip to run.@@mkdir -p /tmp/termii-lab && touch /tmp/termii-lab/run.sh && chmod +x /tmp/termii-lab/run.sh && ls -l /tmp/termii-lab/run.sh
+2@@Power moves@@chmod +x <file>@@Make a file allowed to run as a program.@@Handing a file a permission slip to run.@@mkdir -p "$XDG_RUNTIME_DIR"/termii-lab && touch "$XDG_RUNTIME_DIR"/termii-lab/run.sh && chmod +x "$XDG_RUNTIME_DIR"/termii-lab/run.sh && ls -l "$XDG_RUNTIME_DIR"/termii-lab/run.sh
 2@@Power moves@@ls -l@@The long list: the first letters show who may read, write or run each file.@@Reading the lock-and-key labels on every door in a hallway.@@ls -l /etc/os-release
 1@@Your computer@@whoami@@Prints the name of the account you're using.@@Looking in the mirror.@@whoami
 1@@Your computer@@fastfetch@@A pretty summary card of your system (OS, CPU, RAM, GPU...).@@Your PC as a trading card with all its stats.@@fastfetch

@@ -19,7 +19,7 @@ TTY=(); [ -t 1 ] && TTY=(-it)
 
 $SUDO "$ENGINE" run --rm "${TTY[@]}" --privileged \
   -v "$ROOT":/torii -w /torii \
-  -e SQUASH_LEVEL="${SQUASH_LEVEL:-15}" -e HOST_ID="$(id -u):$(id -g)" -e TARGET="$TARGET" \
+  -e SQUASH_LEVEL="${SQUASH_LEVEL:-15}" -e SQUASH_COMP="${SQUASH_COMP:-zstd}" -e HOST_ID="$(id -u):$(id -g)" -e TARGET="$TARGET" \
   docker.io/library/debian:trixie bash -c '
     set -e
     apt-get update

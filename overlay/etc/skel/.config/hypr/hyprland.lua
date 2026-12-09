@@ -407,8 +407,10 @@ hl.on("hyprland.start", function()
     hl.exec_cmd([[sh -c '[ "$USER" = live ] || exec hypridle']])  -- no auto-lock on the live USB
     -- With auto-login (the installer's "Log in automatically", on by default) tty1 logs in by itself, so the
     -- session starts locked: hyprlock is the password screen. Without it the text login already asked.
-    -- Shortcuts come back once hyprlock exits (only after the right password; a crash keeps it locked).
-    hl.exec_cmd([[sh -c '[ "$USER" = live ] && exit; [ -e /etc/systemd/system/getty@tty1.service.d/torii-autologin.conf ] && hyprlock --immediate-render; hyprctl eval '"'"'hl.dispatch(hl.dsp.submap("reset"))'"'"' >/dev/null']])
+    -- Shortcuts come back only when hyprlock exits after the right password. If the lock screen can't start
+    -- (a broken hyprlock.conf), a plain built-in one is tried; if that fails too, the session ends instead of
+    -- opening: tty1 logs in again and locks again.
+    hl.exec_cmd([[sh -c 'reset() { hyprctl eval "hl.dispatch(hl.dsp.submap(\"reset\"))" >/dev/null; }; [ "$USER" = live ] && exit; if [ -e /etc/systemd/system/getty@tty1.service.d/torii-autologin.conf ]; then { hyprlock --immediate-render || hyprlock --immediate-render -c /usr/share/torii/hyprlock-safe.conf; } && reset || hyprctl dispatch "hl.dsp.exit()"; else reset; fi']])
     hl.exec_cmd([[sh -c '[ "$USER" != live ] || exec torii-install']])  -- live USB: open the installer
 end)
 

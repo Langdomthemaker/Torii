@@ -165,10 +165,12 @@ INITRD="$ROOTFS/boot/initrd.img-$KVER"
 umount_chroot
 
 # ---------- 6. squashfs + ISO tree -----------------------------------------
-log "Building squashfs (zstd level $SQUASH_LEVEL) for kernel $KVER"
+# SQUASH_COMP=xz: the release build. ~16% smaller than zstd, which keeps the ISO under GitHub's 2 GiB file
+# limit; only the live USB and the install copy are a little slower (the installed system isn't compressed this way).
+if [ "${SQUASH_COMP:-zstd}" = xz ]; then COMP=(-comp xz -Xbcj x86); else COMP=(-comp zstd -Xcompression-level "$SQUASH_LEVEL"); fi
+log "Building squashfs (${COMP[*]}) for kernel $KVER"
 mkdir -p "$ISODIR/live"
-mksquashfs "$ROOTFS" "$ISODIR/live/filesystem.squashfs" \
-  -comp zstd -Xcompression-level "$SQUASH_LEVEL" -b 1M -noappend
+mksquashfs "$ROOTFS" "$ISODIR/live/filesystem.squashfs" "${COMP[@]}" -b 1M -noappend
 
 # UEFI boot partition (FAT): signed shim -> signed systemd-boot -> Debian-signed kernel. Boots with
 # Secure Boot ON, so nobody has to change firmware settings. systemd-boot can only read this FAT

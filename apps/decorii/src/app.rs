@@ -528,7 +528,8 @@ fn download_workshop(item: Value) {
 }
 
 fn open(target: &str) {
-    if target.starts_with("https://") || target.starts_with("steam://") || target.starts_with('/') {
+    // folders only for local paths: xdg-open on a file could run it (a .desktop file, a script)
+    if target.starts_with("https://") || target.starts_with("steam://") || (target.starts_with('/') && Path::new(target).is_dir()) {
         let _ = Command::new("xdg-open").arg(target).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn();
     }
 }
@@ -542,8 +543,16 @@ fn remove(items: &Value) -> Value {
     }
     let mut errors = Vec::new();
     let mut workshop = false;
+    // only what the library lists right now can be deleted: the page can't name any other path
+    let listed: HashSet<String> = scan().iter()
+        .flat_map(|w| [w["file"].as_str(), w["dir"].as_str()]).flatten().map(String::from).collect();
     for it in &list {
         let file = it["file"].as_str().unwrap_or_default();
+        let bad = |p: Option<&str>| p.is_some_and(|p| !p.is_empty() && !listed.contains(p));
+        if bad(Some(file)) || bad(it["dir"].as_str()) {
+            errors.push(format!("{}: not in your library", it["title"].as_str().unwrap_or("?")));
+            continue;
+        }
         let r = match it["source"].as_str() {
             Some("workshop") => {
                 workshop = true;

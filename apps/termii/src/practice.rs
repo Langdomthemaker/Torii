@@ -194,6 +194,10 @@ fn vet(argv: &[String], cwd: &str, r: &Path) -> Result<Vec<String>, String> {
     if prog == "find" && argv.iter().any(|a| a.starts_with("-exec") || a.starts_with("-ok") || a == "-fprint" || a == "-fls") {
         return Err("find's -exec runs other programs, so it's off in the practice area".into());
     }
+    // long options can name programs or files (sort --compress-program sh runs a shell): short ones are enough here
+    if let Some(f) = argv.iter().skip(1).find(|a| a.starts_with("--")) {
+        return Err(format!("{f}: long options aren't allowed in the practice area; use the short ones, like -l"));
+    }
     if let Some(f) = argv.iter().skip(1).find(|a| a.starts_with('-') && (a.contains('=') || a.contains('/'))) {
         return Err(format!("{f}: options with = or / aren't allowed in the practice area; give paths as plain words"));
     }
@@ -221,11 +225,12 @@ fn bwrap_ok() -> bool {
     Path::new("/usr/bin/bwrap").exists()
 }
 
-/// Run one vetted command in the practice folder, inside bubblewrap when it can start.
+/// Run one vetted command in the practice folder, always inside bubblewrap: the word checks alone
+/// can't foresee every program option, so nothing runs without the sandbox.
 fn exec(argv: &[String], r: &Path, cwd: &str, input: Option<&[u8]>) -> (bool, Vec<u8>, Vec<u8>) {
-    let res = exec_in(argv, r, cwd, input, bwrap_ok());
-    // bubblewrap can't start where user namespaces are off: the word and path checks above still hold
-    if !res.0 && res.2.starts_with(b"bwrap:") { exec_in(argv, r, cwd, input, false) } else { res }
+    if cfg!(test) { return exec_in(argv, r, cwd, input, false) }   // tests check the lessons; build containers can't sandbox
+    if !bwrap_ok() { return (false, Vec::new(), b"The practice area needs bubblewrap (sudo apt install bubblewrap)".to_vec()) }
+    exec_in(argv, r, cwd, input, true)
 }
 
 fn exec_in(argv: &[String], r: &Path, cwd: &str, input: Option<&[u8]>, bw: bool) -> (bool, Vec<u8>, Vec<u8>) {
@@ -362,6 +367,7 @@ mod tests {
         assert!(vet(&words("find . -exec sh {} ;").unwrap(), "", &r).is_err());
         assert!(vet(&words("cp a --target-directory=/home").unwrap(), "", &r).is_err());
         assert!(vet(&words("sort -o ../x names.txt").unwrap(), "", &r).is_err());
+        assert!(vet(&words("sort -S 1k --compress-program sh big.txt").unwrap(), "", &r).is_err(), "sort can run a program");
         assert!(vet(&words("grep -i pasta recipes.txt").unwrap(), "", &r).is_ok());
         assert!(vet(&words("echo ../../anything").unwrap(), "", &r).is_ok(), "echo's words are text, not paths");
         assert!(vet(&words("head -n 3 story.txt").unwrap(), "", &r).is_ok());

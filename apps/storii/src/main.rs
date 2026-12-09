@@ -272,8 +272,14 @@ fn purge_list(pkg: &str) -> Vec<String> {
 
 /// Torii itself must survive any removal.
 fn protected(pkg: &str) -> bool {
-    ["torii-desktop", "hyprland", "systemd", "apt", "dpkg", "linux-image-amd64", "pipewire", "network-manager", "sudo", "polkitd", "flatpak", "snapper", "shim-signed", "systemd-boot"].contains(&pkg)
+    ["torii-desktop", "hyprland", "systemd", "apt", "dpkg", "linux-image-amd64", "pipewire", "network-manager", "sudo", "polkitd", "flatpak", "snapper", "shim-signed", "systemd-boot", "hyprlock", "hypridle", "lxpolkit", "bubblewrap"].contains(&pkg)
         || pkg.starts_with("linux-image-")
+}
+
+/// A plain apt remove that would take part of Torii with it (the package itself or anything that needs it).
+fn remove_blocked(app: &App) -> Option<String> {
+    let p = app.package.as_ref()?;
+    purge_list(p).into_iter().chain([p.clone()]).find(|x| protected(x)).map(|x| format!("Removing it would also take {x}, which Torii needs"))
 }
 
 fn safe_name(n: &str) -> bool {
@@ -523,6 +529,8 @@ fn theme_icon(name: &str) -> Option<PathBuf> {
 
 /// The Debian package that owns a .desktop file (for Remove).
 fn owner(file: &str) -> Option<String> {
+    // a real .desktop path only: dpkg-query -S also takes patterns (*, ?, [)
+    if !file.starts_with('/') || !file.ends_with(".desktop") || file.contains(['*', '?', '[']) { return None }
     let (ok, out) = torii_web::sh(&["dpkg-query", "-S", file]);
     ok.then(|| out.split(':').next().unwrap_or_default().trim().to_string()).filter(|p| !p.is_empty() && !p.contains(' '))
 }
@@ -588,6 +596,7 @@ fn dispatch(ch: &str, a: &[Value]) -> Result<Value, String> {
         }
         "install" | "remove" => {
             let app = from_json(&arg);
+            if ch == "remove" { if let Some(why) = remove_blocked(&app) { return Err(why) } }
             let cmd = action_cmd(&app, ch == "install");
             if cmd.is_empty() {
                 return Err("Storii won't run that".into());
@@ -605,6 +614,7 @@ fn dispatch(ch: &str, a: &[Value]) -> Result<Value, String> {
                 let pkg = owner(arg["file"].as_str().unwrap_or_default()).ok_or("Couldn't tell which package that is")?;
                 App { package: Some(pkg), ..Default::default() }
             };
+            if let Some(why) = remove_blocked(&app) { return Err(why) }
             let cmd = action_cmd(&app, false);
             if cmd.is_empty() || !run(&cmd) {
                 return Err("Remove didn't finish".into());

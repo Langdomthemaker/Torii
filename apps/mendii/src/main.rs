@@ -227,7 +227,7 @@ fn check_printer() -> Found {
     if stopped.is_empty() {
         return if out.trim().is_empty() { none("No printers set up") } else { ok("Ready") };
     }
-    let mut cmd = vec!["pkexec", "cupsenable"];
+    let mut cmd = vec!["pkexec", "cupsenable", "--"];   // printer names come from the network: never options
     cmd.extend(&stopped);
     found("warn", format!("Stopped after an error: {}", stopped.join(", ")), "Start them again", &[&cmd])
 }
