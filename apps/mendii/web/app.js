@@ -1,4 +1,4 @@
-// Mendii: the page. Backend channels: checks, check, fix, diagnose, errors, watch, setWatch, snapshots, goBack.
+// Mendii: the page. Backend channels: checks, check, fix, diagnose, errors, watch, setWatch, settings, setSettings, junk, clean, startup, skipUnit, setAutostart, snapshots, goBack.
 const { call, h, esc, toast, nav, icon } = torii;
 document.querySelectorAll('[data-i]').forEach(s => { s.outerHTML = icon(s.dataset.i); });
 
@@ -36,7 +36,7 @@ function checkCard(c, preset) {
 }
 
 async function health(v) {
-  const sum = h('<div class="box summary"><div class="spinner"></div><div><div class="big">Checking everything</div><small style="color:var(--dim)">Internet, sound, disk, updates, services, Bluetooth</small></div></div>');
+  const sum = h('<div class="box summary"><div class="spinner"></div><div><div class="big">Checking everything</div><small style="color:var(--dim)">Internet, sound, disk, updates, graphics, memory and more</small></div></div>');
   v.append(h('<div class="head"><div><h1>Health</h1><p>Mendii checks the usual suspects and fixes them with one button. It always shows the commands, so next time you know them.</p></div></div>'), sum);
   const grid = h('<div class="grid" style="--min:300px"></div>');
   v.append(grid);
@@ -132,5 +132,84 @@ async function watchFoot() {
   foot.append(row);
 }
 
-nav({ health, ask, errors, back });
+async function cleanup(v) {
+  v.append(h('<div class="head"><div><h1>Clean up</h1><p>Junk the system piles up by itself. Each line says what it is; nothing goes until you press its button. Unused apps and packages are in Storii > Clean up.</p></div></div>'));
+  const box = h('<div class="box"><div class="spinner"></div></div>');
+  v.append(box);
+  const paint = list => {
+    box.innerHTML = '';
+    const total = list.reduce((n, j) => n + j.bytes, 0);
+    box.append(h(`<div class="row"><div class="l"><b>${total > 1e9 ? (total / 1e9).toFixed(1) + ' GB' : Math.round(total / 1e6) + ' MB'} can go</b><small>Added up from everything below</small></div></div>`));
+    for (const j of list) {
+      const r = h(`<div class="row"><span class="dot ${j.bytes > 5e8 ? 'warn' : 'ok'}"></span><div class="l"><b>${esc(j.title)} <span style="color:var(--dim);font-weight:500">${esc(j.size)}</span></b><small>${esc(j.why)}</small></div></div>`);
+      if (j.bytes > 0) {
+        const b = h('<button class="btn small">Clean</button>');
+        b.onclick = async () => {
+          if (j.id === 'trash' && b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Empty for good?'; b.classList.add('danger'); return; }
+          b.disabled = true; b.innerHTML = '<span class="spinner" style="width:14px;height:14px"></span>';
+          try { paint(await call('clean', j.id)); toast(`${j.title}: cleaned`); } catch (e) { toast('Not cleaned', String(e), true); b.disabled = false; b.textContent = 'Clean'; }
+        };
+        r.append(b);
+      } else r.append(h('<small style="color:var(--faint)">Nothing here</small>'));
+      box.append(r);
+    }
+  };
+  paint(await call('junk'));
+}
+
+async function startup(v) {
+  v.append(h('<div class="head"><div><h1>Startup</h1><p>How long the computer takes to start, what slows it down, and which apps open by themselves when you log in.</p></div></div>'));
+  const top = h('<div class="box summary"><div class="spinner"></div><div class="big">Measuring</div></div>');
+  const slow = h('<div class="box"></div>'), auto = h('<div class="box" style="margin-top:14px"></div>');
+  v.append(top, h('<h2 class="sec">Slowest at startup</h2>'), slow, h('<h2 class="sec">Opens when you log in</h2>'), auto);
+  const paint = st => {
+    const m = st.total.match(/=\s*([\dmin. ]+s)/);
+    top.innerHTML = '';
+    top.append(h(`<span class="dot ok" style="width:14px;height:14px"></span>`), h(`<div><div class="big">${m ? `Starts in ${esc(m[1])}` : 'Startup time unknown'}</div><small style="color:var(--dim)">From power button to the desktop being ready</small></div>`));
+    slow.innerHTML = '';
+    st.slow.forEach(s => {
+      const r = h(`<div class="row"><span class="badge ${s.secs > 5 ? 'warn' : ''}">${s.secs} s</span><div class="l"><b class="mono" style="font-size:13px">${esc(s.unit)}</b><small>${esc(s.skip || 'Part of starting the system')}</small></div></div>`);
+      if (s.skip) {
+        const b = h('<button class="btn small primary">Skip it</button>');
+        b.onclick = async () => { try { paint(await call('skipUnit', s.unit)); toast('Skipped from now on'); } catch (e) { toast('Not changed', String(e), true); } };
+        r.append(b);
+      }
+      slow.append(r);
+    });
+    auto.innerHTML = '';
+    if (!st.autostart.length) auto.append(h('<div class="empty"><p>Nothing opens by itself.</p></div>'));
+    st.autostart.forEach(a => {
+      const r = h(`<div class="row"><div class="l"><b>${esc(a.name)}</b><small class="mono">${esc(a.file)}</small></div><button class="switch ${a.on ? 'on' : ''}" aria-label="${esc(a.name)} at login"></button></div>`);
+      r.querySelector('.switch').onclick = async e => {
+        const on = !e.currentTarget.classList.contains('on');
+        try { paint(await call('setAutostart', { file: a.file, on })); } catch (err) { toast('Not changed', String(err), true); }
+      };
+      auto.append(r);
+    });
+  };
+  paint(await call('startup'));
+}
+
+async function settings(v) {
+  v.append(h('<div class="head"><div><h1>Settings</h1><p>How Mendii looks after the computer while you\'re not watching.</p></div></div>'));
+  let st = await call('settings');
+  const w = await call('watch');
+  const box = h('<div class="box"></div>');
+  v.append(box);
+  const row = (label, hint, ctl) => { const r = h(`<div class="row"><div class="l"><b>${esc(label)}</b><small>${esc(hint)}</small></div></div>`); r.append(ctl); box.append(r); };
+  const sw = (on, fn) => { const b = h(`<button class="switch ${on ? 'on' : ''}" role="switch"></button>`); b.onclick = async () => { try { b.classList.toggle('on', await fn(!b.classList.contains('on'))); } catch (e) { toast('Not saved', String(e), true); } }; return b; };
+  const save = async patch => { st = await call('setSettings', patch); return st; };
+  row('Check while I\'m away', 'Runs every check in the background, quietly and at low priority', sw(w.on, on => call('setWatch', on)));
+  const seg = h('<div class="seg"></div>');
+  [['6h', 'Every 6 hours'], ['day', 'Daily'], ['week', 'Weekly']].forEach(([k, l]) => {
+    const b = h(`<button class="${st.every === k ? 'on' : ''}">${l}</button>`);
+    b.onclick = async () => { await save({ every: k }); seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
+    seg.append(b);
+  });
+  row('How often', 'The first check runs 10 minutes after you log in', seg);
+  row('Tell me what it finds', 'A notification when something needs you', sw(st.notify, async on => (await save({ notify: on })).notify));
+  row('Fix small things by itself', 'Only fixes that need no password, like restarting a stuck sound service', sw(st.autofix, async on => (await save({ autofix: on })).autofix));
+}
+
+nav({ health, ask, errors, cleanup, startup, back, settings });
 watchFoot().catch(() => {});

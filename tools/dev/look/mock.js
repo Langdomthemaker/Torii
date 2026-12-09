@@ -16,6 +16,8 @@
     window: { getCurrentWindow: () => ({ startDragging() {} }) },
   };
   document.hasFocus = () => true; // headless has no focus; the real window does (Decorii pauses when unfocused)
+  // headless doesn't run CSS transitions to the end, so the page you left stays half-lit: no nav transitions in shots
+  addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: '.nav,.nav .ic{transition:none!important}' })));
   window.lookEmit = (ch, payload) => (listeners[ch] || []).forEach(fn => fn({ payload }));
   // #page=tweak  opens a sidebar page;  #js=code  runs after load (e.g. details('gimp'))
   addEventListener('load', () => setTimeout(() => {
