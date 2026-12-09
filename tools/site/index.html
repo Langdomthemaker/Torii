@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Torii: a fast, private Linux for playing games</title>
+<meta name="description" content="Torii is a Debian 13 based OS made for gaming: fast, private, and simple enough for your first Linux.">
+<link rel="icon" href="logo.svg">
+<style>
+:root { --clay: #b06a55; --clay-2: #d98a5f; --ink: #1d1a17; --dim: #6b625a; --paper: #f7f3ee; --card: #fff; --line: #e8e0d6; }
+* { box-sizing: border-box; margin: 0; }
+body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--paper); line-height: 1.55; }
+a { color: inherit; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+header.top { display: flex; align-items: center; gap: 12px; padding: 22px 0; }
+header.top img { width: 36px; height: 36px; }
+header.top b { font-size: 20px; letter-spacing: -.01em; }
+header.top nav { margin-left: auto; display: flex; gap: 22px; font-weight: 600; color: var(--dim); }
+header.top nav a { text-decoration: none; transition: color .15s; } header.top nav a:hover { color: var(--clay); }
+
+.hero { position: relative; border-radius: 28px; overflow: hidden; min-height: 480px; display: flex; align-items: flex-end;
+        background: url(hero.jpg) center 40% / cover; color: #fff; }
+.hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(20, 16, 12, .05) 30%, rgba(20, 16, 12, .72)); }
+.hero .in { position: relative; z-index: 1; padding: 48px; max-width: 720px; }
+.hero h1 { font-size: clamp(38px, 6vw, 64px); line-height: 1.02; letter-spacing: -.03em; font-weight: 800; }
+.hero p { font-size: 19px; margin: 14px 0 26px; color: rgba(255, 255, 255, .9); max-width: 560px; }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.btn { display: inline-flex; align-items: center; gap: 10px; padding: 15px 26px; border-radius: 999px; font-weight: 750; font-size: 16px; text-decoration: none;
+       transition: transform .15s, box-shadow .15s; }
+.btn:hover { transform: translateY(-2px); }
+.btn:active { transform: translateY(0) scale(.98); }
+.btn.main { background: var(--clay); color: #fff; box-shadow: 0 8px 24px rgba(176, 106, 85, .45); }
+.btn.main:hover { box-shadow: 0 12px 30px rgba(176, 106, 85, .55); }
+.btn.ghost { background: rgba(255, 255, 255, .16); color: #fff; backdrop-filter: blur(8px); }
+.btn svg { width: 20px; height: 20px; }
+.meta { font-size: 13.5px; color: rgba(255, 255, 255, .8); margin-top: 14px; }
+.meta code { font-family: ui-monospace, monospace; font-size: 12px; word-break: break-all; }
+
+section { padding: 72px 0 0; }
+h2 { font-size: 32px; letter-spacing: -.02em; font-weight: 800; }
+.sub { color: var(--dim); font-size: 17px; margin-top: 6px; max-width: 640px; }
+
+.points { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 28px; }
+.point { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 22px; }
+.point b { display: block; font-size: 17px; margin-bottom: 4px; }
+.point p { color: var(--dim); font-size: 15px; }
+.point i { display: block; width: 34px; height: 6px; border-radius: 6px; margin-bottom: 14px; background: var(--c); }
+
+.apps { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 14px; margin-top: 28px; }
+.app { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 20px 16px; text-align: center; transition: transform .18s, box-shadow .18s; }
+.app:hover { transform: translateY(-4px) rotate(-1deg); box-shadow: 0 14px 30px rgba(60, 40, 20, .1); }
+.app img { width: 64px; height: 64px; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .12)); }
+.app b { display: block; margin-top: 10px; font-size: 17px; background: linear-gradient(100deg, var(--a), var(--b)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.app small { color: var(--dim); font-size: 13.5px; }
+
+.gallery { columns: 2 420px; column-gap: 16px; margin-top: 28px; }
+.gallery button { display: block; width: 100%; margin: 0 0 16px; padding: 0; border: 0; border-radius: 16px; overflow: hidden; cursor: zoom-in; background: #20242b;
+                  break-inside: avoid; box-shadow: 0 6px 20px rgba(40, 30, 20, .12); transition: transform .18s, box-shadow .18s; }
+.gallery button:hover { transform: translateY(-3px); box-shadow: 0 14px 34px rgba(40, 30, 20, .2); }
+.gallery img { display: block; width: 100%; height: auto; }
+.gallery figcaption { text-align: left; padding: 10px 14px; background: var(--card); color: var(--ink); font-size: 14px; font-weight: 600; }
+.gallery figcaption span { color: var(--dim); font-weight: 400; }
+
+.steps { counter-reset: s; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; margin-top: 28px; }
+.step { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 22px; }
+.step::before { counter-increment: s; content: counter(s); display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--clay); color: #fff; font-weight: 800; margin-bottom: 12px; }
+.step b { display: block; margin-bottom: 4px; } .step p { color: var(--dim); font-size: 15px; }
+.step code { font-family: ui-monospace, monospace; font-size: 13px; background: var(--paper); padding: 1px 6px; border-radius: 6px; }
+
+footer { margin: 80px 0 0; padding: 28px 0 40px; border-top: 1px solid var(--line); color: var(--dim); font-size: 14px; display: flex; flex-wrap: wrap; gap: 8px 24px; }
+footer a { color: var(--clay); font-weight: 600; text-decoration: none; }
+
+.lb { position: fixed; inset: 0; background: rgba(15, 12, 10, .88); display: none; place-items: center; z-index: 10; padding: 24px; cursor: zoom-out; }
+.lb.on { display: grid; }
+.lb img { max-width: 100%; max-height: 88vh; border-radius: 14px; box-shadow: 0 20px 60px rgba(0, 0, 0, .5); }
+.lb p { color: #fff; text-align: center; margin-top: 12px; font-weight: 600; }
+@media (max-width: 640px) { .hero .in { padding: 28px; } header.top nav { display: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top"><img src="logo.svg" alt=""><b>Torii</b>
+    <nav><a href="#apps">Apps</a><a href="#gallery">Gallery</a><a href="#install">Install</a><a href="https://github.com/Langdomthemaker/Torii">GitHub</a></nav>
+  </header>
+
+  <div class="hero">
+    <div class="in">
+      <h1>Play more. Wait less.</h1>
+      <p>Torii is a fast, private Linux for playing games. It's built on Debian 13, tuned for gaming out of the box, and simple enough to be your first Linux.</p>
+      <div class="cta">
+        <a class="btn main" id="dl" href="https://github.com/Langdomthemaker/Torii/releases/latest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>Download Torii</a>
+        <a class="btn ghost" href="#gallery">See it</a>
+      </div>
+      <div class="meta" id="dlmeta">Version 0.1 beta · 64-bit PCs with UEFI · about 2 GB</div>
+    </div>
+  </div>
+
+  <section>
+    <h2>Made for games, kept simple</h2>
+    <p class="sub">Everything a gaming PC needs is already set up. Nothing you don't need is.</p>
+    <div class="points">
+      <div class="point" style="--c:#22c75f"><i></i><b>Ready to play</b><p>Steam and Proton, GameMode, an FPS overlay, controllers, and NVIDIA, AMD or Intel drivers. Games skip the compositor for the lowest input lag.</p></div>
+      <div class="point" style="--c:#4c9bff"><i></i><b>Fast all the way down</b><p>A tuned kernel with full preemption, compressed memory in RAM, the right disk scheduler per drive, and no background jobs mid-game.</p></div>
+      <div class="point" style="--c:#ff5d6c"><i></i><b>Undo anything</b><p>Torii saves a copy of the system before every install and update. If something breaks, go back from the boot menu. Your files are never touched.</p></div>
+      <div class="point" style="--c:#ffd23f"><i></i><b>Private by default</b><p>No telemetry, a firewall that's on, encrypted DNS, Secure Boot, and security updates that install themselves.</p></div>
+    </div>
+  </section>
+
+  <section id="apps">
+    <h2>One app for each job</h2>
+    <p class="sub">Small, quick apps that explain themselves and show the command they ran, so you learn as you go.</p>
+    <div class="apps">
+      <div class="app" style="--a:#ff9f2e;--b:#ffb02e"><img src="storii.svg" alt=""><b>Storii</b><small>Apps and games, and full clean removal</small></div>
+      <div class="app" style="--a:#22c75f;--b:#9bd23a"><img src="gamii.svg" alt=""><b>Gamii</b><small>Tune games, FPS overlay, Proton versions</small></div>
+      <div class="app" style="--a:#19c9b3;--b:#5fd88a"><img src="decorii.svg" alt=""><b>Decorii</b><small>Live wallpapers that color the desktop</small></div>
+      <div class="app" style="--a:#4c9bff;--b:#29b8e0"><img src="tunii.svg" alt=""><b>Tunii</b><small>Look, screens, sound, input, power</small></div>
+      <div class="app" style="--a:#ff5d6c;--b:#ff8a5c"><img src="mendii.svg" alt=""><b>Mendii</b><small>Find and fix problems, go back in time</small></div>
+      <div class="app" style="--a:#e0a800;--b:#ff9f2e"><img src="termii.svg" alt=""><b>Termii</b><small>Learn the terminal in a safe sandbox</small></div>
+      <div class="app" style="--a:#ff4f8b;--b:#ff9a47"><img src="portii.svg" alt=""><b>Portii</b><small>Your own Switch games on PC (beta)</small></div>
+    </div>
+  </section>
+
+  <section id="gallery">
+    <h2>Gallery</h2>
+    <p class="sub">Click any picture to see it full size.</p>
+    <div class="gallery" id="g"></div>
+  </section>
+
+  <section id="install">
+    <h2>Install</h2>
+    <p class="sub">About 15 minutes. You'll need a USB stick of 4 GB or more.</p>
+    <div class="steps">
+      <div class="step"><b>Download</b><p>Get the ISO above. To check it, compare <code>sha256sum</code> with the checksum file next to it.</p></div>
+      <div class="step"><b>Make a USB stick</b><p>Write the ISO with Impression, Ventoy or <code>dd</code> on Linux, or Rufus on Windows (DD mode).</p></div>
+      <div class="step"><b>Start from the stick</b><p>Restart and pick the USB in your PC's boot menu (often F12, F8 or Esc). Secure Boot can stay on.</p></div>
+      <div class="step"><b>Install</b><p>Torii starts from the stick and opens the installer. Pick the disk, make your account, and you're done.</p></div>
+    </div>
+  </section>
+
+  <footer>
+    <span>Torii is free and open source.</span>
+    <a href="https://github.com/Langdomthemaker/Torii">Source on GitHub</a>
+    <span>Installed PCs get updates from this site on their own.</span>
+  </footer>
+</div>
+
+<div class="lb" id="lb"><div><img alt=""><p></p></div></div>
+<script>
+const SHOTS = [
+  ['termii', 'Your Torii apps', 'Termii opens on first login with everything in one place'],
+  ['decorii-displays', 'Decorii', 'A wallpaper per screen, or one across both'],
+  ['tunii-look', 'Tunii', 'Gaps, corners, blur and see-through windows'],
+  ['gamii-overlay', 'Gamii', 'Pick what the FPS overlay shows, with a live preview'],
+  ['mendii-health', 'Mendii', 'Twelve checks, each fixed with one button'],
+  ['storii-categories', 'Storii', 'Browse by what you want to do'],
+  ['decorii-settings', 'Decorii', 'Pauses and goes quiet while you play'],
+  ['gamii-proton', 'Gamii', 'Add GE-Proton, checked before it installs'],
+  ['termii-lesson', 'Termii', 'Guided lessons in a practice folder'],
+  ['portii-library', 'Portii', 'Switch games you dumped, as PC games'],
+  ['mendii-startup', 'Mendii', 'See what slows startup and skip it'],
+  ['tunii-power', 'Tunii', 'Power, brightness, lock and sleep'],
+];
+const g = document.getElementById('g'), lb = document.getElementById('lb');
+for (const [f, t, s] of SHOTS) {
+  const b = document.createElement('button');
+  b.innerHTML = `<img src="gallery/${f}.jpg" alt="${t}: ${s}" loading="lazy"><figcaption>${t} <span>${s}</span></figcaption>`;
+  b.onclick = () => { lb.querySelector('img').src = `gallery/${f}.jpg`; lb.querySelector('p').textContent = `${t}: ${s}`; lb.classList.add('on'); };
+  g.append(b);
+}
+lb.onclick = () => lb.classList.remove('on');
+addEventListener('keydown', e => { if (e.key === 'Escape') lb.classList.remove('on'); });
+</script>
+</body>
+</html>

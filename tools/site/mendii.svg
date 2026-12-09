@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><title>Mendii</title>
+<defs><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6b6b"/><stop offset="1" stop-color="#d9303a"/></linearGradient>
+<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+<path d="M196 150v-30a24 24 0 0 1 24-24h72a24 24 0 0 1 24 24v30" fill="none" stroke="#a8222b" stroke-width="28"/>
+<rect x="64" y="146" width="384" height="290" rx="44" fill="url(#b)"/>
+<path d="M108 158h296a32 32 0 0 1 32 32v54c-110 30-250 30-360 0v-54a32 32 0 0 1 32-32z" fill="url(#g)"/>
+<path d="M226 214h60v52h52v60h-52v52h-60v-52h-52v-60h52z" fill="#fff"/>
+</svg>

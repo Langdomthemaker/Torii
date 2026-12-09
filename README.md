@@ -1,11 +1,24 @@
-# Torii
+<p align="center"><img src="branding/logo.svg" width="96" alt="Torii"></p>
+<h1 align="center">Torii</h1>
+<p align="center"><b>A fast, private Linux for playing games.</b><br>Built on Debian 13, tuned for gaming out of the box, simple enough to be your first Linux.</p>
+<p align="center"><a href="https://langdomthemaker.github.io/Torii/"><b>Website</b></a> · <a href="https://github.com/Langdomthemaker/Torii/releases/latest"><b>Download the ISO</b></a></p>
 
-A bare-bones, gaming-tuned, hardened Debian 13 ("trixie") remix: stock Hyprland to rice, Secure Boot
-(Fortnite-ready), a time machine (Mendii), NVIDIA ready, encrypted DNS, no telemetry, no bloat.
-Built for a first-time Linux user who games.
+<p align="center">
+<img src="tools/site/gallery/termii.jpg" width="49%" alt="Your Torii apps"> <img src="tools/site/gallery/decorii-displays.jpg" width="49%" alt="Decorii">
+<img src="tools/site/gallery/gamii-overlay.jpg" width="49%" alt="Gamii FPS overlay"> <img src="tools/site/gallery/mendii-health.jpg" width="49%" alt="Mendii">
+</p>
 
-> **Status: v0.1 in testing.** The ISO builds and boots with Secure Boot on (QEMU + Microsoft keys), and the
-> GUI install + first-boot Setup work in a VM. Real hardware is next. See `docs/TESTING.md`.
+- **Ready to play:** Steam and Proton, GameMode, MangoHud, controllers, NVIDIA/AMD/Intel drivers, games skip the compositor.
+- **Fast:** full kernel preemption, zram, per-drive I/O schedulers, BBR, no background jobs mid-game.
+- **Undo anything:** a btrfs snapshot before every install and update, bootable from the menu.
+- **Private:** no telemetry, firewall on, encrypted DNS, Secure Boot, automatic security updates.
+- **Apps:** Storii, Gamii, Decorii, Tunii, Mendii, Termii, and Portii (beta) from Storii.
+
+> **Status: v0.1 beta.** Tested in VMs; first real-hardware installs are happening now.
+
+---
+
+# Building Torii
 
 ## Build it (on CachyOS or any Linux with podman/docker)
 

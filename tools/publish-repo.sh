@@ -24,11 +24,14 @@ gpg --batch --yes --local-user "$KEY" --armor --detach-sign -o "$R/Release.gpg" 
 gpgv --keyring "$KEYRING" "$R/InRelease" 2>/dev/null || die "the signature doesn't verify"
 cp "$KEYRING" "$R/torii-archive-keyring.gpg"
 DEB="$(basename "$(ls "$R"/torii-desktop_*.deb)")"
-cat > "$R/index.html" <<HTML
+# the front page: Torii's site (download + gallery) from tools/site; the repo files sit next to it, unlinked
+cp -a "$ROOT/tools/site/." "$R/"
+# made before this source existed? the one manual step, kept on its own page
+cat > "$R/updates.html" <<HTML
 <!DOCTYPE html><meta charset="utf-8"><title>Torii updates</title>
-<p>This is Torii's update source. Torii PCs read it on their own; there's nothing to do here.</p>
-<p>Latest: <a href="$DEB">$DEB</a>. Made before this source existed? Download that file, then run
-<code>sudo apt install ./$DEB</code> once; updates come by themselves after that.</p>
+<p>Torii PCs read this update source on their own; there's nothing to do here.</p>
+<p>Installed Torii before updates existed? Download <a href="$DEB">$DEB</a>, run
+<code>sudo apt install ./$DEB</code> once, and updates come by themselves after that.</p>
 HTML
 touch "$R/.nojekyll"
 

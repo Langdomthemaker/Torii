@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><title>Termii</title>
+<defs><linearGradient id="c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eef0f4"/><stop offset="1" stop-color="#c3c7d0"/></linearGradient></defs>
+<path d="M200 400h112l20 52H180z" fill="#a9aeb9"/><rect x="150" y="440" width="212" height="26" rx="13" fill="#8d93a0"/>
+<rect x="48" y="64" width="416" height="340" rx="40" fill="url(#c)"/>
+<rect x="84" y="100" width="344" height="252" rx="18" fill="#141820"/>
+<path d="M136 176l60 50-60 50" fill="none" stroke="#ffd23f" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M226 290h100" stroke="#ffd23f" stroke-width="28" stroke-linecap="round"/>
+<path d="M88 72h336a36 36 0 0 1 36 28H52a36 36 0 0 1 36-28z" fill="#fff" opacity=".6"/>
+</svg>
