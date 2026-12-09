@@ -1,6 +1,6 @@
 // Tunii: the page. Backend channels: look, set, preset, displays, setDisplay, keepDisplay, night, sound, setSink, setVolume,
 // bluetooth, btPower, btConnect, btScan, btPair, input, power, setPower, setBrightness, shortcuts, startup, setStartup,
-// defaults, setDefault, decorii.
+// defaults, setDefault, decorii, idle, setIdle.
 const { call, h, esc, toast, nav, icon } = torii;
 document.querySelectorAll('[data-i]').forEach(s => { s.outerHTML = icon(s.dataset.i); });
 
@@ -91,6 +91,7 @@ async function look(v) {
     body.append(h('<h2 class="sec">Pointer and colors</h2>'));
     const box = h('<div class="box"></div>');
     box.append(row('Pointer size', 'Applies to apps you open from now on', slider(st.cursor_size, 16, 64, 8, x => set('cursor_size', x), x => `${x}px`)));
+    box.append(row('Hide the pointer when it stops', 'Out of the way while you read or watch', seg([[0, 'Never'], [3, 'After 3 s'], [10, 'After 10 s']], st.hide_cursor.value, x => set('hide_cursor', x))));
     const deco = h(`<button class="btn small">Open Decorii</button>`);
     deco.onclick = () => call('decorii');
     box.append(row('Wallpaper and colors', 'Borders, apps, lock screen and terminal take their colors from your wallpaper', deco));
@@ -128,6 +129,11 @@ async function display(v) {
   const sw = toggle(!!d.night, on => call('night', on ? warmth : null).catch(fail('Not changed')));
   box.append(row('Night light', 'A warmer screen that\'s easier on the eyes at night', sw), row('Warmth', 'Lower is warmer', s));
   v.append(box);
+  v.append(h('<h2 class="sec">Gaming</h2>'));
+  const g = h('<div class="box"></div>');
+  const lk = await call('look');
+  g.append(row('Adaptive sync (FreeSync, G-Sync)', 'The screen waits for each frame: no tearing, no stutter. Needs a screen that supports it', seg([[0, 'Off'], [2, 'Fullscreen games'], [1, 'Always']], lk.vrr.value, x => set('vrr', x))));
+  v.append(g);
 }
 
 // ---------- sound ----------
@@ -185,19 +191,37 @@ async function input(v) {
   const box = h('<div class="box"></div>');
   box.append(row('Pointer speed', '', slider(s.sensitivity, -1, 1, 0.05, x => set('sensitivity', x.toFixed(2)), x => (x > 0 ? '+' : '') + x.toFixed(2))));
   box.append(row('Natural scrolling', 'Content follows your fingers, like a phone (touchpads)', toggle(s.natural, on => set('natural_scroll', on))));
-  box.append(row('Keyboard layout', '', select(s.layouts.map(l => [l.id, l.name]), s.layout, x => set('kb_layout', x))));
+  box.append(row('Mouse acceleration', 'Off: the pointer moves the same distance however fast you move. Most players turn it off for aiming', toggle(s.accel, on => set('mouse_accel', on))));
+  box.append(row('Focus follows the mouse', 'The window under the pointer gets the keyboard, no click needed', toggle(s.follow, on => set('follow_mouse', on))));
   v.append(box);
+  v.append(h('<h2 class="sec">Keyboard</h2>'));
+  const kb = h('<div class="box"></div>');
+  kb.append(row('Keyboard layout', '', select(s.layouts.map(l => [l.id, l.name]), s.layout, x => set('kb_layout', x))));
+  kb.append(row('Repeat delay', 'How long to hold a key before it repeats', slider(s.repeatDelay, 150, 1000, 50, x => set('repeat_delay', x), x => `${x} ms`)));
+  kb.append(row('Repeat speed', 'Letters per second while held', slider(s.repeatRate, 10, 80, 5, x => set('repeat_rate', x), x => `${x}/s`)));
+  kb.append(row('Try it', '', h('<input class="field" placeholder="Hold a key here" style="width:220px">')));
+  v.append(kb);
 }
 
 // ---------- power ----------
 async function power(v) {
-  v.append(head('Power', 'Speed versus battery, and screen brightness.'));
+  v.append(head('Power', 'Speed versus battery, brightness, and when the screen locks and sleeps.'));
   const p = await call('power');
   const box = h('<div class="box"></div>');
   if (p.mode) box.append(row('Power mode', 'Performance is best for games, Power saver for battery', seg([['power-saver', 'Power saver'], ['balanced', 'Balanced'], ['performance', 'Performance']], p.mode, m => call('setPower', m).catch(fail('Not changed')))));
   if (p.brightness != null) box.append(row('Screen brightness', '', slider(p.brightness, 5, 100, 1, x => call('setBrightness', x).catch(fail('Not changed')), x => `${x}%`)));
-  if (!box.children.length) box.append(h('<div class="empty"><h3>Nothing to set on this computer</h3></div>'));
-  v.append(box);
+  if (box.children.length) v.append(box);
+  v.append(h('<h2 class="sec">Lock and sleep</h2>'));
+  let idle = await call('idle');
+  const ib = h('<div class="box"></div>');
+  const save = patch => call('setIdle', Object.assign(idle, patch)).then(x => { idle = x; }, fail('Not saved'));
+  const mins = (key, label, hint, opts) => ib.append(row(label, hint, seg(opts.map(m => [m, m ? (m >= 60 ? `${m / 60} h` : `${m} min`) : 'Never']), idle[key], m => save({ [key]: m }))));
+  mins('dim', 'Dim the screen after', '', [0, 2, 5, 10]);
+  mins('lock', 'Lock after', 'Asks for your password to come back', [0, 5, 10, 30]);
+  mins('off', 'Turn the screen off after', '', [0, 5, 10, 30]);
+  mins('sleep', 'Sleep after', 'Games and videos keep the computer awake while they play', [0, 30, 60, 120]);
+  ib.append(row('Lock before sleeping', '', toggle(idle.lockOnSleep, on => save({ lockOnSleep: on }))));
+  v.append(ib);
 }
 
 // ---------- apps ----------

@@ -39,6 +39,10 @@ fn lua(c: &Conf) -> String {
     if let Some(v) = c.get("kb_layout").filter(|v| safe(v)) { input.push(format!("kb_layout = \"{v}\"")) }
     if let Some(v) = c.get("kb_variant") { if v.is_empty() || safe(v) { input.push(format!("kb_variant = \"{v}\"")) } }
     if let Some(v) = c.get("natural_scroll").filter(|v| *v == "true" || *v == "false") { input.push(format!("touchpad = {{ natural_scroll = {v} }}")) }
+    if let Some(v) = c.get("mouse_accel").filter(|v| *v == "true" || *v == "false") { input.push(format!("accel_profile = \"{}\"", if v == "true" { "adaptive" } else { "flat" })) }
+    if let Some(v) = c.get("repeat_rate").and_then(|v| num(v)) { input.push(format!("repeat_rate = {}", v.clamp(10.0, 80.0).round() as i64)) }
+    if let Some(v) = c.get("repeat_delay").and_then(|v| num(v)) { input.push(format!("repeat_delay = {}", v.clamp(150.0, 1000.0).round() as i64)) }
+    if let Some(v) = c.get("follow_mouse").filter(|v| *v == "true" || *v == "false") { input.push(format!("follow_mouse = {}", if v == "true" { 1 } else { 0 })) }
     let mut out = String::from("-- Written by Tunii, Torii's settings app. Change things there, or edit tunii.conf and reopen Tunii.\n");
     if !input.is_empty() {
         out += &format!("hl.config({{ input = {{ {} }} }})\n", input.join(", "));
@@ -136,7 +140,7 @@ fn layouts() -> Vec<(String, String)> {
 
 // ---------- look & feel ----------
 /// (key, section path, kind, min, max): every look setting Tunii writes. Numbers are clamped, bools must be true/false.
-const LOOK: [(&str, &str, &str, f64, f64); 12] = [
+const LOOK: [(&str, &str, &str, f64, f64); 14] = [
     ("gaps_in", "general.gaps_in", "int", 0.0, 40.0),
     ("gaps_out", "general.gaps_out", "int", 0.0, 80.0),
     ("border_size", "general.border_size", "int", 0.0, 8.0),
@@ -149,6 +153,8 @@ const LOOK: [(&str, &str, &str, f64, f64); 12] = [
     ("blur_passes", "decoration.blur.passes", "int", 1.0, 6.0),
     ("shadow", "decoration.shadow.enabled", "bool", 0.0, 0.0),
     ("animations", "animations.enabled", "bool", 0.0, 0.0),
+    ("vrr", "misc.vrr", "int", 0.0, 2.0),
+    ("hide_cursor", "cursor.inactive_timeout", "int", 0.0, 30.0),
 ];
 
 /// The look settings as one hl.config({...}) call (+ layout, cursor size, startup apps).
@@ -233,13 +239,65 @@ fn look_state() -> Value {
 fn set_keys(pairs: &[(String, String)]) -> Result<(), String> {
     let mut c = load_conf();
     for (k, v) in pairs {
-        let known = LOOK.iter().any(|l| l.0 == k) || ["layout", "cursor_size", "sensitivity", "natural_scroll", "kb_layout", "kb_variant", "night_light"].contains(&k.as_str());
+        let known = LOOK.iter().any(|l| l.0 == k) || ["layout", "cursor_size", "sensitivity", "natural_scroll", "kb_layout", "kb_variant", "night_light", "mouse_accel", "repeat_rate", "repeat_delay", "follow_mouse"].contains(&k.as_str());
         if !known || v.contains('\n') {
             return Err(format!("Tunii doesn't know {k}"));
         }
         if v.is_empty() { c.remove(k); } else { c.insert(k.clone(), v.clone()); }
     }
     save_conf(&c)
+}
+
+// ---------- lock and sleep: ~/.config/hypr/hypridle.conf, written whole by Tunii ----------
+/// (dim, lock, screen off, sleep) in minutes, 0 = never; and lock before sleep.
+fn idle_text(dim: u32, lock: u32, off: u32, sleep: u32, lock_on_sleep: bool) -> String {
+    let mut t = String::from("# Written by Tunii (Power page). Edit by hand and Tunii leaves it alone until you change a setting there.\ngeneral {\n    lock_cmd = pidof hyprlock || hyprlock\n");
+    if lock_on_sleep {
+        t += "    before_sleep_cmd = loginctl lock-session\n";
+    }
+    t += "    after_sleep_cmd = hyprctl dispatch 'hl.dsp.dpms({action = \"on\"})'\n}\n";
+    let l = |m: u32, on: &str, resume: &str| if m == 0 { String::new() } else {
+        format!("\nlistener {{\n    timeout = {}\n    on-timeout = {on}\n{}}}\n", m * 60, if resume.is_empty() { String::new() } else { format!("    on-resume = {resume}\n") })
+    };
+    t += &l(dim, "brightnessctl -s set 10", "brightnessctl -r");
+    t += &l(lock, "loginctl lock-session", "");
+    t += &l(off, "hyprctl dispatch 'hl.dsp.dpms({action = \"off\"})'", "hyprctl dispatch 'hl.dsp.dpms({action = \"on\"})'");
+    t += &l(sleep, "systemctl suspend", "");
+    t
+}
+
+/// Read the timers back from any hypridle.conf (Torii's sample or Tunii's own).
+fn idle_parse(t: &str) -> Value {
+    let (mut dim, mut lock, mut off, mut sleep) = (0, 0, 0, 0);
+    let mut timeout = 0u32;
+    for line in t.lines().map(|l| l.split('#').next().unwrap_or("").trim()) {
+        if let Some(v) = line.strip_prefix("timeout") { timeout = v.trim_start_matches([' ', '=']).trim().parse().unwrap_or(0) / 60; }
+        if let Some(cmd) = line.strip_prefix("on-timeout") {
+            if cmd.contains("kbd_backlight") { continue }
+            if cmd.contains("brightnessctl") { dim = timeout } else if cmd.contains("lock-session") { lock = timeout }
+            else if cmd.contains("dpms") { off = timeout } else if cmd.contains("suspend") { sleep = timeout }
+        }
+    }
+    let lock_on_sleep = t.lines().any(|l| l.trim_start().starts_with("before_sleep_cmd") && l.contains("lock"));
+    json!({ "dim": dim, "lock": lock, "off": off, "sleep": sleep, "lockOnSleep": lock_on_sleep })
+}
+
+fn set_idle(v: &Value) -> Result<Value, String> {
+    let m = |k: &str| v[k].as_u64().unwrap_or(0).min(240) as u32;
+    let f = hypr_dir().join("hypridle.conf");
+    if let Ok(old) = std::fs::read_to_string(&f) {
+        if !old.starts_with("# Written by Tunii") && !hypr_dir().join("hypridle.conf.before-tunii").exists() {
+            let _ = std::fs::write(hypr_dir().join("hypridle.conf.before-tunii"), old);
+        }
+    }
+    let t = idle_text(m("dim"), m("lock"), m("off"), m("sleep"), v["lockOnSleep"].as_bool().unwrap_or(true));
+    std::fs::write(&f, &t).map_err(|e| e.to_string())?;
+    // hypridle reads its file once: restart it (only if it was running, the live USB has none)
+    if run(&["pidof", "hypridle"]).is_ok() {
+        let _ = run(&["pkill", "-x", "hypridle"]);
+        torii_web::spawn(&["hypridle"]);
+    }
+    Ok(idle_parse(&t))
 }
 
 // ---------- display: keep or go back ----------
@@ -438,9 +496,13 @@ fn dispatch(ch: &str, a: &[Value]) -> Result<Value, String> {
         "input" => {
             let c = load_conf();
             json!({ "sensitivity": c.get("sensitivity").and_then(|v| num(v)).unwrap_or(0.0), "natural": c.get("natural_scroll").is_some_and(|v| v == "true"),
+                    "accel": c.get("mouse_accel").is_none_or(|v| v == "true"), "follow": c.get("follow_mouse").is_none_or(|v| v == "true"),
+                    "repeatRate": c.get("repeat_rate").and_then(|v| num(v)).unwrap_or(25.0), "repeatDelay": c.get("repeat_delay").and_then(|v| num(v)).unwrap_or(600.0),
                     "layout": c.get("kb_layout").cloned().unwrap_or_else(|| "us".into()),
                     "layouts": layouts().iter().map(|(k, n)| json!({ "id": k, "name": n })).collect::<Vec<_>>() })
         }
+        "idle" => idle_parse(&std::fs::read_to_string(hypr_dir().join("hypridle.conf")).unwrap_or_default()),
+        "setIdle" => set_idle(&arg)?,
         "power" => {
             let bright = run(&["brightnessctl", "-m", "-c", "backlight"]).ok().and_then(|o| o.split(',').nth(3).map(|p| p.trim_end_matches('%').parse::<f64>().ok())).flatten();
             json!({ "mode": run(&["powerprofilesctl", "get"]).ok().map(|m| m.trim().to_string()), "brightness": bright })
@@ -554,5 +616,24 @@ mod tests {
         assert_eq!(m[0].modes, vec!["1920x1080@143.98", "1920x1080@60.00"]);
         assert_eq!(mode_label(&m[0].modes[0]), "1920 × 1080, 144 Hz");
         assert!(parse_monitors("nope").is_empty());
+    }
+
+    #[test]
+    fn idle_settings_round_trip_and_read_torii_sample() {
+        let sample = include_str!("../../../overlay/etc/skel/.config/hypr/hypridle.conf");
+        assert_eq!(idle_parse(sample), json!({ "dim": 2, "lock": 5, "off": 5, "sleep": 30, "lockOnSleep": true }));
+        let t = idle_text(0, 10, 15, 0, false);
+        assert_eq!(idle_parse(&t), json!({ "dim": 0, "lock": 10, "off": 15, "sleep": 0, "lockOnSleep": false }));
+        assert!(!t.contains("suspend") && !t.contains("before_sleep"));
+    }
+
+    #[test]
+    fn new_input_keys_are_clamped() {
+        let mut c = Conf::new();
+        c.insert("mouse_accel".into(), "false".into());
+        c.insert("repeat_rate".into(), "999".into());
+        c.insert("vrr".into(), "2".into());
+        let l = lua(&c);
+        assert!(l.contains("accel_profile = \"flat\"") && l.contains("repeat_rate = 80") && l.contains("vrr = 2"), "{l}");
     }
 }
