@@ -1,5 +1,13 @@
 # Design loop: change an app, see it in seconds (no ISO rebuild)
 
+Fastest, no VM at all: `tools/dev/look.sh APP [PAGE]` renders an app's web/ page with sample data
+(`look/fixtures/APP.js`) over the blurred Torii wallpaper in a hidden Chromium and pops the PNG up. ~2 s a shot.
+
+    tools/dev/look.sh gamii tasks
+    tools/dev/look.sh storii "js=details('org.gimp.GIMP')"
+
+It's Chromium, not WebKitGTK: check the final look once in the dev VM below.
+
     tools/dev/devvm.sh start          # hidden test VM with Torii installed (KVM, muted, nice 19)
     tools/dev/shot.sh decorii         # rebuild one app, run it in the VM, screenshot its window
     tools/dev/shot.sh tunii --page display

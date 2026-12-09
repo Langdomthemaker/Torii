@@ -68,6 +68,7 @@ h2.sec small { font-weight: 400; color: var(--faint); margin-left: 8px; font-siz
 .search { display: flex; align-items: center; gap: 9px; height: 40px; padding: 0 14px; width: min(380px, 40vw); border-radius: 99px; background: var(--panel); border: 1px solid var(--line); color: var(--dim); }
 .search:focus-within { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
 .search input { flex: 1; background: none; border: 0; outline: 0; color: var(--text); min-width: 0; }
+.search .ic { width: 18px; height: 18px; flex: none; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: 11px; font-weight: 600; background: var(--panel-2); border: 1px solid var(--line-2); white-space: nowrap; }
 .btn:hover { background: var(--panel-3); }
 .btn.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; }
