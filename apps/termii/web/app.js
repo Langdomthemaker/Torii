@@ -188,5 +188,5 @@ async function lesson(v, id) {
   const find = s => commands.filter(c => words(s).every(w => `${c.cmd} ${c.what} ${c.pic} ${c.cat}`.toLowerCase().includes(w)));
   let t;
   q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => q.value.trim() ? go('search') : go('home'), 200); });
-  document.addEventListener('keydown', e => { if (e.key === '/' && document.activeElement !== q) { e.preventDefault(); q.focus(); } });
+  document.addEventListener('keydown', e => { if (e.key === '/' && !e.target.closest('input, textarea, [contenteditable]')) { e.preventDefault(); q.focus(); } });
 })();

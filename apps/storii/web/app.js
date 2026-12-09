@@ -278,7 +278,7 @@ let qt;
 const find = () => { lastQuery = q.value.trim(); go('search'); };
 q.addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(find, 300); });
 q.addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(qt); find(); } });
-document.addEventListener('keydown', e => { if (e.key === '/' && document.activeElement !== q) { e.preventDefault(); q.focus(); } });
+document.addEventListener('keydown', e => { if (e.key === '/' && !e.target.closest('input, textarea, [contenteditable]')) { e.preventDefault(); q.focus(); } });
 call('updates').then(async u => {
   const n = u.debian.length + u.flathub.length;
   document.getElementById('upd-count').textContent = n || '';
