@@ -152,7 +152,7 @@ async function updates(v) {
     box.innerHTML = '';
     const top = h(`<div class="row"><div class="l"><b>${all.length ? `${all.length} update${all.length === 1 ? '' : 's'} ready` : 'Everything is up to date'}</b><small>${u.debian.length} from Debian · ${u.flathub.length} from Flathub</small></div></div>`);
     const check = h(`<button class="btn small">${icon('refresh')}Check now</button>`);
-    check.onclick = async () => { check.disabled = true; await call('refresh'); paint(await call('updates')); };
+    check.onclick = async () => { check.disabled = true; try { await call('refresh'); paint(await call('updates')); } catch (e) { check.disabled = false; toast('Couldn\'t check', String(e), true); } };
     top.append(check);
     if (all.length) {
       const go = h(`<button class="btn primary">${icon('down')}Update everything</button>`);
@@ -281,7 +281,7 @@ async function settings(v) {
   const age = st.catalog ? new Date(st.catalog * 1000).toLocaleString() : 'never';
   const cat = h(`<div class="box" style="margin-top:14px;display:flex;align-items:center;gap:14px"><div style="flex:1"><b>App catalog</b><small style="display:block;color:var(--dim)">Last fetched ${esc(age)}. Fetch it again if an app you know is missing.</small></div></div>`);
   const fb = h(`<button class="btn small">${icon('refresh')}Fetch now</button>`);
-  fb.onclick = async () => { fb.disabled = true; fb.innerHTML = '<span class="spinner" style="width:14px;height:14px"></span>Fetching'; const ok = await call('refresh'); toast(ok ? 'Catalog fetched' : 'Couldn\'t fetch the catalog', ok ? '' : 'Check the connection', !ok); home = null; fb.disabled = false; fb.innerHTML = `${icon('refresh')}Fetch now`; };
+  fb.onclick = async () => { fb.disabled = true; fb.innerHTML = '<span class="spinner" style="width:14px;height:14px"></span>Fetching'; const ok = await call('refresh').catch(() => false); toast(ok ? 'Catalog fetched' : 'Couldn\'t fetch the catalog', ok ? '' : 'Check the connection', !ok); home = null; fb.disabled = false; fb.innerHTML = `${icon('refresh')}Fetch now`; };
   cat.append(fb);
   v.append(cat);
 }

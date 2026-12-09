@@ -166,3 +166,15 @@ body.busy::before { opacity: 1; animation: busy 1.1s ease-in-out infinite; }
 [data-fade~=l] { -webkit-mask-image: linear-gradient(to right, transparent, #000 26px); mask-image: linear-gradient(to right, transparent, #000 26px); }
 [data-fade~=r] { -webkit-mask-image: linear-gradient(to left, transparent, #000 26px); mask-image: linear-gradient(to left, transparent, #000 26px); }
 [data-fade~=l][data-fade~=r] { -webkit-mask-image: linear-gradient(to right, transparent, #000 26px, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(to right, transparent, #000 26px, #000 calc(100% - 26px), transparent); }
+
+/* narrow window (half a small screen): the sidebar shrinks to icons so the page keeps its room */
+@media (max-width: 860px) {
+  .shell { grid-template-columns: 64px 1fr; }
+  .side { padding: 12px 6px 8px; }
+  .brand { justify-content: center; padding: 2px 0 12px; }
+  .brand > div, .nav-label, .side-foot { display: none; }
+  .nav { justify-content: center; padding: 10px 0; font-size: 0; gap: 0; }
+  .nav:hover { transform: none; }
+  .nav .badge, .nav .count, .nav > span:not(.ic):not([class]) { display: none; }
+  .view { padding-left: 14px; padding-right: 14px; }
+}

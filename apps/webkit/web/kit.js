@@ -8,7 +8,22 @@
   const call = (ch, ...args) => {
     if (ch === 'win' || ch === 'open' || ch === 'accent') return T.core.invoke('call', { ch, args });
     busy(1);
-    return T.core.invoke('call', { ch, args }).finally(() => busy(-1));
+    return T.core.invoke('call', { ch, args }).catch(e => { failed(); throw e; }).finally(() => busy(-1));
+  };
+  // A call failed and nothing else is loading: a page-level spinner that is still turning will never finish, so say so and offer a retry
+  // (after a moment, so a page's own error handling goes first)
+  let failTimer, reload = () => {};
+  const failed = () => {
+    clearTimeout(failTimer);
+    failTimer = setTimeout(() => {
+      if (pending > 0) return;
+      document.querySelectorAll('.view .spinner').forEach(s => {
+        if (s.closest('button, .toast')) return;
+        const b = h('<div class="empty"><h3>That didn\'t load</h3><p>Check the connection, then try again.</p><button class="btn">Try again</button></div>');
+        b.querySelector('button').onclick = () => reload();
+        (s.closest('.empty') || s.parentElement).replaceWith(b);
+      });
+    }, 400);
   };
   const on = (ch, fn) => T.event.listen(ch, e => fn(e.payload));
 
@@ -29,9 +44,13 @@
     const view = document.querySelector('.view');
     const go = id => {
       document.querySelectorAll('.nav[data-page]').forEach(b => b.classList.toggle('on', b.dataset.page === id));
-      view.innerHTML = '';
+      // each visit gets its own container: a slow page that finishes after you left writes into one nobody sees
+      const box = document.createElement('div');
+      box.style.display = 'contents';
+      view.replaceChildren(box);
       view.scrollTop = 0;
-      Promise.resolve(pages[id](view)).catch(e => toast('Something went wrong', String(e), true));
+      reload = () => go(id);
+      Promise.resolve(pages[id](box)).catch(e => toast('Something went wrong', String(e), true));
     };
     document.querySelectorAll('.nav[data-page]').forEach(b => b.addEventListener('click', () => go(b.dataset.page)));
     go(first || Object.keys(pages)[0]);

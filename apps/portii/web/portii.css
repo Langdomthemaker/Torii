@@ -20,7 +20,7 @@
 .folder { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
 .folder .l { flex: 1; display: flex; flex-direction: column; } .folder small { color: var(--dim); }
 .row .dot { flex: none; }
-.inline { display: flex; gap: 8px; } .inline .field { width: 280px; }
+.inline { display: flex; flex-wrap: wrap; gap: 8px; } .inline .field { width: 280px; max-width: 100%; }
 .steps .step { display: flex; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
 .steps .step:first-child { border-top: 0; }
 .steps .n { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #3a0e1e; background: linear-gradient(140deg, var(--brand), var(--brand-2)); }

@@ -22,6 +22,7 @@ table.tasks td.n { font-variant-numeric: tabular-nums; color: var(--dim); width:
 table.tasks tr:hover td { background: rgba(255, 255, 255, .03); }
 .picker { max-height: 340px; overflow: auto; }
 .hud-wrap { display: grid; grid-template-columns: 1fr 300px; gap: 14px; align-items: start; }
+@media (max-width: 1000px) { .hud-wrap { grid-template-columns: 1fr; } }
 .hud-prev { position: sticky; top: 0; aspect-ratio: 16 / 10; padding: 0; overflow: hidden; background: linear-gradient(160deg, #2b3a55, #121826); }
 .hud-prev small { position: absolute; bottom: 8px; right: 10px; color: var(--faint); }
 .hud { position: absolute; display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border-radius: 6px; color: #fff; font-family: ui-monospace, monospace; line-height: 1.3; }

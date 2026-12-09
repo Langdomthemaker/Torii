@@ -14,13 +14,16 @@ function watchBuild(after) {
   clearInterval(watching);
   const bar = document.getElementById('build') || h('<div id="build" class="build box"></div>');
   if (!bar.isConnected) document.querySelector('.view').prepend(bar);
+  let moved = false;
   watching = setInterval(async () => {
-    const p = await call('progress');
+    let p;
+    try { p = await call('progress'); } catch { return; }   // a hiccup: ask again next tick
+    if (!bar.isConnected) { moved = true; document.querySelector('.view').prepend(bar); }   // you changed page: the bar follows you
     if (!p) { clearInterval(watching); bar.remove(); return; }
     if (p.done) {
       clearInterval(watching); bar.remove();
       p.error ? toast(`${p.name} didn't get ready`, p.error, true) : toast(`${p.name} is ready`, 'Find it in your Library');
-      after && after();
+      if (after && !moved) after();   // only pull you to the Library if you stayed to watch
       return;
     }
     bar.innerHTML = `<div class="spinner"></div><div class="l"><b>Getting ${esc(p.name)} ready</b><small class="mono">${esc(p.line || 'Starting')}</small></div>`;

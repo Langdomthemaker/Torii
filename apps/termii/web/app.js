@@ -95,7 +95,7 @@ async function lessons(v) {
   (await call('lessons')).forEach((l, i) => {
     const b = h(`<button class="box lesson"><div class="n">${i + 1}</div><div class="l"><b>${esc(l.title)}</b><small>${esc(l.about)}</small><small class="meta">${l.steps} steps${l.done ? ` · ${icon('check')} done` : ''}</small></div></button>`);
     if (l.done) b.classList.add('done');
-    b.onclick = () => { v.innerHTML = ''; lesson(v, l.id); };
+    b.onclick = () => { v.innerHTML = ''; lesson(v, l.id).catch(e => { toast('Couldn\'t start the lesson', String(e), true); v.innerHTML = ''; lessons(v); }); };
     grid.append(b);
   });
   v.append(grid);
@@ -182,7 +182,7 @@ async function lesson(v, id) {
     pages[id] = v => list(v, cat, 'Each card says what the command does. Try it runs a safe example right here.', commands.filter(c => c.cat === cat));
   }
   const go = nav(pages);
-  call('rank').then(paintRank);
+  call('rank').then(paintRank).catch(() => {});
   const q = document.getElementById('q');
   const words = s => s.toLowerCase().split(/\s+/).filter(Boolean);
   const find = s => commands.filter(c => words(s).every(w => `${c.cmd} ${c.what} ${c.pic} ${c.cat}`.toLowerCase().includes(w)));

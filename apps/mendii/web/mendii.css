@@ -6,7 +6,8 @@
 .check .sum { color: var(--dim); min-height: 20px; }
 .check details { color: var(--faint); font-size: 12.5px; }
 .check details pre { margin-top: 6px; }
-.check .acts { display: flex; gap: 8px; margin-top: auto; }
+.check .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: auto; }
+.check .acts details { flex-basis: 100%; }
 .ask { display: flex; gap: 10px; margin-bottom: 18px; }
 .ask input { flex: 1; height: 44px; font-size: 15px; padding: 0 16px; border-radius: 12px; }
 .err .who { font-weight: 600; }

@@ -25,7 +25,7 @@ function checkCard(c, preset) {
       acts.append(btn, h(`<details><summary>What it runs</summary><pre class="out mono">${esc(f.fix.commands)}</pre></details>`));
     }
     const again = h(`<button class="btn small">${icon('refresh')}Check again</button>`);
-    again.onclick = () => { el.querySelector('.badge').textContent = 'Checking'; call('check', c.id).then(paint); };
+    again.onclick = () => { el.querySelector('.badge').textContent = 'Checking'; call('check', c.id).then(paint).catch(e => paint({ state: 'bad', summary: String(e) })); };
     acts.prepend(again);
     el.querySelector('.said')?.remove();
     if (f.said) acts.after(h(`<pre class="out mono said">${esc(f.said)}</pre>`));

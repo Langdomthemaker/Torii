@@ -122,7 +122,8 @@ async function display(v) {
     box.append(row('Size of everything', 'Bigger is easier to read', select(scales, String(m.scale), x => { scale = +x; apply(); })));
     async function apply() {
       try { await call('setDisplay', { output: m.name, mode, scale }); } catch (e) { return fail('Not changed')(e); }
-      const keep = h('<div class="box" style="margin-top:12px;display:flex;align-items:center;gap:12px"><div style="flex:1"><b>Keep this?</b><small style="display:block;color:var(--dim)">Going back in <span>15</span> s</small></div><button class="btn small">Go back</button><button class="btn small primary">Keep</button></div>');
+      document.querySelectorAll('.keep-box').forEach(k => k.remove());   // one "Keep this?" at a time
+      const keep = h('<div class="box keep-box" style="margin-top:12px;display:flex;align-items:center;gap:12px"><div style="flex:1"><b>Keep this?</b><small style="display:block;color:var(--dim)">Going back in <span>15</span> s</small></div><button class="btn small">Go back</button><button class="btn small primary">Keep</button></div>');
       box.after(keep);
       let n = 15;
       const t = setInterval(() => { n--; keep.querySelector('span').textContent = n; if (n <= 0) { clearInterval(t); keep.remove(); toast('Went back to the old setting'); } }, 1000);
@@ -185,12 +186,14 @@ async function bluetooth(v) {
       scan.onclick = async () => {
         scan.disabled = true; scan.textContent = 'Looking for 10 seconds';
         const found = await call('btScan').catch(e => { fail('Couldn\'t look')(e); return []; });
-        scan.closest('.set').remove();
+        scan.disabled = false; scan.innerHTML = `${icon('search')}Find new devices`;   // stays, so you can look again
+        box.querySelectorAll('.found').forEach(r => r.remove());   // a new look replaces the last list
         if (!found.length) toast('Nothing new found', 'Is it in pairing mode?');
         for (const d of found) {
           const p = h('<button class="btn small primary">Pair</button>');
           p.onclick = async () => { p.disabled = true; p.textContent = 'Pairing'; try { await call('btPair', d.mac); toast(`${d.name} is connected`); } catch (e) { fail(`Couldn't pair ${d.name}`)(e); } paint(); };
-          box.append(row(d.name, 'New', p));
+          const r = row(d.name, 'New', p); r.classList.add('found');
+          box.append(r);
         }
       };
       box.append(row('Add a device', 'Put it in pairing mode first', scan));
