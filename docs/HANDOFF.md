@@ -29,9 +29,8 @@ Do next, in order:
    including a Minecraft launcher better than CurseForge (instances, Modrinth/CurseForge modpacks, fast Java
    setup); (3) a light browser on the Torii app kit.
 4. Crash reports in Portii: USER DECIDED 12-09 "on by default; telemetry is fine, it's just Sinch crash logs
-   for us". Wired in Portii (committed, NOT yet published: run `./build/podman-build.sh repo` +
-   `tools/publish-repo.sh` after the Sinch agent commits sinch_report.py and re-snapshot with
-   tools/portii-sinch-snapshot.sh). Settings switch "Send crash reports" (off = ~/.config/portii/reports-off),
+   for us". PUBLISHED 12-09: repo has torii-portii 0.2.0+sinchd807028 (Sinch d807028 with sinch_report.py).
+   To ship newer Sinch: tools/portii-sinch-snapshot.sh, `./build/podman-build.sh repo`, `tools/publish-repo.sh --no-build`. Settings switch "Send crash reports" (off = ~/.config/portii/reports-off),
    dim notice under the library. Transport is still open: sinch_report.py TOKEN is empty (reports queue locally);
    the Sinch agent owns choosing a relay. Never ship a token in the .deb. Torii itself still sends nothing.
 5. Ideas the boredom test raised (not done): Tunii preset cards as live desktop mocks, Decorii brighter
