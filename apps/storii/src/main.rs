@@ -49,6 +49,7 @@ impl App {
 
 /// `appstreamcli ... --details` output: records split by `---`, `Key: value` lines, indented continuations.
 /// Only real apps (desktop-application) are kept; fonts, addons and drivers are not what people browse for.
+#[cfg(test)]
 fn parse_records(text: &str) -> Vec<App> {
     parse_with(text, false)
 }

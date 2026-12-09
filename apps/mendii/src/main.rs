@@ -406,6 +406,9 @@ fn set_settings(patch: &Value) -> Result<Value, String> {
         std::fs::create_dir_all(f.parent().unwrap()).map_err(|e| e.to_string())?;
         std::fs::write(&f, format!("[Timer]\nOnUnitActiveSec=\nOnUnitActiveSec={d}\n")).map_err(|e| e.to_string())?;
         let _ = run(&["systemctl", "--user", "daemon-reload"]);
+        if watcher_on() {
+            let _ = run(&["systemctl", "--user", "restart", "mendii-watch.timer"]);
+        }
     }
     let _ = std::fs::create_dir_all(settings_file().parent().unwrap());
     std::fs::write(settings_file(), json!({ "notify": v["notify"], "autofix": v["autofix"] }).to_string()).map_err(|e| e.to_string())?;
@@ -493,52 +496,13 @@ const SKIPPABLE: [(&str, &str); 2] = [
     ("systemd-networkd-wait-online.service", "Waits for the network before finishing startup. Desktops don't need to wait."),
 ];
 
-fn autostart_dirs() -> [PathBuf; 2] {
-    [PathBuf::from("/etc/xdg/autostart"), torii_web::config_dir().join("autostart")]
-}
-
-/// Desktop autostart entries: a user copy with Hidden=true switches one off (the system file stays).
-fn autostart() -> Vec<Value> {
-    let mut seen: std::collections::BTreeMap<String, (String, bool)> = Default::default();
-    for d in autostart_dirs() {
-        for e in std::fs::read_dir(&d).into_iter().flatten().flatten() {
-            let f = e.file_name().to_string_lossy().into_owned();
-            if !f.ends_with(".desktop") {
-                continue;
-            }
-            let t = std::fs::read_to_string(e.path()).unwrap_or_default();
-            let name = t.lines().find_map(|l| l.strip_prefix("Name=")).map(String::from).unwrap_or_else(|| f.trim_end_matches(".desktop").into());
-            let off = t.lines().any(|l| l.trim() == "Hidden=true") || t.lines().any(|l| l.trim().starts_with("OnlyShowIn=") && !l.contains("Hyprland"));
-            let entry = seen.entry(f).or_insert((name.clone(), off));
-            *entry = (if entry.0.is_empty() { name } else { entry.0.clone() }, off);
-        }
-    }
-    seen.into_iter().map(|(file, (name, off))| json!({ "file": file, "name": name, "on": !off })).collect()
-}
-
-fn set_autostart(file: &str, on: bool) -> Result<(), String> {
-    if !file.ends_with(".desktop") || file.contains('/') || file.starts_with('.') {
-        return Err("Not a startup entry".into());
-    }
-    let [sys, user] = autostart_dirs();
-    let src = if user.join(file).exists() { user.join(file) } else { sys.join(file) };
-    let t = std::fs::read_to_string(&src).map_err(|e| e.to_string())?;
-    let body: Vec<&str> = t.lines().filter(|l| !l.trim().starts_with("Hidden=")).collect();
-    let mut out = body.join("\n") + "\n";
-    if !on {
-        out.push_str("Hidden=true\n");
-    }
-    std::fs::create_dir_all(&user).map_err(|e| e.to_string())?;
-    std::fs::write(user.join(file), out).map_err(|e| e.to_string())
-}
-
 fn startup() -> Value {
     let total = run(&["systemd-analyze"]).unwrap_or_default().lines().next().unwrap_or_default().to_string();
     let slow: Vec<Value> = parse_blame(&run(&["systemd-analyze", "blame", "--no-pager"]).unwrap_or_default(), 8).into_iter().map(|(t, u)| {
         let skip = SKIPPABLE.iter().find(|s| s.0 == u);
         json!({ "unit": u, "secs": (t * 10.0).round() / 10.0, "skip": skip.map(|s| s.1) })
     }).collect();
-    json!({ "total": total, "slow": slow, "autostart": autostart() })
+    json!({ "total": total, "slow": slow })
 }
 
 fn dispatch(ch: &str, a: &[Value]) -> Result<Value, String> {
@@ -585,11 +549,7 @@ fn dispatch(ch: &str, a: &[Value]) -> Result<Value, String> {
             run(&["pkexec", "systemctl", "disable", u])?;
             startup()
         }
-        "setAutostart" => {
-            let v = a.first().cloned().unwrap_or(Value::Null);
-            set_autostart(v["file"].as_str().unwrap_or_default(), v["on"].as_bool().unwrap_or(true))?;
-            startup()
-        }
+        "tunii" => { torii_web::spawn(&["tunii"]); Value::Null }
         "snapshots" => timemachine::copies(),
         "goBack" => {
             timemachine::go_back(a.first().and_then(Value::as_u64).ok_or("which copy?")? as u32)?;
@@ -650,9 +610,7 @@ mod tests {
     }
 
     #[test]
-    fn autostart_names_stay_in_their_folder() {
-        assert!(set_autostart("../../.bashrc", false).is_err());
-        assert!(set_autostart("x.sh", false).is_err());
+    fn unknown_cleanups_are_refused() {
         assert!(clean("rm -rf").is_err());
     }
 }

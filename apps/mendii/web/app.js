@@ -1,4 +1,4 @@
-// Mendii: the page. Backend channels: checks, check, fix, diagnose, errors, watch, setWatch, settings, setSettings, junk, clean, startup, skipUnit, setAutostart, snapshots, goBack.
+// Mendii: the page. Backend channels: checks, check, fix, diagnose, errors, watch, setWatch, settings, setSettings, junk, clean, startup, skipUnit, tunii, snapshots, goBack.
 const { call, h, esc, toast, nav, icon } = torii;
 document.querySelectorAll('[data-i]').forEach(s => { s.outerHTML = icon(s.dataset.i); });
 
@@ -158,10 +158,12 @@ async function cleanup(v) {
 }
 
 async function startup(v) {
-  v.append(h('<div class="head"><div><h1>Startup</h1><p>How long the computer takes to start, what slows it down, and which apps open by themselves when you log in.</p></div></div>'));
+  v.append(h('<div class="head"><div><h1>Startup</h1><p>How long the computer takes to start, what slows it down, and and what you can skip.</p></div></div>'));
   const top = h('<div class="box summary"><div class="spinner"></div><div class="big">Measuring</div></div>');
-  const slow = h('<div class="box"></div>'), auto = h('<div class="box" style="margin-top:14px"></div>');
-  v.append(top, h('<h2 class="sec">Slowest at startup</h2>'), slow, h('<h2 class="sec">Opens when you log in</h2>'), auto);
+  const slow = h('<div class="box"></div>');
+  const auto = h('<div class="box" style="margin-top:14px;display:flex;align-items:center;gap:14px"><div style="flex:1"><b>Apps that open when you log in</b><small style="display:block;color:var(--dim)">Chosen in Tunii. Fewer means a faster start.</small></div><button class="btn small">Open Tunii</button></div>');
+  auto.querySelector('button').onclick = () => call('tunii').catch(() => {});
+  v.append(top, h('<h2 class="sec">Slowest at startup</h2>'), slow, auto);
   const paint = st => {
     const m = st.total.match(/=\s*([\dmin. ]+s)/);
     top.innerHTML = '';
@@ -175,16 +177,6 @@ async function startup(v) {
         r.append(b);
       }
       slow.append(r);
-    });
-    auto.innerHTML = '';
-    if (!st.autostart.length) auto.append(h('<div class="empty"><p>Nothing opens by itself.</p></div>'));
-    st.autostart.forEach(a => {
-      const r = h(`<div class="row"><div class="l"><b>${esc(a.name)}</b><small class="mono">${esc(a.file)}</small></div><button class="switch ${a.on ? 'on' : ''}" aria-label="${esc(a.name)} at login"></button></div>`);
-      r.querySelector('.switch').onclick = async e => {
-        const on = !e.currentTarget.classList.contains('on');
-        try { paint(await call('setAutostart', { file: a.file, on })); } catch (err) { toast('Not changed', String(err), true); }
-      };
-      auto.append(r);
     });
   };
   paint(await call('startup'));

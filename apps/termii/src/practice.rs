@@ -194,6 +194,9 @@ fn vet(argv: &[String], cwd: &str, r: &Path) -> Result<Vec<String>, String> {
     if prog == "find" && argv.iter().any(|a| a.starts_with("-exec") || a.starts_with("-ok") || a == "-fprint" || a == "-fls") {
         return Err("find's -exec runs other programs, so it's off in the practice area".into());
     }
+    if let Some(f) = argv.iter().skip(1).find(|a| a.starts_with('-') && (a.contains('=') || a.contains('/'))) {
+        return Err(format!("{f}: options with = or / aren't allowed in the practice area; give paths as plain words"));
+    }
     let mut out = vec![prog.clone()];
     for (i, a) in argv.iter().enumerate().skip(1) {
         let pattern_arg = matches!(prog.as_str(), "grep" | "echo") && !a.starts_with('-') && argv[1..i].iter().all(|x| x.starts_with('-'));
@@ -357,6 +360,8 @@ mod tests {
         assert!(vet(&words("cat ../../etc/passwd").unwrap(), "", &r).is_err());
         assert!(vet(&words("cat /etc/passwd").unwrap(), "", &r).is_err());
         assert!(vet(&words("find . -exec sh {} ;").unwrap(), "", &r).is_err());
+        assert!(vet(&words("cp a --target-directory=/home").unwrap(), "", &r).is_err());
+        assert!(vet(&words("sort -o ../x names.txt").unwrap(), "", &r).is_err());
         assert!(vet(&words("grep -i pasta recipes.txt").unwrap(), "", &r).is_ok());
         assert!(vet(&words("echo ../../anything").unwrap(), "", &r).is_ok(), "echo's words are text, not paths");
         assert!(vet(&words("head -n 3 story.txt").unwrap(), "", &r).is_ok());
