@@ -1,6 +1,58 @@
-# Torii: where work stands (handoff, updated 2026-12-08)
+# Torii: where work stands (handoff, updated 2026-12-09)
 
 Read this first in a new session, then `docs/ROADMAP.md` and `docs/TESTING.md`.
+
+## Start here (2026-12-09)
+State: v0.1 is ready to release. The last full ISO (02:40, zstd) installed cleanly in a VM speedrun
+(~7 min, all checks pass). Everything after it (security fixes, Portii streaming, ping) needs one more build.
+
+Do next, in order:
+1. Wait for/handle the button-mash test report (it ran on the app UIs); fix what it finds.
+2. Final release build: `SQUASH_COMP=xz nice -n 19 ionice -c3 ./build/podman-build.sh` (xz keeps the
+   ISO ~1.9 GiB, under GitHub's 2 GiB limit). Boot-test it headless (`~/.cache/torii-vm/qmp.py`).
+3. Release: `gh release create v0.1` with the ISO + .sha256 on Langdomthemaker/Torii; then
+   `./build/podman-build.sh repo` and `tools/publish-repo.sh` (publishes the site in tools/site as the
+   gh-pages front page, apt repo files beside it). Site: https://langdomthemaker.github.io/Torii/
+4. SourceForge mirror: account `torridev`. The user still has to (a) add `~/.ssh/torii_sourceforge.pub` under
+   Account > SSH Settings and (b) Add Project. Then upload with
+   `rsync -e "ssh -i ~/.ssh/torii_sourceforge" ISO torridev@frs.sourceforge.net:/home/frs/project/<project>/`
+   and add a "Mirror" link next to the site's download button.
+5. Push (check `git log origin/main..` first; shared checkout).
+6. User wants a VM test install of the final ISO (`~/.cache/torii-vm/you/run.sh fresh`), then the real
+   install on their 2 TB NVMe. Plan backups first: one USB stick, Windows drive nearly full.
+
+Open decisions for the user: per-app accent colours (boredom test's top ask) vs the rule "one accent from
+the wallpaper". The user OK'd adding small, secure packages when needed.
+
+New since 12-08:
+- Performance: `preempt=full zswap.enabled=0` on the kernel line, NVIDIA PAT + suspend fix also for the
+  preinstalled driver. SysRq limited to sync/remount/reboot (176).
+- Pentest fixes: boot lock fails closed (`/usr/share/torii/hyprlock-safe.conf`, else log out), Decorii
+  deletes only library items, Storii refuses removals that take Torii parts, Termii practice always in
+  bubblewrap and no long options, `cupsenable --`, Ctrl+C during autologin logs out.
+- Portii "Play on Switch" (`apps/portii/src/stream.rs`, `docs/PORTII-SWITCH.md`): Sunshine (Flathub) +
+  Moonlight-Switch; `portii --play ID [--handheld]`. Untested with a real Switch.
+- `iputils-ping` added (Termii teaches ping).
+
+## Sinch (owned by the Sinch session; the user told this session to apply the audit)
+- `docs/SINCH-AUDIT.md`: ranked list. Started in ~/Downloads/sinch-xlate (UNCOMMITTED): `sinch.py`
+  `opt_flags()` = `-march=native` (SINCH_PORTABLE=1 to skip) + SINCH_PGO=gen|use play-profile builds;
+  `runtime/sinch_rt.c` saves the profile at quick_exit. Baseline Skyward Sword HD headless uncapped: ~84 fps
+  (nice 19). A -march=native rebuild was running to compare; check, then run Sinch's suite
+  (`tests/run_recomp_test.sh`, must say 61 passed) before committing with Sinch's identity (its HANDOFF).
+- Next from the audit: compressed textures on the GPU (BC passthrough, ASTC decode not to RGBA32F),
+  push descriptors, async pipeline compiles, Portii "Optimize this game" button for PGO.
+- Skyward Sword audio still glitches (user confirmed 12-09). Sinch HANDOFF "Audio" section has the chain.
+- Switch 2: user wants it eventually. Honest status: Switch 2 games are ARM64 too, so the CPU translator
+  carries over, but the GPU (Ampere-class, new NVN2 command set), new services and different crypto/
+  formats are all new work, and dumping needs a hacked Switch 2 (none public yet). Plan: keep Sinch's GPU
+  and service layers generic so a Switch 2 backend can slot in; revisit when dumps of one's own games exist.
+
+## After release: projects the user picked (in order)
+1. Gaming performance beyond Windows: own Proton tuning (ntsync, Wine Wayland, shared shader cache).
+2. A game hub (Gamii as launcher for Steam/Epic/GOG + mods), including a Minecraft launcher that beats
+   CurseForge (instances, modpacks from Modrinth/CurseForge, fast Java setup).
+3. A light browser on the Torii app kit.
 
 ## Rules that still apply
 - Ask before adding ANY package (one line each in `config/packages/*.list`, with a comment). No Recommends.
