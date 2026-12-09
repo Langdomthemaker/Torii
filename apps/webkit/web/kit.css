@@ -27,13 +27,15 @@ body { font: 13.5px/1.45 system-ui, sans-serif; color: var(--text); -webkit-font
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 input, select, textarea { font: inherit; color: inherit; }
 ::selection { background: color-mix(in srgb, var(--accent) 45%, transparent); }
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .12); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+/* a scrollbar only shows while the pointer is over the thing that scrolls (wheel and touchpad always work) */
+::-webkit-scrollbar-thumb { background: transparent; border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
+*:hover::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .18); }
 ::-webkit-scrollbar-track { background: transparent; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* shell: sidebar + main */
-.shell { position: fixed; inset: 0; display: grid; grid-template-columns: 236px 1fr; background: var(--bg); border-radius: var(--r); border: 1px solid var(--line); overflow: hidden; }
+.shell { position: fixed; inset: 0; display: grid; grid-template-columns: 236px 1fr; background: var(--bg); overflow: hidden; }   /* square: Hyprland rounds the window (Tunii's Corner rounding) and draws the border, so they always match */
 .side { margin: 10px 0 10px 10px; border-radius: 14px; display: flex; flex-direction: column; padding: 14px 10px 10px; min-height: 0; background: var(--panel); border: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 11px; padding: 4px 8px 16px; }
 .brand img { width: 42px; height: 42px; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .35)); transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); }
@@ -41,7 +43,8 @@ input, select, textarea { font: inherit; color: inherit; }
 .brand b { display: inline-block; font-size: 21px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; color: var(--brand);
   background: linear-gradient(100deg, var(--brand), var(--brand-2, var(--brand))); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
 .brand small { display: block; color: var(--faint); font-size: 12px; font-weight: 500; }
-nav { display: flex; flex-direction: column; gap: 1px; overflow-y: auto; min-height: 0; }
+nav { display: flex; flex-direction: column; gap: 1px; overflow-y: auto; overflow-x: hidden; min-height: 0; scrollbar-width: none; }
+nav::-webkit-scrollbar { display: none; }   /* the hover nudge on a sidebar item used to make a gray bar appear under it */
 .nav-label { color: var(--faint); font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; padding: 14px 12px 6px; }
 .nav { position: relative; display: flex; align-items: center; gap: 11px; padding: 8px 12px; border-radius: 10px; color: var(--dim); font-weight: 500; text-align: left; transition: background .18s, color .18s, transform .18s; }
 .nav:hover { background: var(--panel-2); color: var(--text); transform: translateX(2px); }
@@ -155,3 +158,11 @@ body.busy::before { opacity: 1; animation: busy 1.1s ease-in-out infinite; }
 .notice { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 14px; margin: 0 0 16px; background: rgba(255, 200, 60, .1); border: 1px solid rgba(255, 200, 60, .35); }
 .notice .l { flex: 1; } .notice b { display: block; } .notice small { color: var(--dim); }
 .notice.ok { background: rgba(80, 210, 130, .08); border-color: rgba(80, 210, 130, .3); }
+
+/* soft fade where content is cut off while scrolling (kit.js sets data-fade on the side that has more) */
+[data-fade~=t] { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 22px); mask-image: linear-gradient(to bottom, transparent, #000 22px); }
+[data-fade~=b] { -webkit-mask-image: linear-gradient(to top, transparent, #000 22px); mask-image: linear-gradient(to top, transparent, #000 22px); }
+[data-fade~=t][data-fade~=b] { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 22px, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(to bottom, transparent, #000 22px, #000 calc(100% - 22px), transparent); }
+[data-fade~=l] { -webkit-mask-image: linear-gradient(to right, transparent, #000 26px); mask-image: linear-gradient(to right, transparent, #000 26px); }
+[data-fade~=r] { -webkit-mask-image: linear-gradient(to left, transparent, #000 26px); mask-image: linear-gradient(to left, transparent, #000 26px); }
+[data-fade~=l][data-fade~=r] { -webkit-mask-image: linear-gradient(to right, transparent, #000 26px, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(to right, transparent, #000 26px, #000 calc(100% - 26px), transparent); }

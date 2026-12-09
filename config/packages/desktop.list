@@ -18,6 +18,8 @@ ffmpeg                       # Decorii: video thumbnails (its libraries already 
 gstreamer1.0-libav           # video and sound inside Torii apps (WebKit plays H.264/AAC through it): previews in Storii and Decorii
 xwayland                     # runs older X11 apps + many games
 foot                         # tiny, fast terminal
+xdg-utils                    # xdg-open, xdg-mime: every Torii app's "open this link" and Tunii's default apps
+iproute2                     # `ip`: Portii finds this PC's address for Play on Switch
 dolphin                      # file manager (Super+E); the user's pick, ~94 MB of KDE libraries
 grim                         # screenshots (Print / Shift+Print)
 slurp                        # screenshots: drag to pick an area

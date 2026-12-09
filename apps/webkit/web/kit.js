@@ -88,6 +88,21 @@
   window.torii = { call, on, h, esc, toast, nav, icon, fmt };
 
 
+
+  // fade the edge of anything that scrolls, only on the side that has more to show (data-fade="t b l r"; see kit.css)
+  const FADE = '.view, nav, pre.out, .shelf, .chips';
+  const fade = el => {
+    const f = [];
+    if (el.scrollHeight > el.clientHeight + 1) { if (el.scrollTop > 2) f.push('t'); if (el.scrollTop + el.clientHeight < el.scrollHeight - 2) f.push('b'); }
+    if (el.scrollWidth > el.clientWidth + 1) { if (el.scrollLeft > 2) f.push('l'); if (el.scrollLeft + el.clientWidth < el.scrollWidth - 2) f.push('r'); }
+    el.dataset.fade = f.join(' ');
+  };
+  let fadeQueued = false;
+  const fadeAll = () => { if (fadeQueued) return; fadeQueued = true; requestAnimationFrame(() => { fadeQueued = false; document.querySelectorAll(FADE).forEach(fade); }); };
+  document.addEventListener('scroll', e => { if (e.target instanceof Element && e.target.matches(FADE)) fade(e.target); }, true);
+  new MutationObserver(fadeAll).observe(document.documentElement, { childList: true, subtree: true });
+  addEventListener('resize', fadeAll);
+
   // a Torii app is one page: no form submit or link may navigate it away (that leaves an empty, see-through window)
   document.addEventListener('submit', e => e.preventDefault(), true);
   document.addEventListener('click', e => { const a = e.target.closest('a[href]'); if (a) { e.preventDefault(); if (/^https:\/\//.test(a.href)) call('open', a.href); } }, true);

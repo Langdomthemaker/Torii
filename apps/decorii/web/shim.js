@@ -21,4 +21,17 @@
       if (e.detail === 2) api.win('max'); else T.window.getCurrentWindow().startDragging();
     }
   });
+  // fade the edge of anything that scrolls, only on the side that has more to show (data-fade; see style.css)
+  const FADE = '.view, nav, .chips';
+  const fade = el => {
+    const f = [];
+    if (el.scrollHeight > el.clientHeight + 1) { if (el.scrollTop > 2) f.push('t'); if (el.scrollTop + el.clientHeight < el.scrollHeight - 2) f.push('b'); }
+    if (el.scrollWidth > el.clientWidth + 1) { if (el.scrollLeft > 2) f.push('l'); if (el.scrollLeft + el.clientWidth < el.scrollWidth - 2) f.push('r'); }
+    el.dataset.fade = f.join(' ');
+  };
+  let queued = false;
+  const fadeAll = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; document.querySelectorAll(FADE).forEach(fade); }); };
+  document.addEventListener('scroll', e => { if (e.target instanceof Element && e.target.matches(FADE)) fade(e.target); }, true);
+  new MutationObserver(fadeAll).observe(document.documentElement, { childList: true, subtree: true });
+  addEventListener('resize', fadeAll);
 })();

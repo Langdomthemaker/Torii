@@ -12,7 +12,7 @@
 .dots { display: flex; gap: 6px; justify-content: center; margin: 10px 0 2px; }
 .dots i { width: 8px; height: 8px; border-radius: 9px; background: rgba(255, 255, 255, .25); cursor: pointer; }
 .dots i.on { width: 22px; background: var(--accent); }
-.shelf { display: grid; grid-auto-flow: column; grid-auto-columns: 148px; gap: 14px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; }
+.shelf { display: grid; grid-auto-flow: column; grid-auto-columns: 148px; gap: 14px; overflow-x: auto; padding-bottom: 6px; }
 .tile { text-align: left; display: flex; flex-direction: column; gap: 8px; }
 .tile .art { aspect-ratio: 1; border-radius: 16px; background: rgba(255, 255, 255, .92); display: grid; place-items: center; border: 1px solid var(--line); transition: transform .15s; }
 .tile:hover .art { transform: translateY(-3px); }
@@ -49,9 +49,13 @@
 .tile:hover .art { transform: translateY(-4px) rotate(-1.5deg); box-shadow: 0 12px 24px -10px rgba(0, 0, 0, .6); }
 .tile:active .art { transform: scale(.96); }
 .cats { --min: 220px; }
-.cat { height: 110px; border-radius: 18px; padding: 16px 18px; text-align: left; display: flex; flex-direction: column; justify-content: flex-end; color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25); }
+.cat { min-height: 150px; border-radius: 18px; padding: 16px 18px; text-align: left; display: flex; flex-direction: column; justify-content: flex-end; color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25); }
 .cat b { font-size: 19px; font-weight: 800; letter-spacing: -.01em; }
-.cat small { opacity: .9; font-size: 12.5px; }
+.cat small { opacity: .95; font-size: 12.5px; }
+.cat .eg { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
+.cat .eg i { font-style: normal; font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 99px; background: rgba(0, 0, 0, .24); color: #fff; }
+.cat:hover { transform: translateY(-3px) scale(1.015); box-shadow: 0 14px 26px -12px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .25); }
+.cat { transition: transform .18s cubic-bezier(.3, 1.6, .5, 1), box-shadow .18s; }
 .modal-back { position: fixed; inset: 0; z-index: 40; background: rgba(5, 7, 12, .55); display: grid; place-items: center; }
 .modal { width: min(560px, 92vw); max-height: 86vh; overflow: auto; background: rgba(24, 27, 36, .97); border-color: var(--line-2); box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .8); }
 .modal h3.mini { font-size: 12.5px; color: var(--faint); font-weight: 600; margin: 12px 0 6px; text-transform: uppercase; letter-spacing: .06em; }

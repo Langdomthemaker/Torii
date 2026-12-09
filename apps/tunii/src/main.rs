@@ -48,8 +48,10 @@ fn lua(c: &Conf) -> String {
         out += &format!("hl.config({{ input = {{ {} }} }})\n", input.join(", "));
     }
     if let Some(t) = c.get("night_light").and_then(|v| v.parse::<u32>().ok()).filter(|t| (1000..=6500).contains(t)) {
-        // only at login: tunii.lua is read again on every reload, and one hyprsunset is enough
-        out += &format!("hl.on(\"hyprland.start\", function() hl.exec_cmd(\"hyprsunset -t {t}\") end)\n");
+        // only at login: tunii.lua is read again on every reload, and one hyprsunset is enough.
+        // On a schedule hyprsunset reads ~/.config/hypr/hyprsunset.conf (night_apply writes it) and needs no -t.
+        let cmd = if night_times(c).is_some() { "hyprsunset".to_string() } else { format!("hyprsunset -t {t}") };
+        out += &format!("hl.on(\"hyprland.start\", function() hl.exec_cmd(\"{cmd}\") end)\n");
     }
     out += &look_lua(c);
     for (k, v) in c {
@@ -235,11 +237,44 @@ fn look_state() -> Value {
     Value::Object(m)
 }
 
+/// "HH:MM" with real hours and minutes.
+fn time_ok(t: &str) -> bool {
+    let b = t.as_bytes();
+    b.len() == 5 && b[2] == b':' && t[..2].parse::<u8>().is_ok_and(|h| h < 24) && t[3..].parse::<u8>().is_ok_and(|m| m < 60)
+}
+
+/// The night light schedule (from, to), if both are set and valid.
+fn night_times(c: &Conf) -> Option<(&str, &str)> {
+    let (f, t) = (c.get("night_from")?, c.get("night_to")?);
+    (time_ok(f) && time_ok(t) && f != t).then_some((f.as_str(), t.as_str()))
+}
+
+/// (Re)start the night light from the saved settings: now, as a schedule or all the time. Errs if it doesn't stay running.
+fn night_apply(c: &Conf) -> Result<(), String> {
+    let _ = run(&["pkill", "-x", "hyprsunset"]);
+    let conf = hypr_dir().join("hyprsunset.conf");
+    let Some(t) = c.get("night_light").and_then(|v| v.parse::<u32>().ok()).filter(|t| (1000..=6500).contains(t)) else {
+        let _ = std::fs::remove_file(&conf);
+        return Ok(());
+    };
+    let mut cmd = vec!["setsid".to_string(), "-f".into(), "hyprsunset".into()];
+    if let Some((from, to)) = night_times(c) {
+        let text = format!("# Written by Tunii (Display > Night light)\nprofile {{\n    time = {to}\n    identity = true\n}}\nprofile {{\n    time = {from}\n    temperature = {t}\n}}\n");
+        std::fs::write(&conf, text).map_err(|e| format!("couldn't save the schedule: {e}"))?;
+    } else {
+        let _ = std::fs::remove_file(&conf);
+        cmd.extend(["-t".into(), t.to_string()]);
+    }
+    torii_web::spawn(&cmd.iter().map(String::as_str).collect::<Vec<_>>());
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    run(&["pgrep", "-x", "hyprsunset"]).map(|_| ()).map_err(|_| "Night light didn't start: this screen or session may not support it".to_string())
+}
+
 /// Save some keys (validated) and reload Hyprland.
 fn set_keys(pairs: &[(String, String)]) -> Result<(), String> {
     let mut c = load_conf();
     for (k, v) in pairs {
-        let known = LOOK.iter().any(|l| l.0 == k) || ["layout", "cursor_size", "sensitivity", "natural_scroll", "kb_layout", "kb_variant", "night_light", "mouse_accel", "repeat_rate", "repeat_delay", "follow_mouse"].contains(&k.as_str());
+        let known = LOOK.iter().any(|l| l.0 == k) || ["layout", "cursor_size", "sensitivity", "natural_scroll", "kb_layout", "kb_variant", "night_light", "night_from", "night_to", "mouse_accel", "repeat_rate", "repeat_delay", "follow_mouse"].contains(&k.as_str());
         if !known || v.contains('\n') {
             return Err(format!("Tunii doesn't know {k}"));
         }
@@ -426,7 +461,7 @@ fn dispatch(ch: &str, a: &[Value]) -> Result<Value, String> {
             json!(parse_monitors(&run(&["hyprctl", "-j", "monitors", "all"]).unwrap_or_default()).iter().map(|m| json!({
                 "name": m.name, "label": m.label, "current": m.current, "scale": m.scale,
                 "modes": m.modes.iter().map(|x| json!({ "id": x, "label": mode_label(x) })).collect::<Vec<_>>() })).collect::<Vec<_>>())
-                .as_array().cloned().map(|d| json!({ "displays": d, "night": c.get("night_light") })).unwrap_or(json!({}))
+                .as_array().cloned().map(|d| json!({ "displays": d, "night": c.get("night_light"), "nightFrom": c.get("night_from"), "nightTo": c.get("night_to") })).unwrap_or(json!({}))
         }
         "setDisplay" => {
             set_display(&s("output"), &s("mode"), arg["scale"].as_f64().unwrap_or(1.0))?;
@@ -437,17 +472,19 @@ fn dispatch(ch: &str, a: &[Value]) -> Result<Value, String> {
             Value::Null
         }
         "night" => {
-            // arg: null = off, number = warmth in K; hyprsunset now, and tunii.lua for next login
-            let _ = run(&["pkill", "-x", "hyprsunset"]);
+            // arg: null = off, or { temp: warmth in K, from, to: "HH:MM" or "" for all night }; hyprsunset now, tunii.lua for next login
             let mut c = load_conf();
-            match arg.as_u64().filter(|t| (1000..=6500).contains(t)) {
+            match arg["temp"].as_u64().filter(|t| (1000..=6500).contains(t)) {
                 Some(t) => {
                     c.insert("night_light".into(), t.to_string());
-                    torii_web::spawn(&["setsid", "-f", "hyprsunset", "-t", &t.to_string()]);
+                    for (k, a) in [("night_from", "from"), ("night_to", "to")] {
+                        match arg[a].as_str().filter(|v| time_ok(v)) { Some(v) => { c.insert(k.into(), v.into()); } None => { c.remove(k); } }
+                    }
                 }
-                None => { c.remove("night_light"); }
+                None => { for k in ["night_light", "night_from", "night_to"] { c.remove(k); } }
             }
             save_conf(&c)?;
+            night_apply(&c)?;
             Value::Null
         }
         "sound" => {
@@ -505,7 +542,11 @@ fn dispatch(ch: &str, a: &[Value]) -> Result<Value, String> {
         "setIdle" => set_idle(&arg)?,
         "power" => {
             let bright = run(&["brightnessctl", "-m", "-c", "backlight"]).ok().and_then(|o| o.split(',').nth(3).map(|p| p.trim_end_matches('%').parse::<f64>().ok())).flatten();
-            json!({ "mode": run(&["powerprofilesctl", "get"]).ok().map(|m| m.trim().to_string()), "brightness": bright })
+            // only the profiles this PC really has (a VM or many laptops offer just power-saver and balanced)
+            let modes: Vec<String> = run(&["powerprofilesctl", "list"]).unwrap_or_default().lines()
+                .filter_map(|l| l.trim().trim_start_matches('*').trim().strip_suffix(':').map(str::to_string))
+                .filter(|m| ["performance", "balanced", "power-saver"].contains(&m.as_str())).collect();
+            json!({ "mode": run(&["powerprofilesctl", "get"]).ok().map(|m| m.trim().to_string()), "modes": modes, "brightness": bright })
         }
         "setPower" => {
             let m = arg.as_str().unwrap_or_default();
@@ -606,6 +647,11 @@ mod tests {
         assert!(!l.contains("hyprsunset"));
         c.insert("night_light".into(), "3500".into());
         assert!(lua(&c).contains("hl.exec_cmd(\"hyprsunset -t 3500\")"));
+        c.insert("night_from".into(), "20:30".into());
+        c.insert("night_to".into(), "07:00".into());
+        assert!(lua(&c).contains("hl.exec_cmd(\"hyprsunset\")"), "scheduled: no -t");
+        c.insert("night_to".into(), "25:00".into());
+        assert!(night_times(&c).is_none() && lua(&c).contains("hyprsunset -t 3500"), "bad time falls back to all night");
         c.insert("night_light".into(), "3500; rm".into());
         assert!(!lua(&c).contains("hyprsunset"));
         assert_eq!(parse_conf(&conf_text(&c)), c);

@@ -28,6 +28,15 @@ const slider = (value, min, max, step, change, show = v => v) => {
   paint();
   return wrap;
 };
+// hours and minutes as two lists: WebKitGTK has no time picker for <input type=time>
+const timePick = (value, change) => {
+  let [hh, mm] = value.split(':');
+  const two = n => String(n).padStart(2, '0');
+  const w = h('<div style="display:flex;align-items:center;gap:6px"></div>');
+  w.append(select(Array.from({ length: 24 }, (_, i) => [two(i), two(i)]), hh, v => { hh = v; change(`${hh}:${mm}`); }), ':',
+    select(['00', '15', '30', '45'].map(x => [x, x]), mm, v => { mm = v; change(`${hh}:${mm}`); }));
+  return w;
+};
 const select = (items, value, change) => {
   const s = h('<select></select>');
   items.forEach(([id, label]) => s.append(new Option(label, id, false, id === value)));
@@ -124,10 +133,16 @@ async function display(v) {
   }
   v.append(h('<h2 class="sec">Night light</h2>'));
   const box = h('<div class="box"></div>');
-  let warmth = d.night ? +d.night : 4000;
-  const s = slider(warmth, 2500, 6000, 100, x => { warmth = x; if (sw.classList.contains('on')) call('night', x).catch(fail('Not changed')); }, x => `${x}K`);
-  const sw = toggle(!!d.night, on => call('night', on ? warmth : null).catch(fail('Not changed')));
-  box.append(row('Night light', 'A warmer screen that\'s easier on the eyes at night', sw), row('Warmth', 'Lower is warmer', s));
+  let on = !!d.night, sched = !!(d.nightFrom && d.nightTo), from = d.nightFrom || '20:00', to = d.nightTo || '07:00', warmth = d.night ? +d.night : 3800;
+  const apply = () => call('night', on ? { temp: warmth, from: sched ? from : '', to: sched ? to : '' } : null).catch(fail('Night light'));
+  const sw = toggle(on, v => { on = v; apply(); });
+  const s = slider(warmth, 1000, 6500, 50, x => { warmth = x; if (on) apply(); }, x => `${x}K`);
+  s.classList.add('wide');
+  const times = row('Schedule', 'Warm from the first time until the second', (() => { const w = h('<div style="display:flex;align-items:center;gap:10px"></div>'); w.append('From', timePick(from, v => { from = v; if (on) apply(); }), 'to', timePick(to, v => { to = v; if (on) apply(); })); return w; })());
+  times.hidden = !sched;
+  box.append(row('Night light', 'A warmer screen that\'s easier on the eyes at night', sw),
+    row('When', 'All the time, or only between two times', seg([[0, 'All the time'], [1, 'On a schedule']], sched ? 1 : 0, x => { sched = !!+x; times.hidden = !sched; if (on) apply(); })),
+    times, row('Warmth', 'Left is warmer and more orange', s));
   v.append(box);
   v.append(h('<h2 class="sec">Gaming</h2>'));
   const g = h('<div class="box"></div>');
@@ -208,7 +223,9 @@ async function power(v) {
   v.append(head('Power', 'Speed versus battery, brightness, and when the screen locks and sleeps.'));
   const p = await call('power');
   const box = h('<div class="box"></div>');
-  if (p.mode) box.append(row('Power mode', 'Performance is best for games, Power saver for battery', seg([['power-saver', 'Power saver'], ['balanced', 'Balanced'], ['performance', 'Performance']], p.mode, m => call('setPower', m).catch(fail('Not changed')))));
+  const names = { 'power-saver': 'Power saver', balanced: 'Balanced', performance: 'Performance' };
+  const modes = (p.modes && p.modes.length ? p.modes : Object.keys(names)).map(m => [m, names[m]]);
+  if (p.mode) box.append(row('Power mode', modes.some(m => m[0] === 'performance') ? 'Performance is best for games, Power saver for battery' : 'Power saver for battery. This PC has no Performance mode', seg(modes, p.mode, m => call('setPower', m).catch(fail('Not changed')))));
   if (p.brightness != null) box.append(row('Screen brightness', '', slider(p.brightness, 5, 100, 1, x => call('setBrightness', x).catch(fail('Not changed')), x => `${x}%`)));
   if (box.children.length) v.append(box);
   v.append(h('<h2 class="sec">Lock and sleep</h2>'));

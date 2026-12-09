@@ -19,3 +19,4 @@
 .key kbd { font: 600 11.5px ui-monospace, monospace; padding: 3px 7px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--line-2); margin-right: 3px; }
 .key span { color: var(--dim); flex: 1; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .applist { max-height: 460px; overflow: auto; }
+.wide input[type=range] { width: 340px; }

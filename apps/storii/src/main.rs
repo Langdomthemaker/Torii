@@ -8,8 +8,8 @@ use std::process::{Command, Stdio};
 use torii_web::{json, Value};
 
 const SHELVES: [(&str, &str, &[&str]); 4] = [
-    ("Games & launchers", "Steam, Epic, GOG and Minecraft, ready for Proton", &["com.valvesoftware.Steam", "com.heroicgameslauncher.hgl", "net.lutris.Lutris", "org.prismlauncher.PrismLauncher", "net.davidotek.pupgui2", "io.github.ilya_zlobintsev.LACT"]),
-    ("Chat & music", "Talk to friends and play your music", &["com.discordapp.Discord", "com.spotify.Client", "org.telegram.desktop", "com.github.IsmaelMartinez.teams_for_linux", "im.riot.Riot", "io.bassi.Amberol"]),
+    ("Games & launchers", "Steam, Epic, GOG and Minecraft, ready for Proton", &["com.valvesoftware.Steam", "com.heroicgameslauncher.hgl", "net.lutris.Lutris", "org.prismlauncher.PrismLauncher", "com.modrinth.ModrinthApp", "org.vinegarhq.Sober", "net.davidotek.pupgui2", "io.github.ilya_zlobintsev.LACT"]),
+    ("Chat & music", "Talk to friends and play your music", &["com.discordapp.Discord", "com.spotify.Client", "org.tryliner.Liner", "org.telegram.desktop", "com.github.IsmaelMartinez.teams_for_linux", "im.riot.Riot", "io.bassi.Amberol"]),
     ("Create", "Stream, edit and draw", &["com.obsproject.Studio", "org.kde.kdenlive", "org.gimp.GIMP", "org.kde.krita", "org.blender.Blender", "org.audacityteam.Audacity"]),
     ("Everyday", "The basics, done well", &["org.videolan.VLC", "org.libreoffice.LibreOffice", "org.mozilla.Thunderbird", "org.gnome.Loupe", "org.gnome.Calculator", "md.obsidian.Obsidian"]),
 ];
@@ -21,6 +21,47 @@ const TORII_APPS: [(&str, &str, &str, &str, &str, &str); 1] = [
       It's a beta built on Sinch, Torii's Switch-to-PC recompiler: some games run, many don't yet, and it gets better with Torii updates. \
       Needs your console's keys (Portii explains how). About 500 MB with the compiler it uses.", "switch nintendo nsp xci nsz homebrew emulator games portii sinch"),
 ];
+
+/// Apps that are in neither Debian nor Flathub but publish a .deb + SHA256SUMS.txt on GitHub releases:
+/// id, name, summary, Debian package name, GitHub repo, about, search words. Storii downloads and checks it, then apt installs it.
+const WEB_APPS: [(&str, &str, &str, &str, &str, &str, &str); 1] = [
+    ("org.tryliner.Liner", "Liner", "A music player", "liner", "tryliner/desktop",
+     "Liner (tryliner.fun) is a desktop music player. It isn't in Debian's or Flathub's catalogs, so Storii downloads the official .deb from its GitHub releases, \
+      checks it against the checksums published next to it, and installs it. It doesn't update by itself: install it again here for a newer version.", "music player audio liner songs"),
+];
+
+fn web_app(t: &(&str, &str, &str, &str, &str, &str, &str)) -> App {
+    App { id: t.0.into(), name: t.1.into(), summary: t.2.into(), package: Some(t.3.into()), web: Some(t.4.into()), description: t.5.into(),
+          developer: t.4.split('/').next().unwrap_or_default().into(), license: "".into(), homepage: format!("https://github.com/{}", t.4), ..Default::default() }
+}
+
+/// Download a web app's newest amd64 .deb into the cache and check its SHA256 against the release's SHA256SUMS.txt; returns the path.
+fn fetch_deb(repo: &str) -> Result<String, String> {
+    let rel = torii_web::run(&["curl", "-fsSL", "--max-time", "30", &format!("https://api.github.com/repos/{repo}/releases/latest")])
+        .map_err(|_| "Couldn't reach GitHub: check the connection")?;
+    let rel: Value = serde_json::from_str(&rel).map_err(|_| "GitHub's answer wasn't readable")?;
+    let prefix = format!("https://github.com/{repo}/releases/download/");
+    let asset = |ok: &dyn Fn(&str) -> bool| rel["assets"].as_array().into_iter().flatten().find_map(|a| {
+        let (n, u) = (a["name"].as_str()?, a["browser_download_url"].as_str()?);
+        // the name becomes a file name and the URL must stay inside the project's releases
+        (ok(n) && n.chars().all(|c| c.is_ascii_alphanumeric() || "._-+".contains(c)) && u.starts_with(&prefix)).then(|| (n.to_string(), u.to_string()))
+    });
+    let (name, url) = asset(&|n| n.ends_with("_amd64.deb")).ok_or("That release has no Debian package")?;
+    let (_, sums_url) = asset(&|n| n == "SHA256SUMS.txt").ok_or("That release has no checksum list, so Storii won't install it")?;
+    let dir = torii_web::cache_dir("storii");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join(&name);
+    let path = path.to_string_lossy().into_owned();
+    torii_web::run(&["curl", "-fsSL", "--max-time", "1200", "-o", &path, &url]).map_err(|_| "The download didn't finish")?;
+    let sums = torii_web::run(&["curl", "-fsSL", "--max-time", "30", &sums_url]).map_err(|_| "Couldn't get the checksum list")?;
+    let want = sums.lines().find_map(|l| { let (h, f) = l.split_once(char::is_whitespace)?; (f.trim().trim_start_matches('*') == name).then(|| h.to_lowercase()) });
+    let got = torii_web::run(&["sha256sum", &path]).map(|o| o.split_whitespace().next().unwrap_or_default().to_lowercase()).unwrap_or_default();
+    if want.as_deref() != Some(got.as_str()) || got.len() != 64 {
+        let _ = std::fs::remove_file(&path);
+        return Err("The download didn't match its published checksum, so it wasn't installed".into());
+    }
+    Ok(path)
+}
 
 fn torii_app(t: &(&str, &str, &str, &str, &str, &str)) -> App {
     App { id: t.0.into(), name: t.1.into(), summary: t.2.into(), package: Some(t.3.into()), description: t.4.into(), developer: "Torii".into(),
@@ -49,12 +90,15 @@ struct App {
     license: String,
     homepage: String,
     screenshot: Option<String>,
+    web: Option<String>, // GitHub repo whose release .deb is the source (WEB_APPS)
 }
 
 impl App {
     fn source(&self) -> &'static str {
         if self.package.as_deref().is_some_and(|p| p.starts_with("torii-")) {
             "Torii"
+        } else if self.web.is_some() {
+            "GitHub"
         } else if self.package.is_some() {
             "Debian"
         } else {
@@ -181,6 +225,7 @@ fn search(term: &str) -> Vec<App> {
     let t = term.to_lowercase();
     let mut v: Vec<App> = TORII_APPS.iter().filter(|a| !t.is_empty() && (a.1.to_lowercase().contains(&t) || a.5.split(' ').any(|w| w.starts_with(&t) || t.split_whitespace().any(|x| x == w))))
         .map(torii_app).collect();
+    v.extend(WEB_APPS.iter().filter(|a| !t.is_empty() && (a.1.to_lowercase().contains(&t) || a.6.split(' ').any(|w| w.starts_with(&t) || t.split_whitespace().any(|x| x == w)))).map(web_app));
     v.extend(parse_with(&appstream(&["search", "--details", term]), p.prefer_flathub).into_iter().filter(|a| p.allows(a)));
     v.truncate(60);
     v
@@ -190,24 +235,27 @@ fn get(id: &str) -> Option<App> {
     if let Some(t) = TORII_APPS.iter().find(|t| t.0 == id) {
         return Some(torii_app(t));
     }
+    if let Some(w) = WEB_APPS.iter().find(|w| w.0 == id) {
+        return Some(web_app(w));
+    }
     let p = Prefs::load();
     parse_with(&appstream(&["get", "--details", id]), p.prefer_flathub).into_iter().find(|a| p.allows(a))
 }
 
 /// Browse by kind: each category is a few searches merged (appstreamcli has no category listing).
-const CATEGORIES: [(&str, &str, &str, &[&str]); 8] = [
-    ("games", "Games", "Launchers, emulators and games", &["game", "emulator", "launcher"]),
-    ("music", "Music & video", "Players, editors and streaming", &["music", "video player", "audio"]),
-    ("create", "Create", "Draw, paint, model and edit", &["photo", "drawing", "3d", "video editor"]),
-    ("chat", "Chat", "Friends, voice and messages", &["chat", "messenger", "voice"]),
-    ("work", "Work", "Documents, notes and email", &["office", "notes", "email"]),
-    ("internet", "Internet", "Browsers, downloads and sharing", &["browser", "download", "torrent"]),
-    ("code", "Code", "Editors and developer tools", &["code editor", "ide", "git"]),
-    ("tools", "Tools", "Little helpers for your computer", &["utility", "system monitor", "backup"]),
+const CATEGORIES: [(&str, &str, &str, &[&str], &str); 8] = [
+    ("games", "Games", "Launchers, emulators and games", &["game", "emulator", "launcher"], "Steam, Lutris, Heroic, Modrinth, Sober"),
+    ("music", "Music & video", "Players, editors and streaming", &["music", "video player", "audio"], "Spotify, VLC, Liner, Amberol"),
+    ("create", "Create", "Draw, paint, model and edit", &["photo", "drawing", "3d", "video editor"], "Blender, Krita, GIMP, Kdenlive, OBS"),
+    ("chat", "Chat", "Friends, voice and messages", &["chat", "messenger", "voice"], "Discord, Telegram, Element"),
+    ("work", "Work", "Documents, notes and email", &["office", "notes", "email"], "LibreOffice, Obsidian, Thunderbird"),
+    ("internet", "Internet", "Browsers, downloads and sharing", &["browser", "download", "torrent"], "Browsers, qBittorrent, Transmission"),
+    ("code", "Code", "Editors and developer tools", &["code editor", "ide", "git"], "VS Code, Neovim, Git tools"),
+    ("tools", "Tools", "Little helpers for your computer", &["utility", "system monitor", "backup"], "Htop, Bitwarden, Timeshift"),
 ];
 
 fn category(id: &str) -> Value {
-    let Some((_, title, sub, words)) = CATEGORIES.iter().find(|c| c.0 == id) else { return json!({ "title": "", "apps": [] }) };
+    let Some((_, title, sub, words, _)) = CATEGORIES.iter().find(|c| c.0 == id) else { return json!({ "title": "", "apps": [] }) };
     let mut seen = std::collections::HashSet::new();
     let apps: Vec<Value> = std::thread::scope(|sc| {
         let hs: Vec<_> = words.iter().map(|w| sc.spawn(move || search(w))).collect();
@@ -418,7 +466,8 @@ fn icon_file(name: &str) -> Option<PathBuf> {
 
 fn catalogs_present() -> (bool, bool) {
     let debian = std::fs::read_dir("/var/lib/swcatalog/yaml").is_ok_and(|mut d| d.next().is_some());
-    let flathub = Path::new("/var/lib/flatpak/appstream/flathub/x86_64/active/appstream.xml.gz").exists();
+    // a Flathub you switched off in Settings isn't "missing"
+    let flathub = Path::new("/var/lib/flatpak/appstream/flathub/x86_64/active/appstream.xml.gz").exists() || !Prefs::load().flathub;
     (debian, flathub)
 }
 
@@ -478,6 +527,7 @@ impl App {
 
 fn from_json(v: &Value) -> App {
     let s = |k: &str| v[k].as_str().unwrap_or_default().to_string();
+    if let Some(w) = WEB_APPS.iter().find(|w| w.0 == s("id")) { return web_app(w) }   // repo and package come from the table, never the page
     App { id: s("id"), name: s("name"), package: v["package"].as_str().map(String::from), flatpak: v["flatpak"].as_str().map(String::from), ..Default::default() }
 }
 
@@ -587,6 +637,7 @@ fn dispatch(ch: &str, a: &[Value]) -> Result<Value, String> {
     let arg = a.first().cloned().unwrap_or(Value::Null);
     Ok(match ch {
         "home" => shelves(),
+        "catalogs" => { let (debian, flathub) = catalogs_present(); json!({ "debian": debian, "flathub": flathub }) }
         "search" => json!(search(arg.as_str().unwrap_or_default()).iter().map(App::to_json).collect::<Vec<_>>()),
         "details" => {
             let app = get(arg.as_str().unwrap_or_default()).ok_or("That app isn't in the catalog any more")?;
@@ -597,7 +648,10 @@ fn dispatch(ch: &str, a: &[Value]) -> Result<Value, String> {
         "install" | "remove" => {
             let app = from_json(&arg);
             if ch == "remove" { if let Some(why) = remove_blocked(&app) { return Err(why) } }
-            let cmd = action_cmd(&app, ch == "install");
+            let cmd = match (&app.web, ch == "install") {
+                (Some(repo), true) => vec!["pkexec".into(), "apt-get".into(), "install".into(), "-y".into(), "--no-install-recommends".into(), fetch_deb(repo)?],
+                _ => action_cmd(&app, ch == "install"),
+            };
             if cmd.is_empty() {
                 return Err("Storii won't run that".into());
             }
@@ -626,7 +680,7 @@ fn dispatch(ch: &str, a: &[Value]) -> Result<Value, String> {
             Value::Null
         }
         "updates" => updates(),
-        "categories" => json!(CATEGORIES.iter().map(|(id, t, sub, _)| json!({ "id": id, "title": t, "sub": sub })).collect::<Vec<_>>()),
+        "categories" => json!(CATEGORIES.iter().map(|(id, t, sub, _, eg)| json!({ "id": id, "title": t, "sub": sub, "examples": eg.split(", ").collect::<Vec<_>>() })).collect::<Vec<_>>()),
         "category" => category(arg.as_str().unwrap_or_default()),
         "removePlan" => remove_plan(&arg)?,
         "removeCompletely" => {

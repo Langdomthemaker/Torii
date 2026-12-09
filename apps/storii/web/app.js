@@ -10,6 +10,22 @@ const tile = a => {
   return t;
 };
 
+// The app lists (Debian's and Flathub's) are fetched once per install with one password. Ask for it right away instead of leaving
+// pages that look empty; if it's cancelled or fails there's a button to try again.
+function catalogGate(box, again) {
+  const ask = () => {
+    box.replaceChildren(h('<div class="empty"><div class="spinner"></div><h3>Getting the app catalog</h3><p>Storii downloads the list of apps once. It asks for your password, then takes about a minute.</p></div>'));
+    call('refresh').then(ok => ok ? (home = null, again()) : retry()).catch(retry);
+  };
+  const retry = () => {
+    const e = h(`<div class="empty"><h3>The app catalog isn't here yet</h3><p>It wasn't fetched: check the connection, or enter the password when asked.</p><button class="btn primary">${icon('refresh')}Fetch the catalog</button></div>`);
+    e.querySelector('button').onclick = ask;
+    box.replaceChildren(e);
+  };
+  ask();
+}
+const catalogMissing = async () => { const c = await call('catalogs'); return !c.debian || !c.flathub; };
+
 let home = null;
 async function discover(v) {
   v.append(h('<div class="empty"><div class="spinner"></div></div>'));
@@ -17,12 +33,6 @@ async function discover(v) {
   v.innerHTML = '';
   const c = home.catalogs;
   document.getElementById('catalogs').textContent = c.debian && c.flathub ? 'Debian and Flathub' : c.debian ? 'Debian only: Flathub not fetched yet' : 'No catalog yet';
-  if (!home.featured.length && !home.shelves.some(s => s.apps.length)) {
-    const e = h(`<div class="empty"><h3>The app catalog isn't here yet</h3><p>Storii needs to fetch the list of apps once (it asks for your password).</p><button class="btn primary">${icon('refresh')}Fetch the catalog</button></div>`);
-    e.querySelector('button').onclick = async () => { toast('Fetching the catalog', 'This takes a minute'); if (await call('refresh')) { home = null; discover(view()); } else toast('Couldn\'t fetch the catalog', 'Check the connection and try again', true); };
-    v.append(e);
-    return;
-  }
   // banners: one at a time, change every 7 s while the window is in view
   let i = 0;
   const box = h('<div></div>'), dots = h('<div class="dots"></div>');
@@ -41,6 +51,7 @@ async function discover(v) {
   home.featured.forEach((_, k) => { const d = h('<i></i>'); d.onclick = () => show(k); dots.append(d); });
   if (home.featured.length) { v.append(box, dots); show(0); }
   const timer = setInterval(() => { if (!box.isConnected) return clearInterval(timer); if (document.hasFocus()) show(i + 1); }, 7000);
+  if (!c.debian || !c.flathub) { const gate = h('<div></div>'); v.append(gate); catalogGate(gate, () => { v.innerHTML = ''; discover(v); }); return; }
   for (const s of home.shelves) {
     if (!s.apps.length) continue;
     v.append(h(`<h2 class="sec">${esc(s.title)}<small>${esc(s.sub)}</small></h2>`));
@@ -60,7 +71,12 @@ async function search(v, q = lastQuery) {
   const list = await call('search', q);
   if (lastQuery !== q) return;
   grid.innerHTML = '';
-  if (!list.length) { grid.replaceWith(h('<div class="empty"><h3>Nothing found</h3><p>Try a shorter word.</p></div>')); return; }
+  if (!list.length) {
+    const e = h('<div class="empty"><h3>Nothing found</h3><p>Try a shorter word.</p></div>');
+    grid.replaceWith(e);
+    if (await catalogMissing()) catalogGate(e, () => { v.innerHTML = ''; search(v, q); });   // an empty catalog is why nothing was found
+    return;
+  }
   list.forEach(a => grid.append(tile(a)));
 }
 
@@ -194,7 +210,7 @@ async function categories(v) {
   const grid = h('<div class="grid cats"></div>');
   v.append(grid);
   (await call('categories')).forEach((c, i) => {
-    const b = h(`<button class="cat c${i % 4}"><b>${esc(c.title)}</b><small>${esc(c.sub)}</small></button>`);
+    const b = h(`<button class="cat c${i % 4}"><b>${esc(c.title)}</b><small>${esc(c.sub)}</small><span class="eg">${(c.examples || []).map(x => `<i>${esc(x)}</i>`).join('')}</span></button>`);
     b.onclick = () => openCategory(c);
     grid.append(b);
   });
@@ -210,7 +226,12 @@ async function openCategory(c) {
   v.append(grid);
   const r = await call('category', c.id);
   grid.innerHTML = '';
-  if (!r.apps.length) { grid.replaceWith(h('<div class="empty"><h3>Nothing here yet</h3><p>Fetch the catalog from Settings.</p></div>')); return; }
+  if (!r.apps.length) {
+    const e = h('<div class="empty"><h3>Nothing here yet</h3><p>Try again in a moment.</p></div>');
+    grid.replaceWith(e);
+    if (await catalogMissing()) catalogGate(e, () => openCategory(c));
+    return;
+  }
   r.apps.forEach(a => grid.append(tile(a)));
 }
 
