@@ -189,14 +189,14 @@ cp "$KERNEL" "$ESPDIR/live/vmlinuz"
 cp "$INITRD" "$ESPDIR/live/initrd.img"
 # nox11autologin: no display-manager autologin from live-config (Torii logs in on tty1, see post-10)
 LIVE="boot=live components nox11autologin username=$LIVE_USER"
-printf 'default live.conf\ntimeout 5\neditor no\nconsole-mode keep\n' > "$ESPDIR/loader/loader.conf"
+printf 'default live.conf\ntimeout 3\neditor no\nconsole-mode keep\n' > "$ESPDIR/loader/loader.conf"
 live_entry() {  # live_entry <file> <title> <sort-key> <options>
   printf 'title     %s\nsort-key  %s\nlinux     /live/vmlinuz\ninitrd    /live/initrd.img\noptions   %s\n' \
     "$2" "$3" "$4" > "$ESPDIR/loader/entries/$1.conf"
 }
-live_entry live    "$DISTRO_NAME $DISTRO_VERSION (Live)" a "$LIVE quiet"
-live_entry safe    "$DISTRO_NAME $DISTRO_VERSION (Live, safe graphics: black screen? pick this)" b "$LIVE nomodeset"
-live_entry toram   "$DISTRO_NAME $DISTRO_VERSION (Live, load into RAM: faster, USB can be unplugged)" c "$LIVE toram quiet"
+live_entry live    "Torii: try it (live)" a "$LIVE quiet splash"
+live_entry safe    "Torii: safe graphics (pick this on a black screen)" b "$LIVE nomodeset"
+live_entry toram   "Torii: load into RAM (faster, USB can be unplugged)" c "$LIVE toram quiet splash"
 # The FAT image goes inside the ISO tree too: firmware boots it as the El Torito image (DVD/VM),
 # and the same file is appended as a GPT EFI partition for USB sticks.
 ESPIMG="$ISODIR/boot/efiboot.img"

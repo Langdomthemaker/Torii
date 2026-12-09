@@ -20,7 +20,7 @@ SECURE="lockdown=integrity intel_iommu=on iommu.passthrough=0 sysctl.kernel.kexe
 
 base_cmdline() {   # /etc/kernel/cmdline (written at install, user-editable) or a sane guess
   if [ -s /etc/kernel/cmdline ]; then tr -s ' \n' ' ' </etc/kernel/cmdline | sed 's/ $//'
-  else echo "root=UUID=$(findmnt -no UUID /) rootflags=subvol=$(findmnt -no FSROOT /) rw quiet"
+  else echo "root=UUID=$(findmnt -no UUID /) rootflags=subvol=$(findmnt -no FSROOT /) rw quiet splash"
   fi
 }
 is_gaming() { [ -n "${TORII_GAMING:-}" ] && { [[ "$1" == $TORII_GAMING ]]; return; }; dpkg-query -W -f '${Version}' "linux-image-$1" 2>/dev/null | grep -q bpo; }
@@ -54,7 +54,7 @@ for k in "${KERNELS[@]}"; do      # gaming kernel(s): the default entry
   is_gaming "$k" || continue
   n_game=$((n_game + 1))
   if [ $n_game -eq 1 ]; then entry torii "Torii" torii-1 "$k" "$k" "$CMD $SECURE"; default=torii.conf
-  else entry "torii-gaming-$k" "Torii (older gaming kernel ${k%%+*})" torii-2 "$k" "$k" "$CMD $SECURE"; fi
+  else entry "torii-gaming-$k" "Torii, older kernel (${k%%+*})" torii-2 "$k" "$k" "$CMD $SECURE"; fi
 done
 for k in "${KERNELS[@]}"; do
   is_gaming "$k" && continue

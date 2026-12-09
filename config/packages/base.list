@@ -44,5 +44,7 @@ systemd-boot-efi-amd64-signed  # the signed systemd-boot binary itself
 mokutil                   # enrolls this PC's NVIDIA driver key once (Secure Boot)
 systemd-resolved          # encrypted DNS (DNS-over-TLS to Quad9), see /etc/systemd/resolved.conf.d
 systemd-zram-generator    # compressed swap in RAM, keeps things snappy
+plymouth                  # boot splash (Torii logo instead of scrolling text)
+plymouth-themes           # the spinner theme the Torii splash is built from
 earlyoom                  # kills the memory hog before the PC freezes
 power-profiles-daemon     # battery vs performance mode (laptops)

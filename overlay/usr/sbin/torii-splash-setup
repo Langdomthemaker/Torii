@@ -1,0 +1,20 @@
+#!/bin/bash
+# Torii boot splash: the spinner theme with the Torii logo, set as default, "splash" added to the kernel options.
+# Safe to run again (the package runs it on every install/update).
+set -euo pipefail
+T=/usr/share/plymouth/themes/torii
+[ -d /usr/share/plymouth/themes/spinner ] || exit 0
+rm -rf "$T"; cp -r /usr/share/plymouth/themes/spinner "$T"
+cp /usr/share/torii/branding/icons/torii-128.png "$T/watermark.png"
+mv "$T/spinner.plymouth" "$T/torii.plymouth"
+sed -i -e '/^Name\[/d' -e 's/^Name=.*/Name=Torii/' -e 's|themes//spinner|themes/torii|' \
+  -e 's/^BackgroundStartColor=.*/BackgroundStartColor=0x14161c/' -e 's/^BackgroundEndColor=.*/BackgroundEndColor=0x14161c/' \
+  -e 's/^WatermarkVerticalAlignment=.*/WatermarkVerticalAlignment=.45/' -e 's/^VerticalAlignment=.*/VerticalAlignment=.75/' "$T/torii.plymouth"
+changed=0
+[ "$(plymouth-set-default-theme)" = torii ] || { plymouth-set-default-theme torii; changed=1; }   # rebuilds the initramfs
+if [ -s /etc/kernel/cmdline ] && ! grep -qw splash /etc/kernel/cmdline; then
+  sed -i '1s/\bquiet\b/quiet splash/' /etc/kernel/cmdline
+  grep -qw splash /etc/kernel/cmdline || sed -i '1s/$/ splash/' /etc/kernel/cmdline
+  changed=1
+fi
+[ "$changed" = 0 ] || { command -v torii-boot-sync >/dev/null && torii-boot-sync || true; }
