@@ -34,7 +34,7 @@ New since 12-08:
   Moonlight-Switch; `portii --play ID [--handheld]`. Untested with a real Switch.
 - `iputils-ping` added (Termii teaches ping).
 
-## Sinch (owned by the Sinch session; the user told this session to apply the audit)
+## Sinch (now owned by a separate agent: full handoff in docs/SINCH-FOR-PORTII.md)
 - `docs/SINCH-AUDIT.md`: ranked list. Started in ~/Downloads/sinch-xlate (UNCOMMITTED): `sinch.py`
   `opt_flags()` = `-march=native` (SINCH_PORTABLE=1 to skip) + SINCH_PGO=gen|use play-profile builds;
   `runtime/sinch_rt.c` saves the profile at quick_exit. Baseline Skyward Sword HD headless uncapped: ~84 fps

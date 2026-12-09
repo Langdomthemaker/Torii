@@ -228,7 +228,8 @@ fn build_game(dir: &Path, base: &Path, update: Option<&Path>) -> Result<(), Stri
 
 fn last_lines(log: &Path, n: usize) -> String {
     let s = std::fs::read_to_string(log).unwrap_or_default();
-    let lines: Vec<&str> = s.lines().map(str::trim_end).filter(|l| !l.is_empty()).collect();
+    // Sinch redraws its progress line with \r: each redraw counts as its own line
+    let lines: Vec<&str> = s.split(['\n', '\r']).map(str::trim_end).filter(|l| !l.is_empty()).collect();
     lines[lines.len().saturating_sub(n)..].join("\n")
 }
 
@@ -442,6 +443,15 @@ mod tests {
         assert_eq!(b, PathBuf::from("01002DA013484000.nsz"));
         assert_eq!(u, Some(PathBuf::from("01002DA013484800.nsz")));
         assert!(split_dumps(&[]).is_none());
+    }
+
+    #[test]
+    fn progress_redraws_are_lines() {
+        let f = std::env::temp_dir().join(format!("portii-log-{}", std::process::id()));
+        std::fs::write(&f, "[sinch] extracting\n[sinch] compiling 428 files   0%\r[sinch] compiling 428 files  25%  ~18 min left\r").unwrap();
+        let last = last_lines(&f, 1);
+        std::fs::remove_file(&f).unwrap();
+        assert_eq!(last, "[sinch] compiling 428 files  25%  ~18 min left");
     }
 
     #[test]
