@@ -4,7 +4,7 @@
 #   torii-sinch-setup --check  say whether everything is there
 set -e
 # python3 + cryptography run Sinch; clang/lld/llvm compile the translated game; the rest it loads while playing
-PKGS="python3 python3-cryptography clang lld llvm libvulkan-dev libsdl2-2.0-0 libpulse0"
+PKGS="python3 python3-cryptography clang lld llvm libvulkan-dev libavcodec-dev libsdl2-2.0-0 libpulse0"
 missing() { for p in $PKGS; do dpkg-query -W -f='${Status}\n' "$p" 2>/dev/null | grep -q '^install ok installed' || echo "$p"; done; }
 case "${1:-}" in
   --check) m=$(missing); if [ -z "$m" ]; then echo "Sinch is ready."; else echo "Missing for Sinch:" $m; exit 1; fi ;;

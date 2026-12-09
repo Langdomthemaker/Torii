@@ -14,8 +14,22 @@ const SHELVES: [(&str, &str, &[&str]); 4] = [
     ("Everyday", "The basics, done well", &["org.videolan.VLC", "org.libreoffice.LibreOffice", "org.mozilla.Thunderbird", "org.gnome.Loupe", "org.gnome.Calculator", "md.obsidian.Obsidian"]),
 ];
 
+/// Torii's own optional apps, from the Torii repo (not in the AppStream catalogs): id, name, summary, package, about, search words.
+const TORII_APPS: [(&str, &str, &str, &str, &str, &str); 1] = [
+    ("org.torii.Portii", "Portii", "Play Switch games you dumped from your own console, as PC games", "torii-portii",
+     "Portii turns a game you dumped from your own Switch into a PC program once, then it's one click to play. Saves are kept per game. \
+      It's a beta built on Sinch, Torii's Switch-to-PC recompiler: some games run, many don't yet, and it gets better with Torii updates. \
+      Needs your console's keys (Portii explains how). About 500 MB with the compiler it uses.", "switch nintendo nsp xci nsz homebrew emulator games portii sinch"),
+];
+
+fn torii_app(t: &(&str, &str, &str, &str, &str, &str)) -> App {
+    App { id: t.0.into(), name: t.1.into(), summary: t.2.into(), package: Some(t.3.into()), description: t.4.into(), developer: "Torii".into(),
+          license: "MIT".into(), homepage: "https://github.com/Langdomthemaker/Torii".into(), ..Default::default() }
+}
+
 /// The big banners at the top (they rotate). Each gets its own color, like a store front.
-const FEATURED: [(&str, &str); 4] = [
+const FEATURED: [(&str, &str); 5] = [
+    ("org.torii.Portii", "New from Torii"),
     ("com.valvesoftware.Steam", "Game night"),
     ("com.obsproject.Studio", "Start streaming"),
     ("com.discordapp.Discord", "Your friends are here"),
@@ -39,7 +53,9 @@ struct App {
 
 impl App {
     fn source(&self) -> &'static str {
-        if self.package.is_some() {
+        if self.package.as_deref().is_some_and(|p| p.starts_with("torii-")) {
+            "Torii"
+        } else if self.package.is_some() {
             "Debian"
         } else {
             "Flathub"
@@ -162,12 +178,18 @@ impl Prefs {
 
 fn search(term: &str) -> Vec<App> {
     let p = Prefs::load();
-    let mut v: Vec<App> = parse_with(&appstream(&["search", "--details", term]), p.prefer_flathub).into_iter().filter(|a| p.allows(a)).collect();
+    let t = term.to_lowercase();
+    let mut v: Vec<App> = TORII_APPS.iter().filter(|a| !t.is_empty() && (a.1.to_lowercase().contains(&t) || a.5.split(' ').any(|w| w.starts_with(&t) || t.split_whitespace().any(|x| x == w))))
+        .map(torii_app).collect();
+    v.extend(parse_with(&appstream(&["search", "--details", term]), p.prefer_flathub).into_iter().filter(|a| p.allows(a)));
     v.truncate(60);
     v
 }
 
 fn get(id: &str) -> Option<App> {
+    if let Some(t) = TORII_APPS.iter().find(|t| t.0 == id) {
+        return Some(torii_app(t));
+    }
     let p = Prefs::load();
     parse_with(&appstream(&["get", "--details", id]), p.prefer_flathub).into_iter().find(|a| p.allows(a))
 }
@@ -416,6 +438,10 @@ fn action_cmd(app: &App, install: bool) -> Vec<String> {
         return vec![];
     }
     let v: Vec<&str> = match (&app.package, &app.flatpak, install) {
+        // Torii's own apps: refresh just the Torii source first, so a brand-new app is always found
+        (Some(p), _, true) if p.starts_with("torii-") => vec!["pkexec", "sh", "-c",
+            "apt-get update -o Dir::Etc::sourcelist=sources.list.d/torii.sources -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0 && apt-get install -y --no-install-recommends \"$1\"",
+            "sh", p],
         (Some(p), _, true) => vec!["pkexec", "apt-get", "install", "-y", "--no-install-recommends", p],
         (Some(p), _, false) => vec!["pkexec", "apt-get", "remove", "-y", p],
         (None, Some(id), true) => vec!["flatpak", "install", "-y", "--noninteractive", "flathub", id],
@@ -440,7 +466,7 @@ impl App {
                 "package": self.package, "flatpak": self.flatpak, "description": self.description,
                 "developer": self.developer, "license": if self.license == "LicenseRef-proprietary" { "Proprietary" } else { &self.license },
                 "homepage": self.homepage, "screenshot": self.screenshot,
-                "icon": self.icon.as_deref().and_then(icon_file).map(|p| torii_web::asset(&p)) })
+                "icon": if self.source() == "Torii" { Some(format!("torii/{}.svg", self.name.to_lowercase())) } else { self.icon.as_deref().and_then(icon_file).map(|p| torii_web::asset(&p)) } })
     }
 }
 
@@ -717,5 +743,14 @@ Package: vlc
         assert!(action_cmd(&App::default(), true).is_empty());
         assert!(action_cmd(&App { package: Some("-o=APT::x".into()), ..Default::default() }, true).is_empty());
         assert!(action_cmd(&App { package: Some("vlc; rm".into()), ..Default::default() }, true).is_empty());
+    }
+
+    #[test]
+    fn torii_apps_are_found_and_installed_safely() {
+        let a = get("org.torii.Portii").unwrap();
+        assert_eq!((a.source(), a.package.as_deref()), ("Torii", Some("torii-portii")));
+        let cmd = action_cmd(&a, true);
+        assert_eq!(cmd.last().map(String::as_str), Some("torii-portii"), "the name is an argument, never part of the script");
+        assert!(cmd[3].contains("\"$1\"") && !cmd[3].contains("torii-portii"));
     }
 }

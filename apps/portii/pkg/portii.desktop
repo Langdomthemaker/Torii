@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Portii
+GenericName=Switch games
+Comment=Play Switch games you dumped from your own console, as PC games
+Exec=portii
+Icon=portii
+Terminal=false
+Categories=Game;Emulator;
+Keywords=switch;nsp;xci;nsz;homebrew;nro;sinch;games;

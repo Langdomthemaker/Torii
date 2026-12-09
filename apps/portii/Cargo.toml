@@ -1,0 +1,16 @@
+[package]
+name = "portii"
+version = "0.2.0"
+edition = "2021"
+rust-version = "1.85"      # Debian 13's rustc: the build compiles with Debian's toolchain
+description = "Portii: play Switch games you dumped from your own console, through Sinch"
+license = "MIT"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["custom-protocol", "protocol-asset"] }   # WebKitGTK window
+torii-web = { path = "../webkit" }   # the shared shell: window, one `call` command, kit.css/kit.js
+serde_json = "1"
+libc = "0.2"        # stop a running game (kill)
