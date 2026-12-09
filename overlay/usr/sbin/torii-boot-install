@@ -21,7 +21,7 @@ fi
 
 # --- kernel command line (users may edit this file; torii-boot-sync reads it) ---
 if [ ! -s /etc/kernel/cmdline ]; then
-  echo "root=UUID=$(findmnt -no UUID /) rootflags=subvol=$(findmnt -no FSROOT /) rw quiet nowatchdog slab_nomerge page_alloc.shuffle=1 randomize_kstack_offset=on" > /etc/kernel/cmdline
+  echo "root=UUID=$(findmnt -no UUID /) rootflags=subvol=$(findmnt -no FSROOT /) rw quiet nowatchdog preempt=full zswap.enabled=0 slab_nomerge page_alloc.shuffle=1 randomize_kstack_offset=on" > /etc/kernel/cmdline
 fi
 
 # --- systemd-boot entries are written by torii-boot-sync, not by Debian's kernel-install hooks ---
@@ -74,6 +74,10 @@ if dpkg-query -W -f '${Status}' nvidia-open 2>/dev/null | grep -q "ok installed"
       xz -dkf "$m" && "$sf" sha256 /var/lib/dkms/mok.key /var/lib/dkms/mok.pub "${m%.xz}" && xz -f --check=crc32 --lzma2=dict=1MiB "${m%.xz}"   # same flags as dkms: the kernel only reads crc32
     done
   done
+  # same settings torii-drivers writes when it installs the driver later: video memory kept across suspend
+  # (no black screen after waking up) and PAT, the faster way to map video memory
+  echo "options nvidia NVreg_PreserveVideoMemoryAllocations=1 NVreg_UsePageAttributeTable=1" > /etc/modprobe.d/torii-nvidia.conf
+  systemctl enable nvidia-suspend.service nvidia-resume.service nvidia-hibernate.service 2>/dev/null || true
   printf 'torii\ntorii\n' | mokutil --import /var/lib/dkms/mok.pub >/dev/null 2>&1 \
     && say "NVIDIA key queued: on the first restart choose Enroll MOK > Continue > Yes > password: torii" \
     || say "warning: could not queue the NVIDIA key (torii-drivers can retry later)"

@@ -131,7 +131,8 @@ finish_nvidia() {
   if [ -f /etc/kernel/cmdline ] && ! grep -q nvidia-drm.modeset /etc/kernel/cmdline; then
     sed -i 's/$/ nvidia-drm.modeset=1 nvidia-drm.fbdev=1/' /etc/kernel/cmdline
   fi
-  echo "options nvidia NVreg_PreserveVideoMemoryAllocations=1" > /etc/modprobe.d/torii-nvidia.conf
+  # PAT: the faster way to map video memory (NVIDIA recommends it on current CPUs)
+  echo "options nvidia NVreg_PreserveVideoMemoryAllocations=1 NVreg_UsePageAttributeTable=1" > /etc/modprobe.d/torii-nvidia.conf
   systemctl enable nvidia-suspend.service nvidia-resume.service nvidia-hibernate.service 2>/dev/null || true
   torii-boot-sync 2>/dev/null || true
   echo
