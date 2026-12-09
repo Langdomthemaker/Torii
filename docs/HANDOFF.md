@@ -29,13 +29,14 @@ Do next, in order:
    including a Minecraft launcher better than CurseForge (instances, Modrinth/CurseForge modpacks, fast Java
    setup); (3) a light browser on the Torii app kit.
 4. Crash reports in Portii: USER DECIDED 12-09 "on by default; telemetry is fine, it's just Sinch crash logs
-   for us". PUBLISHED 12-09: repo has torii-portii 0.2.0+sinchd807028 (Sinch d807028 with sinch_report.py).
+   for us". PUBLISHED 12-09: repo has torii-portii 0.2.0+sinch9ae3408 (reports go through the live relay).
    To ship newer Sinch: tools/portii-sinch-snapshot.sh, `./build/podman-build.sh repo`, `tools/publish-repo.sh --no-build`. Settings switch "Send crash reports" (off = ~/.config/portii/reports-off),
    dim notice under the library. Transport is still open: sinch_report.py TOKEN is empty (reports queue locally);
    the Sinch agent owns choosing a relay. Never ship a token in the .deb. Torii itself still sends nothing.
 5. Ideas the boredom test raised (not done): Tunii preset cards as live desktop mocks, Decorii brighter
    thumbnails + hover previews, Termii hub "Do this first" row, Gamii plain-English crash reasons, Mendii
-   "Fix all", bouncier window animations, a Super+? cheat sheet.
+   "Fix all" (DONE 12-09, published), bouncier window animations, Super+? cheat sheet (DONE 12-09: tunii --keys in
+   rofi; the bind is in skel, so it reaches new installs and the next ISO only).
 
 Rules (user): ask before big package additions, but small secure packages are OK'd. Never screenshot the
 live desktop. Tests/renders headless, muted, nice'd. VM files in ~/.cache/torii-vm. Commit as
