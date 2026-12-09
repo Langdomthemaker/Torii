@@ -320,7 +320,7 @@ fn purge_list(pkg: &str) -> Vec<String> {
 
 /// Torii itself must survive any removal.
 fn protected(pkg: &str) -> bool {
-    ["torii-desktop", "hyprland", "systemd", "apt", "dpkg", "linux-image-amd64", "pipewire", "network-manager", "sudo", "polkitd", "flatpak", "snapper", "shim-signed", "systemd-boot", "hyprlock", "hypridle", "lxpolkit", "bubblewrap"].contains(&pkg)
+    ["torii-desktop", "foot", "rofi", "dolphin", "xdg-utils", "grim", "slurp", "hyprland", "systemd", "apt", "dpkg", "linux-image-amd64", "pipewire", "network-manager", "sudo", "polkitd", "flatpak", "snapper", "shim-signed", "systemd-boot", "hyprlock", "hypridle", "lxpolkit", "bubblewrap"].contains(&pkg)
         || pkg.starts_with("linux-image-")
 }
 
@@ -521,7 +521,7 @@ impl App {
                 "package": self.package, "flatpak": self.flatpak, "description": self.description,
                 "developer": self.developer, "license": if self.license == "LicenseRef-proprietary" { "Proprietary" } else { &self.license },
                 "homepage": self.homepage, "screenshot": self.screenshot,
-                "icon": if self.source() == "Torii" { Some(format!("torii/{}.svg", self.name.to_lowercase())) } else { self.icon.as_deref().and_then(icon_file).map(|p| torii_web::asset(&p)) } })
+                "icon": if self.source() == "Torii" || self.web.is_some() { Some(format!("torii/{}.svg", self.name.to_lowercase())) } else { self.icon.as_deref().and_then(icon_file).map(|p| torii_web::asset(&p)) } })
     }
 }
 
@@ -541,9 +541,14 @@ fn installed_apps() -> Vec<Value> {
             out.push(json!({ "id": c[0], "name": c[1], "flatpak": c[0], "source": "Flathub", "size": c.get(2).copied().unwrap_or(""), "desktop": c[0] }));
         }
     }
-    if let Ok(rd) = std::fs::read_dir("/usr/share/applications") {
+    // /usr/local/share/applications first: Torii's copies there rename Foot to Terminal and hide its client/server helpers
+    let mut seen = std::collections::HashSet::new();
+    for dir in ["/usr/local/share/applications", "/usr/share/applications"] {
+      let Ok(rd) = std::fs::read_dir(dir) else { continue };
+      {
         for e in rd.flatten() {
             let p = e.path();
+            if !seen.insert(p.file_name().map(|n| n.to_owned()).unwrap_or_default()) { continue }
             if p.extension().is_none_or(|x| x != "desktop") {
                 continue;
             }
@@ -556,6 +561,7 @@ fn installed_apps() -> Vec<Value> {
             out.push(json!({ "id": id, "name": get("Name").unwrap_or_else(|| id.clone()), "source": "Debian", "desktop": id,
                              "summary": get("Comment").unwrap_or_default(), "file": p, "icon": get("Icon").as_deref().and_then(theme_icon).map(|i| torii_web::asset(&i)) }));
         }
+      }
     }
     out.sort_by_key(|a| a["name"].as_str().unwrap_or_default().to_lowercase());
     out

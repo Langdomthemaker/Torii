@@ -25,7 +25,12 @@
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: transparent; border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
-*:hover::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .18); }   /* only while the pointer is over what scrolls */
+.view:hover::-webkit-scrollbar-thumb,
+nav:hover::-webkit-scrollbar-thumb,
+.chips:hover::-webkit-scrollbar-thumb,
+#chips:hover::-webkit-scrollbar-thumb,
+.panel .body:hover::-webkit-scrollbar-thumb,
+.desc:hover::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .18); }   /* only while the pointer is over what scrolls */
 ::-webkit-scrollbar-button { display: none; }
 html, body { height: 100%; background: transparent; overflow: hidden; }
 body {

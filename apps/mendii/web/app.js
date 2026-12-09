@@ -5,7 +5,7 @@ document.querySelectorAll('[data-i]').forEach(s => { s.outerHTML = icon(s.datase
 const STATE = { ok: ['ok', 'Fine'], warn: ['warn', 'Needs a look'], bad: ['bad', 'Broken'], '': ['', 'Nothing to check'] };
 
 // One check as a card: runs itself, shows the fix button and the exact commands.
-function checkCard(c, preset) {
+function checkCard(c, preset, onState) {
   const el = h(`<div class="box check"><div class="t"><span class="dot"></span><b>${esc(c.title)}</b><span class="grow"></span><span class="badge">Checking</span></div><div class="sum"></div><div class="acts"></div><details><summary>How Mendii checks</summary><pre class="out mono">${esc(c.how)}</pre></details></div>`);
   const paint = f => {
     const [cls, word] = STATE[f.state] || STATE[''];
@@ -29,6 +29,7 @@ function checkCard(c, preset) {
     acts.prepend(again);
     el.querySelector('.said')?.remove();
     if (f.said) acts.after(h(`<pre class="out mono said">${esc(f.said)}</pre>`));
+    if (onState) onState(c.id, f);
     return f;
   };
   el.done = (preset ? Promise.resolve(preset) : call('check', c.id)).then(paint).catch(e => paint({ state: 'bad', summary: String(e) }));
@@ -41,24 +42,32 @@ async function health(v) {
   const grid = h('<div class="grid" style="--min:300px"></div>');
   v.append(grid);
   const checks = await call('checks');
-  const cards = checks.map(c => checkCard(c));
+  const states = {};
+  let ready = false;
+  // the header follows the cards: every fix or re-check updates the count
+  const summary = () => {
+    const vals = Object.values(states);
+    const bad = vals.filter(x => x === 'bad' || x === 'warn');
+    sum.innerHTML = '';
+    sum.append(h(`<span class="dot ${bad.length ? (vals.includes('bad') ? 'bad' : 'warn') : 'ok'}" style="width:14px;height:14px"></span>`),
+      h(`<div><div class="big">${bad.length ? `${bad.length} thing${bad.length === 1 ? '' : 's'} to look at` : 'All good'}</div><small style="color:var(--dim)">${bad.length ? 'Each card below has a fix button.' : 'Nothing needs fixing right now.'}</small></div>`));
+    // one button for every card's own fix, run one after another (each may ask for the password)
+    const fixable = () => cards.map(c => c.querySelector('.acts .btn.primary')).filter(b => b && !b.disabled);
+    if (fixable().length > 1) {
+      const all = h(`<button class="btn primary">Fix all (${fixable().length})</button>`);
+      all.onclick = async () => {
+        all.disabled = true;
+        for (const b of fixable()) { all.textContent = 'Fixing'; await b.onclick(); }
+        all.textContent = 'Done';
+      };
+      sum.append(h('<span class="grow"></span>'), all);
+    }
+  };
+  const cards = checks.map(c => checkCard(c, null, (id, f) => { states[id] = f.state; if (ready) summary(); }));
   cards.forEach(c => grid.append(c));
-  const results = await Promise.all(cards.map(c => c.done));
-  const bad = results.filter(f => f.state === 'bad' || f.state === 'warn');
-  sum.innerHTML = '';
-  sum.append(h(`<span class="dot ${bad.length ? (results.some(f => f.state === 'bad') ? 'bad' : 'warn') : 'ok'}" style="width:14px;height:14px"></span>`),
-    h(`<div><div class="big">${bad.length ? `${bad.length} thing${bad.length === 1 ? '' : 's'} to look at` : 'All good'}</div><small style="color:var(--dim)">${bad.length ? 'Each card below has a fix button.' : 'Nothing needs fixing right now.'}</small></div>`));
-  // one button for every card's own fix, run one after another (each may ask for the password)
-  const fixable = () => cards.map(c => c.querySelector('.acts .btn.primary')).filter(b => b && !b.disabled);
-  if (fixable().length > 1) {
-    const all = h(`<button class="btn primary">Fix all (${fixable().length})</button>`);
-    all.onclick = async () => {
-      all.disabled = true;
-      for (const b of fixable()) { all.textContent = 'Fixing'; await b.onclick(); }
-      all.textContent = 'Done';
-    };
-    sum.append(h('<span class="grow"></span>'), all);
-  }
+  await Promise.all(cards.map(c => c.done));
+  ready = true;
+  summary();
 }
 
 async function ask(v) {

@@ -117,7 +117,7 @@ async function details(id) {
   v.querySelector('.app-head > div:last-child').append(acts);
   if (a.screenshot) v.append(h(`<img class="shot" src="${esc(a.screenshot)}" alt="Screenshot of ${esc(a.name)}">`));
   const facts = h('<div class="grid facts"></div>');
-  [['From', a.source === 'Debian' ? 'Debian (updates with the system)' : 'Flathub (sandboxed)'], ['Made by', a.developer], ['License', a.license]]
+  [['From', a.source === 'Debian' ? 'Debian (updates with the system)' : a.source === 'GitHub' ? 'GitHub releases (checked against its published checksums)' : a.source === 'Torii' ? 'Torii (updates with Torii)' : 'Flathub (sandboxed)'], ['Made by', a.developer], ['License', a.license]]
     .filter(([, val]) => val).forEach(([k, val]) => facts.append(h(`<div class="box"><small>${k}</small><b>${esc(val)}</b></div>`)));
   v.append(facts);
   if (a.description) v.append(h(`<p class="desc">${esc(a.description)}</p>`));

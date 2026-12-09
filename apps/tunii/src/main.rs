@@ -360,7 +360,7 @@ fn set_display(output: &str, mode: &str, scale: f64) -> Result<(), String> {
 // ---------- apps (startup, defaults, --launch) ----------
 fn app_dirs() -> Vec<PathBuf> {
     let home = torii_web::home();
-    vec![home.join(".local/share/applications"), home.join(".local/share/flatpak/exports/share/applications"),
+    vec![home.join(".local/share/applications"), "/usr/local/share/applications".into(), home.join(".local/share/flatpak/exports/share/applications"),
          "/var/lib/flatpak/exports/share/applications".into(), "/usr/share/applications".into()]
 }
 

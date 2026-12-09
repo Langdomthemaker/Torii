@@ -1,6 +1,7 @@
 # Core system: the bare minimum to boot, get online, update, and be safe.
 # "pkg?" = optional (skipped if this Debian version doesn't have it).
 # Installed WITHOUT Recommends, so nothing sneaks in.
+systemd-timesyncd            # keeps the clock right (Mendii's clock fix and TLS need it)
 
 # --- boot ---
 linux-image-amd64         # the kernel (backports version, see build-iso.sh pin)

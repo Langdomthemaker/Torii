@@ -157,8 +157,9 @@ fn setup_checks() -> Vec<Check> {
     out.push(Check { title: "32-bit games", state: if lib32 { "ok" } else { "bad" },
         summary: if lib32 { "Ready (older and Windows games need this)".into() } else { "32-bit Vulkan is missing, so many Windows games won't start".into() } });
     let has = |p: &str| Path::new(p).exists();
-    out.push(Check { title: "GameMode", state: if has("/usr/bin/gamemoderun") { "ok" } else { "warn" },
-        summary: if has("/usr/bin/gamemoderun") { "Installed: add it to a game's launch options below".into() } else { "Not installed".into() } });
+    let gamemode = has("/usr/bin/gamemoderun") || has("/usr/games/gamemoderun");   // Debian keeps game programs in /usr/games
+    out.push(Check { title: "GameMode", state: if gamemode { "ok" } else { "warn" },
+        summary: if gamemode { "Installed: add it to a game's launch options below".into() } else { "Not installed".into() } });
     out.push(Check { title: "FPS overlay", state: if has("/usr/bin/mangohud") { "ok" } else { "" },
         summary: if has("/usr/bin/mangohud") { "MangoHud is installed".into() } else { "MangoHud isn't installed. Storii has it.".into() } });
     out
@@ -188,7 +189,7 @@ fn tweak_options() -> Vec<(&'static str, &'static str, &'static str, &'static st
     let nvidia = pci_vendors().iter().any(|v| v == "0x10de");
     let has = |p: &str| Path::new(p).exists();
     let mut v = Vec::new();
-    if has("/usr/bin/gamemoderun") {
+    if has("/usr/bin/gamemoderun") || has("/usr/games/gamemoderun") {
         v.push(("gamemode", "GameMode", "Puts the CPU in its fastest mode while the game runs", "gamemoderun", true));
     }
     if nvidia {
@@ -511,7 +512,9 @@ fn tweaks() -> Value {
     out.push(json!({ "id": "mapcount", "title": "Memory map limit", "ok": mapc >= 1_048_576,
         "summary": if mapc >= 1_048_576 { "High enough for big games".to_string() } else { format!("{mapc}: some games (CS2, Hogwarts Legacy) crash below 1048576") },
         "fix": (mapc < 1_048_576).then_some("Raise it") }));
-    if let Ok(p) = run(&["powerprofilesctl", "get"]) {
+    // only offered on a PC that really has a Performance profile (a VM or many laptops have just power-saver and balanced)
+    let has_perf = run(&["powerprofilesctl", "list"]).is_ok_and(|l| l.lines().any(|x| x.trim().trim_start_matches('*').trim() == "performance:"));
+    if let (true, Ok(p)) = (has_perf, run(&["powerprofilesctl", "get"])) {
         let p = p.trim().to_string();
         out.push(json!({ "id": "power", "title": "Power mode", "ok": p == "performance",
             "summary": if p == "performance" { "Performance".to_string() } else { format!("{}: Performance gives games the full CPU (uses more battery)", p.replace('-', " ")) },

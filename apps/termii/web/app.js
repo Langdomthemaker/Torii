@@ -120,6 +120,7 @@ async function lesson(v, id) {
   wrap.append(steps, right);
   v.append(top, wrap);
   const log = term.querySelector('.log'), input = term.querySelector('input'), ps = term.querySelector('.ps');
+  term.addEventListener('mousedown', e => { if (e.target !== input && !window.getSelection().toString()) { e.preventDefault(); input.focus(); } });   // click anywhere in the box to type
   const prompt = cwd => { ps.textContent = `practice${cwd ? '/' + cwd : ''} $`; };
   const paintTree = (files, cwd) => {
     const f = tree.querySelector('.files');

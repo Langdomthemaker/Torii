@@ -77,7 +77,7 @@ Version: $VER
 Architecture: $ARCH
 Maintainer: Torii <Langdomthemaker@users.noreply.github.com>
 Installed-Size: $(du -sk --exclude=DEBIAN "$PKG" | cut -f1)
-Depends: libwebkit2gtk-4.1-0, libmpv2, liblz4-1, libxxhash0, libcairo2, libpango-1.0-0, libpangocairo-1.0-0, libgdk-pixbuf-2.0-0, libwayland-client0, libwayland-cursor0, libxkbcommon0, xdg-utils, iproute2
+Depends: libwebkit2gtk-4.1-0, libmpv2, liblz4-1, libxxhash0, libcairo2, libpango-1.0-0, libpangocairo-1.0-0, libgdk-pixbuf-2.0-0, libwayland-client0, libwayland-cursor0, libxkbcommon0, xdg-utils, iproute2, systemd-timesyncd
 Section: misc
 Priority: optional
 Homepage: https://github.com/Langdomthemaker/Torii

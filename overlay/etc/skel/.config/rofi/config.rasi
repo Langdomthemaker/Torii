@@ -64,6 +64,7 @@ search-icon {
 }
 
 entry {
+    text-color:        @fg;
     placeholder:       "Search apps";
     placeholder-color: @dim-fg;
     cursor-color:      @accent;
