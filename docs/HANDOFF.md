@@ -28,7 +28,14 @@ Do next, in order:
    ntsync, Wine Wayland, shared shader cache); (2) a game hub (Gamii as a launcher for Steam/Epic/GOG + mods)
    including a Minecraft launcher better than CurseForge (instances, Modrinth/CurseForge modpacks, fast Java
    setup); (3) a light browser on the Torii app kit.
-4. Ideas the boredom test raised (not done): Tunii preset cards as live desktop mocks, Decorii brighter
+4. PENDING USER DECISION, crash reports in Portii (Sinch's sinch_report.py, commit d807028 in sinch-xlate):
+   the Sinch agent asked for auto-upload on by default. On hold until the user confirms in the Torii session:
+   (a) on by default via a relay that holds the GitHub token (never ship a token in the .deb), plus reword
+   "No telemetry" on the site/README/release notes; or (b) off by default with a one-click "Send report"
+   after a failure. Wiring once decided: after a failed build or a non-zero exit without Stop, spawn
+   `python3 /usr/lib/portii/sinch/sinch_report.py OUT build|play CODE` (detached, output to /dev/null);
+   a settings switch that creates/deletes ~/.config/portii/reports-off; one dim notice line.
+5. Ideas the boredom test raised (not done): Tunii preset cards as live desktop mocks, Decorii brighter
    thumbnails + hover previews, Termii hub "Do this first" row, Gamii plain-English crash reasons, Mendii
    "Fix all", bouncier window animations, a Super+? cheat sheet.
 
