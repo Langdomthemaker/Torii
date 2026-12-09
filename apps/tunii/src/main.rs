@@ -552,6 +552,13 @@ fn main() {
     if args.get(1).map(String::as_str) == Some("--launch") {
         return launch(args.get(2).map(String::as_str).unwrap_or_default());
     }
+    if args.get(1).map(String::as_str) == Some("--keys") {   // Super+? cheat sheet: plain lines for rofi
+        for b in shortcuts().as_array().into_iter().flatten() {
+            let keys: Vec<&str> = b["keys"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+            println!("{:<26}{}", keys.join(" + "), b["what"].as_str().unwrap_or_default());
+        }
+        return;
+    }
     torii_web::app("org.torii.Tunii", tauri::generate_context!(), dispatch);
 }
 

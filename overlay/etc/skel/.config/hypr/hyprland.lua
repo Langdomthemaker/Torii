@@ -282,6 +282,7 @@ hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }), { descrip
 hl.bind(mainMod .. " + Super_L", hl.dsp.exec_cmd(menu), { release = true , description = "Open the app launcher" })
 hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("pidof hyprlock || hyprlock"), { locked = true , description = "Lock the screen" })   -- lock; works while locked so a crashed lock screen can be brought back
 hl.bind(mainMod .. " + P", hl.dsp.window.pseudo(), { description = "Keep the window its own size" })
+hl.bind(mainMod .. " + SHIFT + slash", hl.dsp.exec_cmd("pkill -x rofi || tunii --keys | rofi -dmenu -i -p Shortcuts -no-custom"), { description = "Show all shortcuts" })
 hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"), { description = "Split the other way" })    -- dwindle only
 
 -- Move focus with mainMod + arrow keys
