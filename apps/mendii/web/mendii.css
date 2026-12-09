@@ -9,8 +9,6 @@
 .check .acts { display: flex; gap: 8px; margin-top: auto; }
 .ask { display: flex; gap: 10px; margin-bottom: 18px; }
 .ask input { flex: 1; height: 44px; font-size: 15px; padding: 0 16px; border-radius: 12px; }
-.tip { display: flex; gap: 10px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 10%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); margin-bottom: 8px; }
-.tip svg { width: 18px; height: 18px; flex: none; color: var(--accent); margin-top: 1px; }
 .err .who { font-weight: 600; }
 .err .msg { color: var(--dim); font-size: 12.5px; word-break: break-word; user-select: text; }
 .summary { display: flex; align-items: center; gap: 14px; padding: 16px 18px; margin-bottom: 16px; }

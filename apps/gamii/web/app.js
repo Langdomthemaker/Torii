@@ -134,4 +134,81 @@ async function setup(v) {
   v.append(box);
 }
 
-nav({ games, tweak: v => tweak(v), tasks, tweaks, setup });
+// ---------- FPS overlay (MangoHud) ----------
+async function overlay(v) {
+  v.append(h('<div class="head"><div><h1>FPS overlay</h1><p>What the in-game overlay shows. Turn it on per game under Tweak a game; press the toggle key in a game to hide it.</p></div></div>'));
+  let st = await call('hud');
+  if (!st.installed) v.append(h('<div class="tip">' + icon('info') + '<div>MangoHud isn\'t installed yet. Get it from Storii (search "MangoHud"); these settings are kept for when it is.</div></div>'));
+  const set = async patch => { try { st = await call('setHud', patch); paintPreview(); } catch (e) { toast('Not saved', String(e), true); } };
+  const row = (label, hint, ctl) => { const r = h(`<div class="opt"><div class="l" style="flex:1"><b>${esc(label)}</b>${hint ? `<small style="display:block;color:var(--dim)">${esc(hint)}</small>` : ''}</div></div>`); r.append(ctl); return r; };
+  const sw = key => { const b = h(`<button class="switch ${st.settings[key] ? 'on' : ''}" role="switch"></button>`); b.onclick = () => set({ [key]: b.classList.toggle('on') }); return b; };
+  const seg = (key, opts) => { const g = h('<div class="seg"></div>'); opts.forEach(([k, l]) => { const b = h(`<button class="${String(st.settings[key]) === String(k) ? 'on' : ''}">${esc(l)}</button>`); b.onclick = () => { g.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); set({ [key]: k }); }; g.append(b); }); return g; };
+  const wrap = h('<div class="hud-wrap"></div>');
+  const left = h('<div></div>'), prev = h('<div class="hud-prev box"><div class="hud"></div><small>Preview</small></div>');
+  wrap.append(left, prev);
+  v.append(wrap);
+  const show = h('<div class="box"><h3>Show</h3></div>');
+  [['fps', 'Frames per second', ''], ['frametime', 'Frame time graph', 'Spikes here are the stutters you feel'], ['cpu_stats', 'CPU load', ''], ['cpu_temp', 'CPU temperature', ''],
+   ['gpu_stats', 'Graphics card load', ''], ['gpu_temp', 'Graphics card temperature', ''], ['ram', 'Memory used', ''], ['vram', 'Video memory used', 'Running out causes stutter']].forEach(([k, l, hint]) => show.append(row(l, hint, sw(k))));
+  const look = h('<div class="box" style="margin-top:14px"><h3>Look</h3></div>');
+  look.append(row('Corner', '', seg('position', [['top-left', 'Top left'], ['top-right', 'Top right'], ['bottom-left', 'Bottom left'], ['bottom-right', 'Bottom right']])));
+  look.append(row('Layout', 'One line across the top takes less room', seg('horizontal', [[false, 'List'], [true, 'One line']])));
+  look.append(row('Text size', '', seg('font_size', [[16, 'Small'], [20, 'Medium'], [26, 'Large']])));
+  look.append(row('Background', '', seg('background_alpha', [['0', 'None'], ['0.4', 'Light'], ['0.8', 'Dark']])));
+  const play = h('<div class="box" style="margin-top:14px"><h3>Playing</h3></div>');
+  play.append(row('FPS limit', 'A steady cap feels smoother than jumping numbers, and keeps the card cooler', seg('fps_limit', [[0, 'Off'], [30, '30'], [60, '60'], [120, '120'], [144, '144'], [165, '165']])));
+  play.append(row('Hide/show key', 'Press it in a game', seg('toggle_hud', [['Shift_R+F12', 'Right Shift + F12'], ['F12', 'F12'], ['Shift_L+F1', 'Left Shift + F1']])));
+  left.append(show, look, play);
+  function paintPreview() {
+    const s = st.settings, lines = [];
+    if (s.fps) lines.push('<b>144</b> FPS');
+    if (s.frametime) lines.push('<i class="ft"></i>');
+    if (s.cpu_stats) lines.push(`CPU 23%${s.cpu_temp ? ' · 61°' : ''}`);
+    if (s.gpu_stats) lines.push(`GPU 71%${s.gpu_temp ? ' · 66°' : ''}`);
+    if (s.ram) lines.push('RAM 9.8 GB');
+    if (s.vram) lines.push('VRAM 5.1 GB');
+    const hud = prev.querySelector('.hud');
+    hud.className = `hud ${s.position} ${s.horizontal ? 'row' : ''}`;
+    hud.style.fontSize = `${s.font_size * 0.6}px`;
+    hud.style.background = `rgba(0,0,0,${s.background_alpha})`;
+    hud.innerHTML = lines.map(l => `<span>${l}</span>`).join('') || '<span>Nothing picked</span>';
+  }
+  paintPreview();
+}
+
+// ---------- Proton versions ----------
+async function proton(v) {
+  v.append(h('<div class="head"><div><h1>Proton versions</h1><p>Proton runs Windows games. Steam brings its own; GE-Proton is a community build that fixes extra games and adds FSR. Restart Steam after adding one, then pick it in a game\'s Properties > Compatibility.</p></div></div>'));
+  const top = h('<div class="box" style="display:flex;align-items:center;gap:14px;margin-bottom:14px"><div style="flex:1"><b>GE-Proton</b><small style="display:block;color:var(--dim)" id="ge-note">Checking for the newest version</small></div></div>');
+  const add = h(`<button class="btn primary">${icon('down')}Add the newest</button>`);
+  top.append(add);
+  const box = h('<div class="box"><div class="spinner"></div></div>');
+  v.append(top, box);
+  const paint = list => {
+    box.innerHTML = '';
+    if (!list.length) { box.append(h('<div class="empty"><h3>No Proton yet</h3><p>Steam downloads one the first time you start a Windows game.</p></div>')); return; }
+    for (const p of list) {
+      const r = h(`<div class="row"><span class="dot ${p.custom ? 'ok' : ''}"></span><div class="l"><b>${esc(p.name)}</b><small>${p.custom ? `Added by you · ${p.games ? `${p.games} game${p.games === 1 ? '' : 's'} use it` : 'no game uses it'}` : 'From Steam'}</small></div></div>`);
+      if (p.custom) {
+        const rm = h('<button class="btn small">Remove</button>');
+        rm.onclick = async () => {
+          if (rm.dataset.sure !== '1') { rm.dataset.sure = '1'; rm.textContent = p.games ? 'Games use it. Sure?' : 'Sure?'; rm.classList.add('danger'); return; }
+          try { paint(await call('protonRemove', p.name)); toast(`Removed ${p.name}`); } catch (e) { toast('Not removed', String(e), true); }
+        };
+        r.append(rm);
+      }
+      box.append(r);
+    }
+  };
+  call('geLatest').then(t => { document.getElementById('ge-note').textContent = `Newest: ${t}. Downloaded from GitHub and checked against its checksum.`; })
+    .catch(() => { document.getElementById('ge-note').textContent = 'Couldn\'t reach GitHub right now.'; });
+  add.onclick = async () => {
+    add.disabled = true; add.innerHTML = '<span class="spinner" style="width:16px;height:16px"></span>Downloading (about 500 MB)';
+    try { const r = await call('geInstall'); paint(r.list); toast(`${r.installed} is ready`, 'Restart Steam to see it'); }
+    catch (e) { toast('GE-Proton wasn\'t added', String(e), true); }
+    add.disabled = false; add.innerHTML = `${icon('down')}Add the newest`;
+  };
+  paint(await call('protons'));
+}
+
+nav({ games, tweak: v => tweak(v), tasks, tweaks, overlay, proton, setup });

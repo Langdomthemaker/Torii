@@ -200,6 +200,12 @@ fn tweak_options() -> Vec<(&'static str, &'static str, &'static str, &'static st
     if has("/usr/bin/mangohud") {
         v.push(("fps", "FPS overlay", "Shows FPS, CPU and GPU load in the corner (MangoHud)", "mangohud", false));
     }
+    if nvidia {
+        v.push(("shadercache", "Keep the whole shader cache", "NVIDIA deletes shaders past 1 GB; keeping them stops stutter after a game updates", "__GL_SHADER_DISK_CACHE_SKIP_CLEANUP=1", true));
+    }
+    v.push(("wayland", "Native Wayland window", "Crisper and lower latency on Torii's desktop (Proton 10 or newer; a few games refuse it)", "PROTON_ENABLE_WAYLAND=1", false));
+    v.push(("fsr", "FSR upscaling for any game", "Pick a lower resolution in the game and it's sharpened up to full screen (needs GE-Proton, see the Proton page)", "WINE_FULLSCREEN_FSR=1", false));
+    v.push(("lowlatency", "Lower input lag", "Fewer frames queued ahead (DXVK): snappier aim, a few FPS lower", "DXVK_FRAME_LATENCY=1", false));
     v.push(("log", "Log problems", "Writes ~/steam-APPID.log when a game won't start; Gamii reads it for you", "PROTON_LOG=1", false));
     v
 }
@@ -519,6 +525,21 @@ fn tweaks() -> Value {
             "summary": if paused { "On: it stops while a game is on screen" } else { "Off: the wallpaper keeps using the GPU during games" },
             "fix": (!paused).then_some("Turn on") }));
     }
+    if let Ok(v) = std::fs::read_to_string("/proc/sys/kernel/split_lock_mitigate") {
+        let on = v.trim() != "0";
+        out.push(json!({ "id": "splitlock", "title": "Split-lock slowdown", "ok": !on,
+            "summary": if on { "On: the kernel slows down some games on purpose when they use an old CPU trick (Elden Ring, older Unity games)" } else { "Off: games that use split locks run at full speed" },
+            "fix": on.then_some("Turn it off") }));
+    }
+    let steam_rules = ["/usr/lib/udev/rules.d/60-steam-input.rules", "/lib/udev/rules.d/60-steam-input.rules"].iter().any(|p| Path::new(p).exists());
+    out.push(json!({ "id": "controllers", "title": "Controllers in Steam", "ok": steam_rules,
+        "summary": if steam_rules { "PlayStation, Xbox, Switch and Steam controllers work in Steam Input" } else { "Some controllers (DualSense, Switch Pro) need Steam's device rules to work wired and over Bluetooth" },
+        "fix": (!steam_rules).then_some("Add the rules") }));
+    let hypr = std::fs::read_to_string(torii_web::config_dir().join("hypr/hyprland.lua")).unwrap_or_default();
+    let tearing = hypr.contains("allow_tearing = true");
+    out.push(json!({ "id": "tearing", "title": "Fullscreen games skip the compositor", "ok": tearing,
+        "summary": if tearing { "On: fullscreen games draw straight to the screen, lowest input lag" } else { "Off: every frame waits for the desktop, a little more input lag" },
+        "fix": (!tearing && hypr.contains("allow_tearing = false")).then_some("Turn it on") }));
     out.push(json!({ "id": "ntsync", "title": "NTSYNC", "ok": Path::new("/dev/ntsync").exists(),
         "summary": if Path::new("/dev/ntsync").exists() { "This kernel has it: tweaked games use it" } else { "Needs a newer kernel (6.14+); Torii's backports kernel has it" }, "fix": Value::Null }));
     json!(out)
@@ -528,6 +549,15 @@ fn apply_tweak(id: &str) -> Result<(), String> {
     match id {
         "mapcount" => run(&["pkexec", "sh", "-c", "echo 'vm.max_map_count = 1048576' > /etc/sysctl.d/80-gamii.conf && sysctl -q -p /etc/sysctl.d/80-gamii.conf"]).map(|_| ()),
         "power" => run(&["powerprofilesctl", "set", "performance"]).map(|_| ()),
+        "splitlock" => run(&["pkexec", "sh", "-c", "echo 'kernel.split_lock_mitigate = 0' > /etc/sysctl.d/80-gamii-splitlock.conf && sysctl -q -p /etc/sysctl.d/80-gamii-splitlock.conf"]).map(|_| ()),
+        "controllers" => run(&["pkexec", "apt-get", "install", "-y", "--no-install-recommends", "steam-devices"]).map(|_| ()),
+        "tearing" => {
+            let f = torii_web::config_dir().join("hypr/hyprland.lua");
+            let t = std::fs::read_to_string(&f).map_err(|e| e.to_string())?;
+            std::fs::write(&f, t.replacen("allow_tearing = false", "allow_tearing = true", 1)).map_err(|e| e.to_string())?;
+            let _ = run(&["hyprctl", "reload"]);
+            Ok(())
+        }
         "wallpaper" => {
             let f = torii_web::config_dir().join("decorii/settings");
             let t = std::fs::read_to_string(&f).map_err(|e| e.to_string())?;
@@ -538,6 +568,136 @@ fn apply_tweak(id: &str) -> Result<(), String> {
         }
         _ => Err("Gamii can't change that".into()),
     }
+}
+
+// ---------- FPS overlay: MangoHud's config (~/.config/MangoHud/MangoHud.conf) ----------
+/// The settings the page shows: (key, kind). Flags are written as key=1/0 so MangoHud's own defaults don't creep in.
+const HUD: [(&str, &str); 14] = [("position", "str"), ("fps", "flag"), ("frametime", "flag"), ("cpu_stats", "flag"), ("cpu_temp", "flag"),
+    ("gpu_stats", "flag"), ("gpu_temp", "flag"), ("ram", "flag"), ("vram", "flag"), ("fps_limit", "num"), ("font_size", "num"),
+    ("horizontal", "flag"), ("background_alpha", "str"), ("toggle_hud", "str")];
+
+fn hud_file() -> PathBuf {
+    torii_web::config_dir().join("MangoHud/MangoHud.conf")
+}
+
+fn hud_defaults() -> Value {
+    json!({ "position": "top-left", "fps": true, "frametime": true, "cpu_stats": true, "cpu_temp": false, "gpu_stats": true, "gpu_temp": false,
+            "ram": false, "vram": false, "fps_limit": 0, "font_size": 20, "horizontal": false, "background_alpha": "0.4", "toggle_hud": "Shift_R+F12" })
+}
+
+/// Read the managed keys from a MangoHud config (a bare `key` means on).
+fn hud_parse(text: &str) -> Value {
+    let mut v = hud_defaults();
+    for line in text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
+        let (k, val) = line.split_once('=').map(|(a, b)| (a.trim(), Some(b.trim()))).unwrap_or((line, None));
+        let Some((_, kind)) = HUD.iter().find(|(key, _)| *key == k) else { continue };
+        v[k] = match (*kind, val) {
+            ("flag", None) => json!(true),
+            ("flag", Some(x)) => json!(x != "0"),
+            ("num", Some(x)) => json!(x.split(',').next().unwrap_or("0").parse::<u64>().unwrap_or(0)),
+            (_, Some(x)) => json!(x),
+            _ => continue,
+        };
+    }
+    v
+}
+
+/// Write the managed keys back, keeping every other line someone wrote by hand.
+fn hud_write(text: &str, v: &Value) -> String {
+    let mut out: Vec<String> = text.lines().filter(|l| {
+        let k = l.trim().split('=').next().unwrap_or("").trim();
+        !HUD.iter().any(|(key, _)| *key == k) && !l.starts_with("# Gamii")
+    }).map(String::from).collect();
+    while out.last().is_some_and(|l| l.trim().is_empty()) {
+        out.pop();
+    }
+    out.push("# Gamii: the lines below are set from Gamii > FPS overlay".into());
+    for (k, kind) in HUD {
+        let val = &v[k];
+        let ok = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || "-_.+".contains(c));
+        match kind {
+            "flag" => out.push(format!("{k}={}", if val.as_bool().unwrap_or(false) { 1 } else { 0 })),
+            "num" => out.push(format!("{k}={}", val.as_u64().unwrap_or(0).min(1000))),
+            _ => if let Some(s) = val.as_str().filter(|s| ok(s)) { out.push(format!("{k}={s}")) },
+        }
+    }
+    out.join("\n") + "\n"
+}
+
+// ---------- Proton versions: Steam's own + custom ones (GE-Proton) in compatibilitytools.d ----------
+fn compat_dir(root: &Path) -> PathBuf {
+    root.join("compatibilitytools.d")
+}
+
+fn protons(root: &Path) -> Value {
+    let used = proton_choices(root);
+    let mut out = Vec::new();
+    for e in std::fs::read_dir(root.join("steamapps/common")).into_iter().flatten().flatten() {
+        let n = e.file_name().to_string_lossy().into_owned();
+        if n.starts_with("Proton") {
+            out.push(json!({ "name": n, "custom": false }));
+        }
+    }
+    for e in std::fs::read_dir(compat_dir(root)).into_iter().flatten().flatten() {
+        let n = e.file_name().to_string_lossy().into_owned();
+        if e.path().join("compatibilitytool.vdf").exists() || e.path().join("proton").exists() {
+            let games = used.values().filter(|t| t.eq_ignore_ascii_case(&n)).count();
+            out.push(json!({ "name": n, "custom": true, "games": games }));
+        }
+    }
+    json!(out)
+}
+
+/// The newest GE-Proton from GitHub: (version, tarball url, sha512 url).
+fn ge_latest() -> Result<(String, String, String), String> {
+    let body = run(&["curl", "-sSL", "--max-time", "20", "--proto", "=https", "-H", "Accept: application/vnd.github+json",
+        "https://api.github.com/repos/GloriousEggroll/proton-ge-custom/releases/latest"])?;
+    let v: Value = serde_json::from_str(&body).map_err(|_| "GitHub didn't answer (try again in a minute)")?;
+    let tag = v["tag_name"].as_str().ok_or("No GE-Proton release found")?.to_string();
+    // releases carry x86_64 and aarch64 builds: never the ARM one
+    let asset = |suffix: &str| v["assets"].as_array().into_iter().flatten()
+        .find(|a| a["name"].as_str().is_some_and(|n| n.ends_with(suffix) && !n.contains("aarch64") && !n.contains("arm64")))
+        .and_then(|a| a["browser_download_url"].as_str()).map(String::from);
+    Ok((tag, asset(".tar.gz").ok_or("The release has no download")?, asset(".sha512sum").ok_or("The release has no checksum")?))
+}
+
+/// Download, check its SHA-512 against the release's, unpack into compatibilitytools.d.
+fn ge_install(root: &Path) -> Result<String, String> {
+    let (tag, url, sum) = ge_latest()?;
+    if !tag.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)) {
+        return Err("Odd release name, not installing it".into());
+    }
+    let dir = compat_dir(root);
+    // the tarball unpacks to its own name (GE-Proton11-17-x86_64), not the tag
+    let folder = url.rsplit('/').next().unwrap_or(&tag).trim_end_matches(".tar.gz").to_string();
+    if dir.join(&folder).exists() || dir.join(&tag).exists() {
+        return Ok(folder);
+    }
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let tmp = torii_web::cache_dir("gamii").join(format!("{tag}.tar.gz"));
+    let _ = std::fs::create_dir_all(tmp.parent().unwrap());
+    run(&["curl", "-sSLf", "--proto", "=https", "-o", &tmp.to_string_lossy(), &url]).map_err(|e| format!("Download failed: {e}"))?;
+    let want = run(&["curl", "-sSLf", "--proto", "=https", &sum])?.split_whitespace().next().unwrap_or_default().to_lowercase();
+    let got = run(&["sha512sum", &tmp.to_string_lossy()])?.split_whitespace().next().unwrap_or_default().to_lowercase();
+    if want.len() != 128 || want != got {
+        let _ = std::fs::remove_file(&tmp);
+        return Err("The download didn't match its checksum, so it wasn't installed".into());
+    }
+    let r = run(&["tar", "-xzf", &tmp.to_string_lossy(), "-C", &dir.to_string_lossy(), "--no-same-owner"]);
+    let _ = std::fs::remove_file(&tmp);
+    r?;
+    Ok(folder)
+}
+
+fn proton_remove(root: &Path, name: &str) -> Result<(), String> {
+    if name.is_empty() || name.contains('/') || name.starts_with('.') {
+        return Err("Not a Proton folder".into());
+    }
+    let p = compat_dir(root).join(name);
+    if !p.is_dir() {
+        return Err("Gamii only removes Protons you added (Steam removes its own)".into());
+    }
+    std::fs::remove_dir_all(p).map_err(|e| e.to_string())
 }
 
 // ---------- the page ----------
@@ -585,6 +745,31 @@ fn dispatch(ch: &str, a: &[Value]) -> Result<Value, String> {
         "applySystemTweak" => {
             apply_tweak(arg.as_str().unwrap_or_default())?;
             tweaks()
+        }
+        "hud" => json!({ "settings": hud_parse(&std::fs::read_to_string(hud_file()).unwrap_or_default()), "installed": Path::new("/usr/bin/mangohud").exists() }),
+        "setHud" => {
+            let f = hud_file();
+            let old = std::fs::read_to_string(&f).unwrap_or_default();
+            let mut v = hud_parse(&old);
+            for (k, val) in arg.as_object().into_iter().flatten() {
+                if HUD.iter().any(|(key, _)| key == k) {
+                    v[k] = val.clone();
+                }
+            }
+            let _ = std::fs::create_dir_all(f.parent().unwrap());
+            std::fs::write(&f, hud_write(&old, &v)).map_err(|e| e.to_string())?;
+            json!({ "settings": hud_parse(&std::fs::read_to_string(&f).unwrap_or_default()), "installed": Path::new("/usr/bin/mangohud").exists() })
+        }
+        "protons" => root.map(|r| protons(&r)).unwrap_or(json!([])),
+        "geLatest" => json!(ge_latest()?.0),
+        "geInstall" => {
+            let r = root.ok_or("Steam isn't installed")?;
+            json!({ "installed": ge_install(&r)?, "list": protons(&r) })
+        }
+        "protonRemove" => {
+            let r = root.ok_or("Steam isn't installed")?;
+            proton_remove(&r, arg.as_str().unwrap_or_default())?;
+            protons(&r)
         }
         "steam" => {
             torii_web::spawn(&["steam", &format!("steam://rungameid/{}", arg.as_str().unwrap_or_default())]);
@@ -673,5 +858,29 @@ mod tests {
         let log = "0024:err:module:import_dll Library d3dx9_43.dll not found\n0024:fixme:x\n0030:err:module:import_dll Library d3dx9_43.dll not found\nwine: Unhandled page fault\n";
         assert_eq!(log_errors(log, 8), vec!["err:module:import_dll Library d3dx9_43.dll not found", "wine: Unhandled page fault"]);
         assert_eq!(log_errors(log, 1), vec!["wine: Unhandled page fault"]);
+    }
+
+    #[test]
+    fn mangohud_config_round_trip_keeps_hand_written_lines() {
+        let old = "# mine\nlegacy_layout=0\nfps\ngpu_stats=0\nposition=bottom-right\nfps_limit=144,60\n";
+        let v = hud_parse(old);
+        assert_eq!((v["fps"].as_bool(), v["gpu_stats"].as_bool(), v["position"].as_str(), v["fps_limit"].as_u64()), (Some(true), Some(false), Some("bottom-right"), Some(144)));
+        let mut v2 = v.clone();
+        v2["position"] = json!("top-right; rm -rf /");
+        let out = hud_write(old, &v2);
+        assert!(out.contains("# mine") && out.contains("legacy_layout=0") && out.contains("gpu_stats=0") && out.contains("fps=1"));
+        assert!(!out.contains("rm -rf") && !out.contains("position="), "bad values are dropped, not written");
+        assert_eq!(hud_write(&out, &v), hud_write(&hud_write(&out, &v), &v), "writing twice changes nothing");
+    }
+
+    #[test]
+    fn proton_remove_stays_in_its_folder() {
+        let root = std::env::temp_dir().join(format!("gamii-p-{}", std::process::id()));
+        assert!(proton_remove(&root, "../steamapps").is_err());
+        assert!(proton_remove(&root, "").is_err());
+        assert!(proton_remove(&root, "GE-Proton10-1").is_err(), "missing folder");
+        std::fs::create_dir_all(root.join("compatibilitytools.d/GE-Proton10-1")).unwrap();
+        assert!(proton_remove(&root, "GE-Proton10-1").is_ok());
+        let _ = std::fs::remove_dir_all(root);
     }
 }
