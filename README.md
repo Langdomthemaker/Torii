@@ -17,13 +17,11 @@ Built on Debian 13, tuned for gaming out of the box, simple enough to be your fi
 
 ## Why Torii
 
-| | |
-|---|---|
-| **Ready to play** | Steam and Proton, GameMode, MangoHud, controllers and NVIDIA, AMD or Intel drivers are set up on install. Fullscreen games skip the compositor for the lowest input lag. |
-| **Fast all the way down** | A gaming kernel with full preemption, compressed memory in RAM, the right disk scheduler for each drive, ntsync for Proton, and no background jobs firing mid-game. |
-| **Undo anything** | A snapshot before every install and update. Something broke? Go back in time from Mendii. Your files are never touched. |
-| **Private by default** | No telemetry, firewall on, encrypted DNS, Secure Boot with lockdown, and security updates that install themselves. |
-| **Your first Linux** | Every app explains itself in plain words and shows the command it ran, so you learn as you go. |
+- **Ready to play** Steam and Proton, GameMode, MangoHud, controllers and NVIDIA, AMD or Intel drivers are set up on install. Fullscreen games skip the compositor for the lowest input lag.
+- **Fast all the way down** A gaming kernel with full preemption, compressed memory in RAM, the right disk scheduler for each drive, ntsync for Proton, and no background jobs firing mid-game.
+- **Undo anything** A snapshot before every install and update. Something broke? Go back in time from Mendii. Your files are never touched.
+- **Private by default** No telemetry, firewall on, encrypted DNS, Secure Boot with lockdown, and security updates that install themselves.
+- **Your first Linux** Every app explains itself in plain words and shows the command it ran, so you learn as you go.
 
 ## The apps
 

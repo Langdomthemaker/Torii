@@ -2,37 +2,47 @@
 
 Read this first in a new session, then `docs/ROADMAP.md` and `docs/TESTING.md`.
 
-## Start here (2026-12-09)
-State: v0.1 is ready to release. The last full ISO (02:40, zstd) installed cleanly in a VM speedrun
-(~7 min, all checks pass). Everything after it (security fixes, Portii streaming, ping) needs one more build.
+## Start here (2026-12-09, evening)
+**v0.1 IS RELEASED.** Nothing in the release flow is pending.
+- GitHub release v0.1 (ISO 2,035,634,176 bytes, xz build, sha256 ff979773...51bdc3) with notes:
+  https://github.com/Langdomthemaker/Torii/releases/tag/v0.1. Boot-tested headless: live desktop + installer.
+- SourceForge mirror: project `torii` (user account torridev), files in /home/frs/project/torii/0.1/.
+  Upload: `rsync -e "ssh -i ~/.ssh/torii_sourceforge" FILE torridev@frs.sourceforge.net:/home/frs/project/torii/<ver>/`.
+  Optional for the user: in SourceForge Files, click the ISO's (i) and set it as the default download.
+- Website + apt repo live at https://langdomthemaker.github.io/Torii/ (tools/site, published by
+  tools/publish-repo.sh, which signs the repo and force-pushes gh-pages). Repo has torii-desktop and
+  torii-portii 0.2.0 (with the \r progress fix).
+- GitHub page polished: README is a landing page, MIT LICENSE, description, homepage, topics, wiki/projects
+  off. `branding/social-preview.png` (1280x640) must be uploaded BY THE USER: repo Settings > General >
+  Social preview (no API for it).
+- The last ISO speedrun install (VM) passed everything; pentest, button-mash and boredom reports are all
+  handled (see git log 12-09). Agents' scratch output: ~/.cache/torii-vm/agent-*.
 
 Do next, in order:
-1. Wait for/handle the button-mash test report (it ran on the app UIs); fix what it finds.
-2. Final release build: `SQUASH_COMP=xz nice -n 19 ionice -c3 ./build/podman-build.sh` (xz keeps the
-   ISO ~1.9 GiB, under GitHub's 2 GiB limit). Boot-test it headless (`~/.cache/torii-vm/qmp.py`).
-3. Release: `gh release create v0.1` with the ISO + .sha256 on Langdomthemaker/Torii; then
-   `./build/podman-build.sh repo` and `tools/publish-repo.sh` (publishes the site in tools/site as the
-   gh-pages front page, apt repo files beside it). Site: https://langdomthemaker.github.io/Torii/
-4. SourceForge mirror: account `torridev`. The user still has to (a) add `~/.ssh/torii_sourceforge.pub` under
-   Account > SSH Settings and (b) Add Project. Then upload with
-   `rsync -e "ssh -i ~/.ssh/torii_sourceforge" ISO torridev@frs.sourceforge.net:/home/frs/project/<project>/`
-   and add a "Mirror" link next to the site's download button.
-5. Push (check `git log origin/main..` first; shared checkout).
-6. User wants a VM test install of the final ISO (`~/.cache/torii-vm/you/run.sh fresh`), then the real
-   install on their 2 TB NVMe. Plan backups first: one USB stick, Windows drive nearly full.
+1. The user's own VM test install of the release ISO (`~/.cache/torii-vm/you/run.sh fresh`; it wipes the
+   old test disk), then backup planning (one USB stick, Windows drive nearly full), then the real install
+   on their 2 TB NVMe. Torii becomes their daily OS: keep improving it from there.
+2. Open decision: per-app accent colours (boredom test's top ask) vs the rule "one accent from the
+   wallpaper". Ask the user.
+3. Projects after release, in the user's order: (1) gaming performance beyond Windows (Proton tuning,
+   ntsync, Wine Wayland, shared shader cache); (2) a game hub (Gamii as a launcher for Steam/Epic/GOG + mods)
+   including a Minecraft launcher better than CurseForge (instances, Modrinth/CurseForge modpacks, fast Java
+   setup); (3) a light browser on the Torii app kit.
+4. Ideas the boredom test raised (not done): Tunii preset cards as live desktop mocks, Decorii brighter
+   thumbnails + hover previews, Termii hub "Do this first" row, Gamii plain-English crash reasons, Mendii
+   "Fix all", bouncier window animations, a Super+? cheat sheet.
 
-Open decisions for the user: per-app accent colours (boredom test's top ask) vs the rule "one accent from
-the wallpaper". The user OK'd adding small, secure packages when needed.
+Rules (user): ask before big package additions, but small secure packages are OK'd. Never screenshot the
+live desktop. Tests/renders headless, muted, nice'd. VM files in ~/.cache/torii-vm. Commit as
+Langdomthemaker + Co-Authored-By line; check `git log origin/main..` before pushing (shared checkout:
+another session owns windows/). The user's email is private.
 
-New since 12-08:
-- Performance: `preempt=full zswap.enabled=0` on the kernel line, NVIDIA PAT + suspend fix also for the
-  preinstalled driver. SysRq limited to sync/remount/reboot (176).
-- Pentest fixes: boot lock fails closed (`/usr/share/torii/hyprlock-safe.conf`, else log out), Decorii
-  deletes only library items, Storii refuses removals that take Torii parts, Termii practice always in
-  bubblewrap and no long options, `cupsenable --`, Ctrl+C during autologin logs out.
-- Portii "Play on Switch" (`apps/portii/src/stream.rs`, `docs/PORTII-SWITCH.md`): Sunshine (Flathub) +
-  Moonlight-Switch; `portii --play ID [--handheld]`. Untested with a real Switch.
-- `iputils-ping` added (Termii teaches ping).
+New since 12-08 (all released):
+- Performance: `preempt=full zswap.enabled=0`, NVIDIA PAT + suspend fix for the preinstalled driver,
+  SysRq 176. Pentest fixes (boot lock fails closed, Decorii/Storii/Termii/Mendii hardening).
+  Button-mash fixes (Termii/Decorii survive failed loads, Mendii spinner, Gamii late callback).
+- Portii "Play on Switch" (stream.rs, docs/PORTII-SWITCH.md): Sunshine + Moonlight-Switch. Untested with a
+  real Switch. iputils-ping added. Release builds: SQUASH_COMP=xz.
 
 ## Sinch (now owned by a separate agent: full handoff in docs/SINCH-FOR-PORTII.md)
 - `docs/SINCH-AUDIT.md`: ranked list. Started in ~/Downloads/sinch-xlate (UNCOMMITTED): `sinch.py`
