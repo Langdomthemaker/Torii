@@ -14,7 +14,7 @@ work="$HOME/.cache/torii-look"; shots="$HOME/.cache/torii-vm/preview"; mkdir -p 
 size=$(grep -A1 '"width"' "$ROOT/apps/$app/tauri.conf.json" | tr -dc '0-9\n' | paste -sd ' ')
 set -- $size; W=$1; H=$2; M=36
 case "$arg" in ''|*=*) hash="$arg"; name="$app" ;; *) hash="page=$arg"; name="$app-$arg" ;; esac
-case "$arg" in js=*) name="$app-js" ;; esac
+case "$arg" in js=*) name="$app-js" ;; *slow=*) name="$app-loading" ;; esac
 
 # the app's own page (shared kit from apps/webkit: the per-app copies are build output); CSP dropped (file:// can't meet it), fake Tauri + sample data loaded first
 sed -e '/Content-Security-Policy/d' \

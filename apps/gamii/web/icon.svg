@@ -1,5 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <title>Gamii</title>
-  <rect x="32" y="32" width="448" height="448" rx="112" fill="#2fab4a"/><rect x="32" y="32" width="448" height="448" rx="112" fill="none" stroke="#000" stroke-opacity=".08" stroke-width="6"/>
-  <path d="M178 186 h156 a74 74 0 0 1 72 92 l-16 62 a38 38 0 0 1 -66 14 l-30 -38 h-76 l-30 38 a38 38 0 0 1 -66 -14 l-16 -62 a74 74 0 0 1 72 -92 z" fill="#fff"/><path d="M190 238 v52 M164 264 h52" fill="none" stroke="#2fab4a" stroke-width="20" stroke-linecap="round"/><circle cx="322" cy="246" r="14" fill="#2fab4a"/><circle cx="350" cy="276" r="14" fill="#2fab4a"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><title>Gamii</title>
+<defs><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fe07a"/><stop offset="1" stop-color="#1fa846"/></linearGradient>
+<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+<path d="M150 150h212c60 0 100 40 112 100l22 110c10 52-50 84-86 44l-44-50H146l-44 50c-36 40-96 8-86-44l22-110c12-60 52-100 112-100z" fill="url(#b)"/>
+<path d="M150 166h212c44 0 76 26 90 64-60 30-330 30-392 0 14-38 46-64 90-64z" fill="url(#g)"/>
+<path d="M150 226v84M108 268h84" stroke="#155f2a" stroke-width="30" stroke-linecap="round"/>
+<circle cx="362" cy="238" r="20" fill="#ffd23f"/><circle cx="404" cy="280" r="20" fill="#ff5a5a"/><circle cx="320" cy="280" r="20" fill="#3fa2ff"/><circle cx="362" cy="322" r="20" fill="#fff"/>
 </svg>

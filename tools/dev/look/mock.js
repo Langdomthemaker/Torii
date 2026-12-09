@@ -2,7 +2,9 @@
 (() => {
   const FIX = window.FIX || {};
   const listeners = {};
+  const slow = +new URLSearchParams(location.hash.slice(1)).get('slow') || 0; // #slow=5000: see the loading states
   const invoke = async (_cmd, { ch, args }) => {
+    if (slow && !['accent', 'win', 'open'].includes(ch)) await new Promise(r => setTimeout(r, slow));
     const f = FIX[ch];
     if (f === undefined) { console.warn('look: no fixture for', ch); return null; }
     const v = typeof f === 'function' ? f(...(args || [])) : f;

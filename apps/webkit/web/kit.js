@@ -6,7 +6,14 @@
   const paint = a => {
     if (a && a.bg) { root.style.setProperty('--accent', a.bg); root.style.setProperty('--on-accent', a.fg || '#111'); }
   };
-  const call = (ch, ...args) => T.core.invoke('call', { ch, args });
+  // anything slower than a blink shows the loading bar (body.busy) until every call is back
+  let pending = 0, busyT;
+  const busy = d => { pending += d; clearTimeout(busyT); if (pending > 0) busyT = setTimeout(() => document.body.classList.add('busy'), 150); else document.body.classList.remove('busy'); };
+  const call = (ch, ...args) => {
+    if (ch === 'win' || ch === 'open' || ch === 'accent') return T.core.invoke('call', { ch, args });
+    busy(1);
+    return T.core.invoke('call', { ch, args }).finally(() => busy(-1));
+  };
   const on = (ch, fn) => T.event.listen(ch, e => fn(e.payload));
 
   const h = html => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
