@@ -8,7 +8,9 @@ Read this first in a new session, then `docs/ROADMAP.md` and `docs/TESTING.md`.
 - Button-mash report: ~/.cache/torii-vm/agent-mash2/REPORT.md (all real items fixed).
 - ISO rebuilt 09:23 (SQUASH_LEVEL=3, 2.4 GiB, has LibreWolf, no Firefox). A release build needs SQUASH_COMP=xz and may now exceed GitHub's 2 GiB limit (LibreWolf is ~150 MB): check before releasing, SourceForge has no limit.
 - OPEN: hover in the user's VM did nothing (cursor changed, no :hover paint) before the virgl change; Chromium shows hover rules fire, so it is WebKit-in-VM rendering. Ask the user if it persists, debug live. Not verified in real WebKit: colours, fades, compact sidebar, night light on real hardware.
-- Next: the user's VM install test of the new ISO (`~/.cache/torii-vm/you/run.sh fresh`, ask first: wipes the test disk).
+- RELEASED v0.1.1 (GitHub + SourceForge /0.1.1/, same file name torii-0.1-amd64.iso, 2,069,778,432 bytes xz, sha256 257da93c...fae1a; v0.1 kept). Repo torii-desktop 0.1.202612091538. ISO tester report: ~/.cache/torii-vm/agent-iso/REPORT.md (all fixed except: Super+V floats at the tiled size; night light needs real hardware).
+- Hover: the 'you' VM used usb-tablet (absolute pointer): Hyprland 0.55 sends no motion to apps with it. run.sh now uses usb-mouse + usb-kbd (Ctrl+Alt+G to grab). Not a WebKit bug.
+- Next: the user's own VM install of v0.1.1 (`~/.cache/torii-vm/you/run.sh fresh`, ask first: wipes the test disk), then real install. Open: Super+V float size, hyprsunset on real hardware.
 
 ## Start here (2026-12-09, evening)
 **v0.1 IS RELEASED.** Nothing in the release flow is pending.
