@@ -50,6 +50,10 @@ impl App {
 /// `appstreamcli ... --details` output: records split by `---`, `Key: value` lines, indented continuations.
 /// Only real apps (desktop-application) are kept; fonts, addons and drivers are not what people browse for.
 fn parse_records(text: &str) -> Vec<App> {
+    parse_with(text, false)
+}
+
+fn parse_with(text: &str, prefer_flathub: bool) -> Vec<App> {
     let mut out = Vec::new();
     for rec in text.split("\n---") {
         let (mut app, mut is_app, mut key) = (App::default(), false, String::new());
@@ -106,8 +110,8 @@ fn parse_records(text: &str) -> Vec<App> {
             out.push(app);
         }
     }
-    // the same app from both sources: keep one card (Debian's, it's first in the sort below)
-    out.sort_by_key(|a| a.package.is_none());
+    // the same app from both sources: keep one card (Debian's unless Settings prefer Flathub)
+    out.sort_by_key(|a| a.package.is_none() != prefer_flathub);
     let mut seen = std::collections::HashSet::new();
     out.retain(|a| seen.insert(a.name.to_lowercase()));
     out
@@ -122,14 +126,253 @@ fn appstream(args: &[&str]) -> String {
         .unwrap_or_default()
 }
 
+// ---------- settings (~/.config/storii/settings.json) ----------
+#[derive(Clone, Debug, PartialEq)]
+struct Prefs {
+    flathub: bool,
+    prefer_flathub: bool,
+    hide_proprietary: bool,
+    remove_data: bool,
+    flatpak_with_updates: bool,
+    updates_first: bool,
+}
+
+impl Prefs {
+    fn file() -> PathBuf {
+        torii_web::config_dir().join("storii/settings.json")
+    }
+    fn from(v: &Value) -> Self {
+        let b = |k: &str, d: bool| v[k].as_bool().unwrap_or(d);
+        Prefs { flathub: b("flathub", true), prefer_flathub: b("preferFlathub", false), hide_proprietary: b("hideProprietary", false),
+                remove_data: b("removeData", true), flatpak_with_updates: b("flatpakWithUpdates", true), updates_first: b("updatesFirst", false) }
+    }
+    fn load() -> Self {
+        Self::from(&std::fs::read_to_string(Self::file()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null))
+    }
+    fn to_json(&self) -> Value {
+        json!({ "flathub": self.flathub, "preferFlathub": self.prefer_flathub, "hideProprietary": self.hide_proprietary,
+                "removeData": self.remove_data, "flatpakWithUpdates": self.flatpak_with_updates, "updatesFirst": self.updates_first })
+    }
+    /// Apps these settings let through (Flathub off, proprietary hidden).
+    fn allows(&self, a: &App) -> bool {
+        (self.flathub || a.package.is_some()) && !(self.hide_proprietary && a.license.contains("proprietary"))
+    }
+}
+
 fn search(term: &str) -> Vec<App> {
-    let mut v = parse_records(&appstream(&["search", "--details", term]));
+    let p = Prefs::load();
+    let mut v: Vec<App> = parse_with(&appstream(&["search", "--details", term]), p.prefer_flathub).into_iter().filter(|a| p.allows(a)).collect();
     v.truncate(60);
     v
 }
 
 fn get(id: &str) -> Option<App> {
-    parse_records(&appstream(&["get", "--details", id])).into_iter().next()
+    let p = Prefs::load();
+    parse_with(&appstream(&["get", "--details", id]), p.prefer_flathub).into_iter().find(|a| p.allows(a))
+}
+
+/// Browse by kind: each category is a few searches merged (appstreamcli has no category listing).
+const CATEGORIES: [(&str, &str, &str, &[&str]); 8] = [
+    ("games", "Games", "Launchers, emulators and games", &["game", "emulator", "launcher"]),
+    ("music", "Music & video", "Players, editors and streaming", &["music", "video player", "audio"]),
+    ("create", "Create", "Draw, paint, model and edit", &["photo", "drawing", "3d", "video editor"]),
+    ("chat", "Chat", "Friends, voice and messages", &["chat", "messenger", "voice"]),
+    ("work", "Work", "Documents, notes and email", &["office", "notes", "email"]),
+    ("internet", "Internet", "Browsers, downloads and sharing", &["browser", "download", "torrent"]),
+    ("code", "Code", "Editors and developer tools", &["code editor", "ide", "git"]),
+    ("tools", "Tools", "Little helpers for your computer", &["utility", "system monitor", "backup"]),
+];
+
+fn category(id: &str) -> Value {
+    let Some((_, title, sub, words)) = CATEGORIES.iter().find(|c| c.0 == id) else { return json!({ "title": "", "apps": [] }) };
+    let mut seen = std::collections::HashSet::new();
+    let apps: Vec<Value> = std::thread::scope(|sc| {
+        let hs: Vec<_> = words.iter().map(|w| sc.spawn(move || search(w))).collect();
+        hs.into_iter().flat_map(|h| h.join().unwrap_or_default()).filter(|a| seen.insert(a.name.to_lowercase())).take(60).map(|a| a.to_json()).collect()
+    });
+    json!({ "title": title, "sub": sub, "apps": apps })
+}
+
+// ---------- removing completely: the package, what only it needed, and its folders in your home ----------
+/// Your own settings, never offered for removal even when a name matches.
+const KEEP: [&str; 34] = ["torii", "hypr", "quickshell", "rofi", "foot", "fontconfig", "gtk-2.0", "gtk-3.0", "gtk-4.0", "dconf", "systemd", "pulse",
+    "pipewire", "wireplumber", "autostart", "applications", "icons", "themes", "fonts", "trash", "keyrings", "flatpak", "mime", "nautilus", "dolphin",
+    "kde", "ssh", "gnupg", "local", "config", "cache", "share", "bin", "decorii"];
+
+fn home() -> PathBuf {
+    torii_web::home()
+}
+
+/// Names an app's folders usually go by: its package, its launcher file, its program and its name.
+fn folder_names(pkg: &str, desktop: &str, exec: &str, name: &str) -> Vec<String> {
+    let mut v: Vec<String> = Vec::new();
+    let last = desktop.rsplit('.').next().unwrap_or(desktop);
+    for n in [pkg, desktop, last, exec, name, &name.replace(' ', ""), &name.replace(' ', "-")] {
+        let n = n.trim().to_lowercase();
+        if n.len() >= 3 && !KEEP.contains(&n.as_str()) && !n.contains('/') && !v.contains(&n) {
+            v.push(n);
+        }
+    }
+    v
+}
+
+/// Folders in your home that belong to an app (exact name match, case ignored), with their size.
+fn app_folders(names: &[String]) -> Vec<Value> {
+    let h = home();
+    let mut out = Vec::new();
+    let roots = [h.join(".config"), h.join(".local/share"), h.join(".local/state"), h.join(".cache"), h.clone()];
+    for root in &roots {
+        for e in std::fs::read_dir(root).into_iter().flatten().flatten() {
+            let fname = e.file_name().to_string_lossy().into_owned();
+            let bare = if *root == h { match fname.strip_prefix('.') { Some(b) => b.to_string(), None => continue } } else { fname.clone() };
+            if !names.contains(&bare.to_lowercase()) {
+                continue;
+            }
+            let p = e.path();
+            out.push(json!({ "path": p, "show": p.to_string_lossy().replacen(&*h.to_string_lossy(), "~", 1), "size": du(&p) }));
+        }
+    }
+    out
+}
+
+fn du(p: &Path) -> u64 {
+    // a huge folder (a game library) must not hang the dialog: give up after 4 s and say "big"
+    let o = Command::new("timeout").args(["4", "du", "-sb"]).arg(p).stderr(Stdio::null()).output();
+    o.ok().and_then(|o| String::from_utf8_lossy(&o.stdout).split_whitespace().next()?.parse().ok()).unwrap_or(u64::MAX)
+}
+
+/// Packages that a purge would take with it (apt's simulation, no root needed).
+fn purge_list(pkg: &str) -> Vec<String> {
+    let (_, out) = torii_web::sh(&["apt-get", "-s", "purge", "--autoremove", pkg]);
+    out.lines().filter_map(|l| l.strip_prefix("Purg ")).filter_map(|l| l.split_whitespace().next()).map(String::from).collect()
+}
+
+/// Torii itself must survive any removal.
+fn protected(pkg: &str) -> bool {
+    ["torii-desktop", "hyprland", "systemd", "apt", "dpkg", "linux-image-amd64", "pipewire", "network-manager", "sudo", "polkitd", "flatpak", "snapper", "shim-signed", "systemd-boot"].contains(&pkg)
+        || pkg.starts_with("linux-image-")
+}
+
+fn safe_name(n: &str) -> bool {
+    !n.is_empty() && !n.starts_with('-') && n.chars().all(|c| c.is_ascii_alphanumeric() || "._+-".contains(c))
+}
+
+fn desktop_exec(file: &str) -> String {
+    let t = std::fs::read_to_string(file).unwrap_or_default();
+    t.lines().find_map(|l| l.strip_prefix("Exec=")).and_then(|e| e.split_whitespace().find(|w| !w.contains('='))).map(|e| e.rsplit('/').next().unwrap_or(e).to_string()).unwrap_or_default()
+}
+
+/// What "Remove completely" would do, shown before anything happens.
+fn remove_plan(entry: &Value) -> Result<Value, String> {
+    if let Some(id) = entry["flatpak"].as_str().filter(|i| safe_name(i)) {
+        let data = home().join(".var/app").join(id);
+        let folders = if data.exists() { vec![json!({ "path": data, "show": format!("~/.var/app/{id}"), "size": du(&data) })] } else { vec![] };
+        return Ok(json!({ "kind": "flatpak", "packages": [id], "folders": folders, "blocked": Value::Null }));
+    }
+    let file = entry["file"].as_str().unwrap_or_default();
+    let pkg = owner(file).ok_or("Couldn't tell which package that is")?;
+    let packages = purge_list(&pkg);
+    let blocked = packages.iter().find(|p| protected(p)).map(|p| format!("Removing it would also take {p}, which Torii needs"));
+    let names = folder_names(&pkg, entry["desktop"].as_str().unwrap_or_default(), &desktop_exec(file), entry["name"].as_str().unwrap_or_default());
+    Ok(json!({ "kind": "debian", "package": pkg, "packages": packages, "folders": app_folders(&names), "blocked": blocked }))
+}
+
+/// Remove an app and the folders the page ticked (only ones the plan itself listed: paths from the page aren't trusted).
+fn remove_completely(entry: &Value, ticked: &[String]) -> Result<Value, String> {
+    let plan = remove_plan(entry)?;
+    if let Some(b) = plan["blocked"].as_str() {
+        return Err(b.to_string());
+    }
+    let ok = if plan["kind"] == "flatpak" {
+        let id = entry["flatpak"].as_str().unwrap_or_default();
+        let del = ticked.iter().any(|t| t.ends_with(&format!("/.var/app/{id}")));
+        let mut cmd = vec!["flatpak", "uninstall", "-y", "--noninteractive"];
+        if del {
+            cmd.push("--delete-data");
+        }
+        cmd.push(id);
+        let ok = torii_web::sh(&cmd).0;
+        // runtimes nothing uses any more go too (no orphans)
+        let _ = torii_web::sh(&["flatpak", "uninstall", "-y", "--noninteractive", "--unused"]);
+        ok
+    } else {
+        let pkg = plan["package"].as_str().unwrap_or_default();
+        safe_name(pkg) && torii_web::sh(&["pkexec", "apt-get", "purge", "-y", "--autoremove", pkg]).0
+    };
+    if !ok {
+        return Err("Remove didn't finish (cancelled?)".into());
+    }
+    let mut gone = 0;
+    use std::os::unix::fs::MetadataExt;
+    let me = home().metadata().map(|m| m.uid()).unwrap_or(u32::MAX);
+    for f in plan["folders"].as_array().into_iter().flatten() {
+        let p = PathBuf::from(f["path"].as_str().unwrap_or_default());
+        if !ticked.iter().any(|t| Path::new(t) == p) || !p.starts_with(home()) || !p.exists() {
+            continue;
+        }
+        let Ok(md) = p.symlink_metadata() else { continue };
+        if md.uid() != me {
+            continue;
+        }
+        // a link is removed, never followed
+        let r = if md.file_type().is_symlink() || md.is_file() { std::fs::remove_file(&p) } else { std::fs::remove_dir_all(&p) };
+        gone += r.is_ok() as u32;
+    }
+    Ok(json!({ "folders": gone, "list": installed_apps() }))
+}
+
+// ---------- Clean up: what's left behind ----------
+fn leftovers() -> Value {
+    let (_, sim) = torii_web::sh(&["apt-get", "-s", "autoremove"]);
+    let autoremove: Vec<String> = sim.lines().filter_map(|l| l.strip_prefix("Remv ")).filter_map(|l| l.split_whitespace().next()).map(String::from).collect();
+    let (_, st) = torii_web::sh(&["dpkg-query", "-W", "-f=${db:Status-Abbrev} ${Package}\n"]);
+    let configs: Vec<String> = st.lines().filter_map(|l| l.strip_prefix("rc ")).map(|p| p.trim().to_string()).filter(|p| safe_name(p)).collect();
+    let apps: std::collections::HashSet<String> = Command::new("flatpak").args(["list", "--app", "--columns=application"]).output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).lines().map(String::from).collect()).unwrap_or_default();
+    let orphans: Vec<Value> = std::fs::read_dir(home().join(".var/app")).into_iter().flatten().flatten()
+        .filter(|e| !apps.contains(&*e.file_name().to_string_lossy()))
+        .map(|e| json!({ "id": e.file_name().to_string_lossy(), "size": du(&e.path()) })).collect();
+    let cache: u64 = std::fs::read_dir("/var/cache/apt/archives").into_iter().flatten().flatten()
+        .filter(|e| e.path().extension().is_some_and(|x| x == "deb")).filter_map(|e| e.metadata().ok()).map(|m| m.len()).sum();
+    json!({ "autoremove": autoremove, "configs": configs, "orphans": orphans, "aptCache": cache })
+}
+
+fn cleanup(what: &str) -> Result<Value, String> {
+    let ok = match what {
+        "autoremove" => torii_web::sh(&["pkexec", "apt-get", "-y", "autoremove", "--purge"]).0,
+        "configs" => {
+            let l = leftovers();
+            let names: Vec<&str> = l["configs"].as_array().into_iter().flatten().filter_map(Value::as_str).filter(|p| !protected(p)).collect();
+            names.is_empty() || {
+                let mut cmd = vec!["pkexec", "apt-get", "-y", "purge"];
+                cmd.extend(names);
+                torii_web::sh(&cmd).0
+            }
+        }
+        "flatpak" => torii_web::sh(&["flatpak", "uninstall", "-y", "--noninteractive", "--unused"]).0,
+        "orphans" => {
+            for o in leftovers()["orphans"].as_array().into_iter().flatten() {
+                let id = o["id"].as_str().unwrap_or_default();
+                if safe_name(id) {
+                    let _ = std::fs::remove_dir_all(home().join(".var/app").join(id));
+                }
+            }
+            true
+        }
+        "cache" => torii_web::sh(&["pkexec", "apt-get", "clean"]).0,
+        _ => return Err("Storii can't clean that".into()),
+    };
+    if !ok {
+        return Err("That didn't finish (cancelled?)".into());
+    }
+    Ok(leftovers())
+}
+
+/// When the catalog was last fetched (unix seconds), for Settings.
+fn catalog_age() -> Value {
+    let t = ["/var/lib/swcatalog/yaml", "/var/lib/flatpak/appstream/flathub/x86_64/active"].iter()
+        .filter_map(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok()).max();
+    json!(t.and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs()))
 }
 
 /// Icons from the Debian or Flathub catalog cache; None = use a stock icon.
@@ -346,10 +589,32 @@ fn dispatch(ch: &str, a: &[Value]) -> Result<Value, String> {
             Value::Null
         }
         "updates" => updates(),
+        "categories" => json!(CATEGORIES.iter().map(|(id, t, sub, _)| json!({ "id": id, "title": t, "sub": sub })).collect::<Vec<_>>()),
+        "category" => category(arg.as_str().unwrap_or_default()),
+        "removePlan" => remove_plan(&arg)?,
+        "removeCompletely" => {
+            let ticked: Vec<String> = a.get(1).and_then(Value::as_array).map(|v| v.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
+            remove_completely(&arg, &ticked)?
+        }
+        "leftovers" => leftovers(),
+        "cleanup" => cleanup(arg.as_str().unwrap_or_default())?,
+        "prefs" => json!({ "prefs": Prefs::load().to_json(), "catalog": catalog_age() }),
+        "setPrefs" => {
+            let mut v = Prefs::load().to_json();
+            for (k, val) in arg.as_object().into_iter().flatten() {
+                if v.get(k).is_some() && val.is_boolean() {
+                    v[k] = val.clone();
+                }
+            }
+            let f = Prefs::file();
+            let _ = std::fs::create_dir_all(f.parent().unwrap());
+            std::fs::write(&f, v.to_string()).map_err(|e| e.to_string())?;
+            json!({ "prefs": Prefs::from(&v).to_json(), "catalog": catalog_age() })
+        }
         "updateAll" => {
             // torii-update: snapshot first, then Debian; Flathub after (polkit asks once for each)
             let deb = run(&["pkexec".into(), "/usr/local/bin/torii-update".into()]);
-            let fl = run(&["flatpak".into(), "update".into(), "-y".into(), "--noninteractive".into()]);
+            let fl = !Prefs::load().flatpak_with_updates || run(&["flatpak".into(), "update".into(), "-y".into(), "--noninteractive".into()]);
             json!({ "debian": deb, "flathub": fl, "left": updates() })
         }
         "refresh" => json!(refresh()),
@@ -403,6 +668,36 @@ Package: vlc
         assert_eq!(v[0].description, "Fast, private browsing.\n\nFeatures:\n• Tabs\n• Sync your bookmarks Made by Mozilla.");
         assert_eq!(v[2].flatpak.as_deref(), Some("com.discordapp.Discord"));
         assert_eq!(v[2].icon.as_deref(), Some("com.discordapp.Discord.png"));
+    }
+
+    #[test]
+    fn prefer_flathub_flips_the_pick() {
+        let vlc = parse_with(SAMPLE, true).into_iter().find(|a| a.name == "VLC").unwrap();
+        assert_eq!(vlc.source(), "Flathub");
+    }
+
+    #[test]
+    fn prefs_defaults_and_filters() {
+        let p = Prefs::from(&Value::Null);
+        assert!(p.flathub && !p.prefer_flathub && p.remove_data && p.flatpak_with_updates);
+        let off = Prefs::from(&json!({ "flathub": false, "hideProprietary": true }));
+        assert!(!off.allows(&App { flatpak: Some("x".into()), ..Default::default() }));
+        assert!(off.allows(&App { package: Some("vlc".into()), ..Default::default() }));
+        assert!(!off.allows(&App { package: Some("x".into()), license: "LicenseRef-proprietary".into(), ..Default::default() }));
+    }
+
+    #[test]
+    fn folder_names_skip_shared_settings() {
+        let n = folder_names("gimp", "org.gimp.GIMP", "gimp-2.10", "GNU Image Manipulation Program");
+        assert!(n.contains(&"gimp".to_string()) && n.contains(&"org.gimp.gimp".to_string()) && n.contains(&"gimp-2.10".to_string()));
+        assert!(folder_names("hypr", "foot", "rofi", "Torii").is_empty(), "never your desktop's own settings");
+        assert!(folder_names("ab", "", "", "").is_empty(), "too short to be sure");
+    }
+
+    #[test]
+    fn torii_is_protected() {
+        assert!(protected("torii-desktop") && protected("linux-image-6.12.48-amd64") && protected("hyprland"));
+        assert!(!protected("gimp"));
     }
 
     #[test]

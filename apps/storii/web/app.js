@@ -1,5 +1,5 @@
 // Storii: the page. Backend channels: home, search, details, install, remove, installed, removeInstalled, launch, updates, updateAll, refresh.
-const { call, h, esc, toast, nav, icon } = torii;
+const { call, h, esc, toast, nav, icon, fmt } = torii;
 document.querySelectorAll('[data-i]').forEach(s => { s.outerHTML = icon(s.dataset.i); });
 const view = () => document.querySelector('.view');
 
@@ -30,7 +30,9 @@ async function discover(v) {
     i = (n + home.featured.length) % home.featured.length;
     const a = home.featured[i];
     const b = h(`<div class="banner" role="button" tabindex="0"><div class="body">${a.icon ? `<img src="${esc(a.icon)}" alt="">` : ''}<div><div class="kicker">${esc(a.kicker)}</div><h2>${esc(a.name)}</h2><p>${esc(a.summary)}</p></div></div></div>`);
-    if (a.screenshot) b.style.backgroundImage = `url("${a.screenshot.replace(/["\\\n]/g, encodeURIComponent)}")`;
+    // a bright store-front color first; the screenshot replaces it only once it has really loaded
+    b.classList.add(`c${i % 4}`);
+    if (a.screenshot) { const im = new Image(); im.onload = () => { b.classList.remove(`c${i % 4}`); b.style.backgroundImage = `url("${im.src}")`; }; im.src = a.screenshot; }
     b.onclick = () => details(a.id);
     b.onkeydown = e => { if (e.key === 'Enter') details(a.id); };
     box.replaceChildren(b);
@@ -116,11 +118,7 @@ async function installed(v) {
       const open = h('<button class="btn small">Open</button>');
       open.onclick = () => call('launch', a).catch(e => toast('Can\'t open it', String(e), true));
       const rm = h('<button class="btn small danger">Remove</button>');
-      rm.onclick = async () => {
-        if (rm.dataset.sure !== '1') { rm.dataset.sure = '1'; rm.textContent = 'Sure?'; setTimeout(() => { rm.dataset.sure = ''; rm.textContent = 'Remove'; }, 3000); return; }
-        rm.disabled = true; rm.textContent = 'Removing';
-        try { paint(await call('removeInstalled', a)); toast(`${a.name} was removed`); } catch (e) { toast(a.name, String(e), true); rm.disabled = false; rm.textContent = 'Remove'; }
-      };
+      rm.onclick = () => removeDialog(a, paint);
       r.append(open, rm);
       box.append(r);
     }
@@ -154,7 +152,120 @@ async function updates(v) {
   paint(await call('updates'));
 }
 
-const go = nav({ discover, search: v => search(v), installed, updates });
+// Remove completely: show exactly what goes (packages + folders in your home), then do it
+async function removeDialog(a, after) {
+  const back = h('<div class="modal-back"><div class="modal box"><div class="empty" style="padding:30px"><div class="spinner"></div></div></div></div>');
+  document.body.append(back);
+  const m = back.querySelector('.modal');
+  const close = () => back.remove();
+  back.onclick = e => { if (e.target === back) close(); };
+  let plan, prefs;
+  try { [plan, { prefs }] = await Promise.all([call('removePlan', a), call('prefs')]); } catch (e) { close(); toast(`Can't remove ${a.name}`, String(e), true); return; }
+  const big = f => f.size > 1e9;
+  const sz = f => f.size === 18446744073709552000 || f.size > 1e15 ? 'big' : fmt.bytes(f.size);
+  m.innerHTML = `<h2 style="font-size:19px;margin-bottom:4px">Remove ${esc(a.name)}?</h2>
+    <p style="color:var(--dim);margin-bottom:12px">${plan.kind === 'flatpak' ? 'The app, plus Flatpak parts nothing else uses any more.' : 'The app and the packages only it needed, so nothing is left behind.'}</p>
+    ${plan.blocked ? `<div class="tip bad">${esc(plan.blocked)}</div>` : ''}
+    <h3 class="mini">${plan.packages.length} package${plan.packages.length === 1 ? '' : 's'}</h3><div class="pkgs mono">${plan.packages.map(esc).join(' ')}</div>
+    ${plan.folders.length ? `<h3 class="mini">Its folders in your home</h3><div class="folders"></div><small style="color:var(--faint)">Big folders start unticked: they may hold things you want, like a game library.</small>` : '<p style="color:var(--faint);margin-top:8px">No folders of its own in your home.</p>'}
+    <div class="acts" style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"></div>`;
+  const fl = m.querySelector('.folders');
+  plan.folders.forEach(f => {
+    const on = prefs.removeData && !big(f);
+    const r = h(`<label class="fold"><input type="checkbox" ${on ? 'checked' : ''}><span class="mono">${esc(f.show)}</span><em>${sz(f)}</em></label>`);
+    r.querySelector('input').dataset.path = f.path;
+    fl.append(r);
+  });
+  const acts = m.querySelector('.acts');
+  const cancel = h('<button class="btn">Keep it</button>'); cancel.onclick = close;
+  const go = h(`<button class="btn danger">${icon('trash')}Remove completely</button>`);
+  go.disabled = !!plan.blocked;
+  go.onclick = async () => {
+    go.disabled = true; go.innerHTML = '<span class="spinner" style="width:16px;height:16px"></span>Removing';
+    const ticked = [...m.querySelectorAll('.folders input:checked')].map(i => i.dataset.path);
+    try { const r = await call('removeCompletely', a, ticked); close(); after(r.list); toast(`${a.name} is gone`, r.folders ? `and ${r.folders} folder${r.folders === 1 ? '' : 's'}` : ''); }
+    catch (e) { toast(`${a.name}`, String(e), true); go.disabled = false; go.innerHTML = `${icon('trash')}Remove completely`; }
+  };
+  acts.append(cancel, go);
+}
+
+async function categories(v) {
+  v.append(h('<div class="head"><div><h1>Categories</h1><p>Browse by what you want to do.</p></div></div>'));
+  const grid = h('<div class="grid cats"></div>');
+  v.append(grid);
+  (await call('categories')).forEach((c, i) => {
+    const b = h(`<button class="cat c${i % 4}"><b>${esc(c.title)}</b><small>${esc(c.sub)}</small></button>`);
+    b.onclick = () => openCategory(c);
+    grid.append(b);
+  });
+}
+
+async function openCategory(c) {
+  const v = view();
+  v.innerHTML = '';
+  history.pushState({ page: 'categories' }, '');
+  const back = h('<button class="btn small back">Back</button>'); back.onclick = () => history.back();
+  v.append(back, h(`<div class="head"><div><h1>${esc(c.title)}</h1><p>${esc(c.sub)}</p></div></div>`));
+  const grid = h('<div class="grid results"><div class="spinner"></div></div>');
+  v.append(grid);
+  const r = await call('category', c.id);
+  grid.innerHTML = '';
+  if (!r.apps.length) { grid.replaceWith(h('<div class="empty"><h3>Nothing here yet</h3><p>Fetch the catalog from Settings.</p></div>')); return; }
+  r.apps.forEach(a => grid.append(tile(a)));
+}
+
+async function cleanup(v) {
+  v.append(h('<div class="head"><div><h1>Clean up</h1><p>What removed apps left behind. Each one says what it is; nothing goes until you press its button.</p></div></div>'));
+  const box = h('<div class="box"><div class="spinner"></div></div>');
+  v.append(box);
+  const paint = l => {
+    box.innerHTML = '';
+    const orphanSize = l.orphans.reduce((n, o) => n + (o.size > 1e15 ? 0 : o.size), 0);
+    const items = [
+      ['autoremove', 'Packages nothing needs', l.autoremove.length ? `${l.autoremove.length}: ${l.autoremove.slice(0, 6).join(', ')}${l.autoremove.length > 6 ? '…' : ''}` : 'None', l.autoremove.length, 'Remove them'],
+      ['configs', 'Settings of removed packages', l.configs.length ? `${l.configs.length} left: ${l.configs.slice(0, 6).join(', ')}${l.configs.length > 6 ? '…' : ''}` : 'None', l.configs.length, 'Delete them'],
+      ['orphans', 'Data of removed Flatpak apps', l.orphans.length ? `${l.orphans.map(o => o.id).slice(0, 4).join(', ')}${l.orphans.length > 4 ? '…' : ''} (${fmt.bytes(orphanSize)})` : 'None', l.orphans.length, 'Delete it'],
+      ['flatpak', 'Flatpak parts nothing uses', 'Runtimes left over after removing Flatpak apps', 1, 'Remove unused'],
+      ['cache', 'Downloaded package files', l.aptCache ? `${fmt.bytes(l.aptCache)} of installers apt keeps after updating` : 'Empty', l.aptCache > 0, 'Empty it'],
+    ];
+    for (const [id, title, sub, n, label] of items) {
+      const r = h(`<div class="row"><span class="dot ${n ? 'warn' : 'ok'}"></span><div class="l"><b>${esc(title)}</b><small>${esc(sub)}</small></div></div>`);
+      if (n) {
+        const b = h(`<button class="btn small">${esc(label)}</button>`);
+        b.onclick = async () => { b.disabled = true; b.innerHTML = '<span class="spinner" style="width:14px;height:14px"></span>Working'; try { paint(await call('cleanup', id)); toast('Cleaned', title); } catch (e) { toast('Not cleaned', String(e), true); b.disabled = false; b.textContent = label; } };
+        r.append(b);
+      }
+      box.append(r);
+    }
+  };
+  paint(await call('leftovers'));
+}
+
+async function settings(v) {
+  v.append(h('<div class="head"><div><h1>Settings</h1><p>How Storii finds, installs and removes apps.</p></div></div>'));
+  let st = await call('prefs');
+  const box = h('<div class="box"></div>');
+  v.append(box);
+  const sw = (key, title, sub) => {
+    const r = h(`<div class="row"><div class="l"><b>${esc(title)}</b><small>${esc(sub)}</small></div><button class="switch ${st.prefs[key] ? 'on' : ''}" role="switch" aria-label="${esc(title)}"></button></div>`);
+    r.querySelector('.switch').onclick = async e => { const on = e.currentTarget.classList.toggle('on'); try { st = await call('setPrefs', { [key]: on }); home = null; } catch (err) { toast('Not saved', String(err), true); } };
+    box.append(r);
+  };
+  sw('flathub', 'Show Flathub apps', 'Flathub has the newest versions of apps like Discord and OBS. Off: only Debian\'s, which update with the system.');
+  sw('preferFlathub', 'Prefer Flathub when an app is in both', 'Newer versions, sandboxed. Off: Debian\'s copy, signed by Debian.');
+  sw('hideProprietary', 'Hide apps that aren\'t open source', 'Steam, Discord and Spotify are proprietary, for example.');
+  sw('removeData', 'Remove an app\'s folders with it', 'Ticks its settings folders in the Remove dialog (you still see them first).');
+  sw('flatpakWithUpdates', 'Update Flatpak apps with the system', 'Update everything also updates your Flathub apps.');
+  sw('updatesFirst', 'Open on Updates when updates are waiting', 'Storii starts on the Updates page instead of Discover.');
+  const age = st.catalog ? new Date(st.catalog * 1000).toLocaleString() : 'never';
+  const cat = h(`<div class="box" style="margin-top:14px;display:flex;align-items:center;gap:14px"><div style="flex:1"><b>App catalog</b><small style="display:block;color:var(--dim)">Last fetched ${esc(age)}. Fetch it again if an app you know is missing.</small></div></div>`);
+  const fb = h(`<button class="btn small">${icon('refresh')}Fetch now</button>`);
+  fb.onclick = async () => { fb.disabled = true; fb.innerHTML = '<span class="spinner" style="width:14px;height:14px"></span>Fetching'; const ok = await call('refresh'); toast(ok ? 'Catalog fetched' : 'Couldn\'t fetch the catalog', ok ? '' : 'Check the connection', !ok); home = null; fb.disabled = false; fb.innerHTML = `${icon('refresh')}Fetch now`; };
+  cat.append(fb);
+  v.append(cat);
+}
+
+const go = nav({ discover, categories, search: v => search(v), installed, updates, cleanup, settings });
 // Back button + mouse back: Storii keeps a tiny history of pages
 addEventListener('popstate', e => { if (e.state?.page !== 'details') go(e.state?.page || 'discover'); });
 document.querySelectorAll('.nav[data-page]').forEach(b => b.addEventListener('click', () => history.pushState({ page: b.dataset.page }, '')));
@@ -168,4 +279,8 @@ const find = () => { lastQuery = q.value.trim(); go('search'); };
 q.addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(find, 300); });
 q.addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(qt); find(); } });
 document.addEventListener('keydown', e => { if (e.key === '/' && document.activeElement !== q) { e.preventDefault(); q.focus(); } });
-call('updates').then(u => { const n = u.debian.length + u.flathub.length; document.getElementById('upd-count').textContent = n || ''; }).catch(() => {});
+call('updates').then(async u => {
+  const n = u.debian.length + u.flathub.length;
+  document.getElementById('upd-count').textContent = n || '';
+  if (n && (await call('prefs')).prefs.updatesFirst) go('updates');
+}).catch(() => {});

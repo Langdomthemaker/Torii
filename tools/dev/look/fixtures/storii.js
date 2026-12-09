@@ -39,5 +39,11 @@ window.FIX = {
   ],
   updates: { debian: [{ name: 'linux-image-amd64', source: 'Debian', version: '6.12.48-1' }, { name: 'firefox-esr', source: 'Debian', version: '128.6.0esr-1' }], flathub: [{ name: 'Discord', source: 'Flathub', version: '0.0.78' }] },
   refresh: true,
+  categories: [['games','Games','Launchers, emulators and games'],['music','Music & video','Players, editors and streaming'],['create','Create','Draw, paint, model and edit'],['chat','Chat','Friends, voice and messages'],['work','Work','Documents, notes and email'],['internet','Internet','Browsers, downloads and sharing'],['code','Code','Editors and developer tools'],['tools','Tools','Little helpers for your computer']].map(([id,title,sub])=>({id,title,sub})),
+  category: id => ({ title: 'Games', sub: 'Launchers', apps: APPS.slice(5) }),
+  removePlan: a => ({ kind: 'debian', package: 'steam-installer', packages: ['steam-installer', 'steam-libs-i386', 'libgl1-mesa-dri:i386'], blocked: null,
+    folders: [{ path: '/home/you/.local/share/Steam', show: '~/.local/share/Steam', size: 142e9 }, { path: '/home/you/.steam', show: '~/.steam', size: 12e3 }, { path: '/home/you/.cache/steam', show: '~/.cache/steam', size: 310e6 }] }),
+  prefs: { prefs: { flathub: true, preferFlathub: false, hideProprietary: false, removeData: true, flatpakWithUpdates: true, updatesFirst: false }, catalog: 1796700000 },
+  leftovers: { autoremove: ['libfoo3', 'python3-bar', 'libqt5svg5'], configs: ['cups', 'gimp'], orphans: [{ id: 'com.spotify.Client', size: 410e6 }], aptCache: 812e6 },
 };
 }
