@@ -230,7 +230,7 @@ one theme, very lightweight, newbie-easy. All in `apps/` (workspace), installed 
   `torii-autologin USER`, else `torii-autologin --off`. Verified by hand in the dev VM (lookup + torii-autologin ->
   boots to hyprlock with the installer's full name). NOT yet verified through a fresh ISO install: do that next build.
 - **Design loop, no ISO rebuild** (`tools/dev/`, see its README): persistent hidden dev VM in ~/.cache/torii-vm/dev
-  (installed from the 568723a ISO, user samt / kiraz-gate-77, autologin), `shot.sh APP` = incremental build in the
+  (installed from the 568723a ISO, login kept in ~/.cache/torii-vm/dev, not in git; autologin), `shot.sh APP` = incremental build in the
   `torii-rust` image -> run in the VM -> window screenshot -> notification + Gwenview on the user's desktop
   (~40 s incl. build). `screen.sh`, `run.sh`, `put.sh`. Agent lives only in the dev VM's ~/.config/hypr/hyprland.lua.
 - **Wallpaper theming (Decorii)**: `apps/decorii/src/theme.rs`, material-colors 0.4 (matugen's maths: Celebi +
