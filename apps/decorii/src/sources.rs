@@ -1,4 +1,4 @@
-//! Discover: Steam Workshop (Wallpaper Engine), MotionBGs and MoeWalls. Ported from Prism's lib/sources/*.js:
+//! Discover: Steam Workshop (Wallpaper Engine), MotionBGs, MoeWalls and Wallpaper Waifu. Ported from Prism's lib/sources/*.js:
 //! same pages and patterns, curl does the HTTP (Torii already ships it).
 use regex::Regex;
 use serde_json::{json, Value};
@@ -85,6 +85,48 @@ fn moewalls_list(query: &str, page: u32) -> Result<(Vec<Value>, bool), String> {
     match get_text(&url, None) {
         Ok((html, _)) => {
             let items = moewalls_parse(&html);
+            let more = items.len() >= 10;
+            Ok((items, more))
+        }
+        Err(e) if e.starts_with("HTTP 404") => Ok((vec![], false)),
+        Err(e) => Err(e),
+    }
+}
+
+// ---------- Wallpaper Waifu (same WordPress setup as MoeWalls: cards, preview webms, a download token) ----------
+const WW: &str = "https://wallpaperwaifu.com";
+
+pub fn waifu_parse(html: &str) -> Vec<Value> {
+    static RE: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r#"<article data-id="post-(\d+)" class="([^"]*)">[\s\S]{0,300}?<a href="([^"]+)" title="([^"]*)"[\s\S]{0,300}?\ssrc="([^"]+)""#).unwrap()
+    });
+    static PREV: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"/uploads/(\d{4})/\d{2}/(.+?)-thumb(?:-\d+x\d+)?\.\w+$").unwrap());
+    static RES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"resolutions-(\d+x\d+)").unwrap());
+    static TAG: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\btag-([a-z0-9-]+)").unwrap());
+    let mut out: Vec<Value> = Vec::new();
+    for m in RE.captures_iter(html) {
+        let uid = format!("ww:{}", &m[1]);
+        if out.iter().any(|i| i["uid"] == uid) {
+            continue;
+        }
+        let res = RES.captures(&m[2]).map(|c| c[1].to_string()).unwrap_or_default();
+        let raw = &m[5];
+        out.push(json!({
+            "uid": uid, "source": "waifu", "remoteId": &m[1], "title": strip_live(&m[4]), "type": "video",
+            "thumb": raw, "page": &m[3], "tags": TAG.captures_iter(&m[2]).map(|c| c[1].to_string()).take(8).collect::<Vec<_>>(),
+            "previewVideo": PREV.captures(raw).map(|c| format!("{WW}/wp-content/uploads/preview/{}/{}-preview.webm", &c[1], &c[2])).unwrap_or_default(),
+            "quality": if res == "3840x2160" { "4K".to_string() } else { res.replace('x', "×") },
+        }));
+    }
+    out
+}
+
+fn waifu_list(query: &str, page: u32) -> Result<(Vec<Value>, bool), String> {
+    let p = if page > 1 { format!("/page/{page}/") } else { "/".into() };
+    let url = if query.is_empty() { format!("{WW}{p}") } else { format!("{WW}{p}?s={}", enc(query)) };
+    match get_text(&url, None) {
+        Ok((html, _)) => {
+            let items = waifu_parse(&html);
             let more = items.len() >= 10;
             Ok((items, more))
         }
@@ -226,6 +268,7 @@ pub fn browse(source: &str, query: &str, page: u32, sort: &str, kind: &str) -> R
     match source {
         "moewalls" => moewalls_list(query, page.max(1)),
         "motionbgs" => motionbgs_list(query, page.max(1)),
+        "waifu" => waifu_list(query, page.max(1)),
         "workshop" => workshop_list(query, page.max(1), sort, kind),
         _ => Err("Unknown source".into()),
     }
@@ -240,6 +283,12 @@ pub fn resolve_download(item: &Value, quality: &str) -> Result<(String, String),
             static TOK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"id="moe-download"[^>]*data-url="([^"]+)""#).unwrap());
             let tok = TOK.captures(&html).map(|c| c[1].to_string()).ok_or("MoeWalls: download link not found (the site may have changed)")?;
             Ok((format!("https://go.moewalls.com/download.php?video={tok}"), page))
+        }
+        Some("waifu") => {
+            let (html, _) = get_text(&page, None)?;
+            static TOK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"id="wf-download"[^>]*data-url="([^"]+)""#).unwrap());
+            let tok = TOK.captures(&html).map(|c| c[1].to_string()).ok_or("Wallpaper Waifu: download link not found (the site may have changed)")?;
+            Ok((format!("https://go.wallpaperwaifu.com/download.php?video={tok}"), page))
         }
         Some("motionbgs") => {
             let id = item["remoteId"].as_str().unwrap_or_default();
@@ -291,6 +340,18 @@ mod tests {
         let it = workshop_item(&json!({"publishedfileid": "42", "title": "Rain", "tags": [{"tag": "Video"}, {"tag": "3840 x 2160"}, {"tag": "Everyone"}], "file_size": "1000"}));
         assert_eq!((it["type"].as_str(), it["quality"].as_str(), it["size"].as_u64()), (Some("video"), Some("4K"), Some(1000)));
         assert_eq!(it["tags"].as_array().unwrap().len(), 0);
+    }
+
+    #[test]
+    fn parses_waifu_cards() {
+        let html = r#"<article data-id="post-9645" class="wall-grid-item post-9645 tag-car tag-night resolutions-3840x2160">
+        	<a href="https://wallpaperwaifu.com/vehicles/neon-bmw-live-wallpaper-2914/" title="Neon BMW Live Wallpaper" target="_blank">
+            <img class="img-responsive" data-src="x" src="https://wallpaperwaifu.com/wp-content/uploads/2026/12/neon-bmw-thumb-350x233.jpg" alt=""></a></article>"#;
+        let v = waifu_parse(html);
+        assert_eq!(v.len(), 1);
+        assert_eq!((v[0]["uid"].as_str(), v[0]["title"].as_str(), v[0]["quality"].as_str()), (Some("ww:9645"), Some("Neon BMW"), Some("4K")));
+        assert_eq!(v[0]["previewVideo"], "https://wallpaperwaifu.com/wp-content/uploads/preview/2026/neon-bmw-preview.webm");
+        assert_eq!(v[0]["tags"].as_array().unwrap().len(), 2);
     }
 
     #[test]

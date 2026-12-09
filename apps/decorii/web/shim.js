@@ -2,7 +2,7 @@
 (() => {
   const T = window.__TAURI__;
   const CH = ['init', 'library', 'monitors', 'browse', 'apply', 'stop', 'restore', 'settings', 'favorite', 'download', 'cancel',
-    'remove', 'importFiles', 'openExternal', 'openSteam', 'showFolder', 'properties', 'setProperties', 'log', 'win'];
+    'remove', 'importFiles', 'openExternal', 'openSteam', 'showFolder', 'properties', 'setProperties', 'log', 'win', 'retheme'];
   const api = {};
   // Torii look: the page's one accent is the wallpaper's (every state the backend sends carries it)
   const paint = st => {

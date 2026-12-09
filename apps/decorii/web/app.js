@@ -5,11 +5,12 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const fmtBytes = b => !b ? '' : b > 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b > 1e6 ? (b / 1e6).toFixed(0) + ' MB' : (b / 1e3).toFixed(0) + ' KB';
 const fmtNum = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n || 0);
-const SRC_NAME = { workshop: 'Workshop', motionbgs: 'MotionBGs', moewalls: 'MoeWalls', local: 'Imported', folder: 'Wallpapers folder' };
+const SOURCE_NAME = { workshop: 'Steam Workshop', motionbgs: 'MotionBGs', moewalls: 'MoeWalls', waifu: 'Wallpaper Waifu' };
+const SRC_NAME = { workshop: 'Workshop', motionbgs: 'MotionBGs', moewalls: 'MoeWalls', waifu: 'Wallpaper Waifu', local: 'Imported', folder: 'Wallpapers folder' };
 const TYPE_NAME = { scene: 'Scene', video: 'Video', web: 'Web', image: 'Image' };
 
 const S = {
-  view: 'browse', source: 'workshop', filter: 'all',
+  view: 'browse', source: 'motionbgs', filter: 'all',
   query: '', sort: 'trending', kind: '', ltype: '', lsort: 'recent',
   items: [], page: 1, hasMore: true, loading: false, token: 0,
   library: [], app: null, monitors: [], jobs: new Map(), pending: new Map(),
@@ -21,6 +22,7 @@ const S = {
 const QUICK = {
   motionbgs: ['Anime', 'Nature', 'Space', 'Cyberpunk', 'Games', 'Cars', 'Pixel art', 'Rain'],
   moewalls: ['Anime', 'Landscape', 'Pixel art', 'Fantasy', 'Games', 'Sci-fi', 'Cute'],
+  waifu: ['Genshin', 'Honkai', 'Cars', 'Nature', 'Night', 'Cute', 'Fantasy'],
 };
 
 // ── boot ─────────────────────────────────────────────────────────────
@@ -73,7 +75,7 @@ function go(view, d = {}) {
   $('.search').style.visibility = view === 'browse' || view === 'library' ? '' : 'hidden';
   $('#btn-import').style.display = view === 'library' ? '' : 'none';
   S.query = ''; $('#q').value = '';
-  $('#q').placeholder = view === 'browse' ? `Search ${({ workshop: 'Steam Workshop', motionbgs: 'MotionBGs', moewalls: 'MoeWalls' })[S.source]}…` : 'Search your library…';
+  $('#q').placeholder = view === 'browse' ? `Search ${(SOURCE_NAME)[S.source]}…` : 'Search your library…';
   renderChips();
   reload();
 }
@@ -128,9 +130,10 @@ async function loadBrowse(fresh) {
     S.hasMore = r.hasMore && add.length > 0;
     if (fresh) {
       v.innerHTML = '';
-      if (!S.items.length) { v.append(emptyState('🔭', 'Nothing found', 'Try another search or filter.')); return; }
+      if (!S.items.length) { v.append(emptyState('', 'Nothing found', 'Try another search or filter.')); return; }
+      if (S.source === 'workshop') v.append(weNotice());
       if (!S.query) v.append(hero(S.items.slice(0, 5)));
-      v.append(h(`<div class="head"><div><h1>${esc(S.query ? `“${S.query}”` : { workshop: 'Steam Workshop', motionbgs: 'MotionBGs', moewalls: 'MoeWalls' }[S.source])}</h1><p>${esc(subtitle())}</p></div></div>`));
+      v.append(h(`<div class="head"><div><h1>${esc(S.query ? `“${S.query}”` : SOURCE_NAME[S.source])}</h1><p>${esc(subtitle())}</p></div></div>`));
       v.append(h('<div class="grid" id="grid"></div>'));
       v.append(h('<div class="more" id="more"></div>'));
     }
@@ -147,8 +150,9 @@ async function loadBrowse(fresh) {
 }
 
 function subtitle() {
-  if (S.source === 'workshop') return 'Wallpaper Engine\'s Workshop. Videos play live; scenes and web wallpapers show their preview. Subscribe in Steam to download (needs Wallpaper Engine on your account).';
+  if (S.source === 'workshop') return 'Wallpaper Engine\'s Workshop. Videos play live; scenes and web wallpapers show their preview. Subscribe in Steam to download.';
   if (S.source === 'motionbgs') return 'Free 4K and HD video wallpapers.';
+  if (S.source === 'waifu') return 'Free anime, game and car video wallpapers, most of them 4K.';
   return 'Free anime, game and pixel art video wallpapers.';
 }
 
@@ -390,7 +394,7 @@ function renderLibrary() {
   }
   v.append(head);
   if (!L.length) {
-    const msg = S.filter === 'favorites' ? ['💜', 'No favorites yet', 'Tap the heart on any wallpaper.'] : ['✨', 'Nothing here yet', 'Discover wallpapers from Steam Workshop, MotionBGs or MoeWalls, or import your own files.'];
+    const msg = S.filter === 'favorites' ? ['', 'No favorites yet', 'Tap the heart on any wallpaper.'] : ['', 'Nothing here yet', 'Find wallpapers under Discover (MotionBGs, MoeWalls, Wallpaper Waifu, Steam Workshop), or import your own files.'];
     v.append(emptyState(...msg));
     return;
   }
@@ -433,8 +437,19 @@ async function removeItems(items, after) {
   if (S.view === 'library') renderLibrary(); else items.forEach(refreshCard);
 }
 
-function emptyState(icon, title, text) {
-  return h(`<div class="empty-state"><div class="big">${icon}</div><h3>${esc(title)}</h3><p>${esc(text)}</p></div>`);
+function emptyState(_icon, title, text) {
+  return h(`<div class="empty-state"><h3>${esc(title)}</h3><p>${esc(text)}</p></div>`);
+}
+
+// Workshop downloads need Wallpaper Engine on the Steam account: say so before anyone subscribes
+function weNotice() {
+  const we = S.app.we;
+  if (we === 'installed') return h('<div class="notice ok"><div class="l"><b>Wallpaper Engine found</b><small>Subscribe to a wallpaper in Steam and Decorii sets it when the download is done.</small></div></div>');
+  const n = h(`<div class="notice"><div class="l"><b>${we === 'nosteam' ? 'Steam isn\'t set up yet' : 'Wallpaper Engine isn\'t installed'}</b><small>${we === 'nosteam'
+    ? 'Workshop wallpapers download through Steam. Install Steam from Storii and log in, or use the free sources on the left.'
+    : 'Steam only downloads Workshop wallpapers for accounts that have Wallpaper Engine installed. Get it on Steam, or use MotionBGs, MoeWalls and Wallpaper Waifu: they\'re free.'}</small></div></div>`);
+  if (we === 'missing') { const b = h('<button class="btn btn-glass btn-sm">Open in Steam</button>'); b.onclick = () => prism.openExternal('steam://store/431960'); n.append(b); }
+  return n;
 }
 
 // ── now playing (sidebar) ────────────────────────────────────────────
@@ -646,8 +661,13 @@ async function renderDisplays() {
   sb.onclick = async () => { S.app = await prism.stop(); renderDisplays(); renderNow(); markLive(); };
   head.append(rb, sb);
 
+  const rt = h('<button class="btn btn-glass btn-sm"><span class="ic ic-refresh"></span>Redo colors</button>');
+  rt.onclick = retheme;
+  head.insertBefore(rt, rb);
+
   const lay = h('<div class="layout glass"></div>');
   v.append(lay);
+  v.append(screensBox());
   const mons = S.monitors;
   requestAnimationFrame(() => {
     if (!mons.length) return;
@@ -668,6 +688,11 @@ async function renderDisplays() {
     const row = h(`<div class="out-row">${o && o.thumb ? `<img src="${esc(o.thumb)}" alt="">` : '<div class="ph"></div>'}
       <div class="l"><b>${esc(m.name)} <span style="color:var(--faint);font-weight:400">· ${esc(m.desc)}</span></b>
       <small>${o ? `${o.running ? '<i class="dot" style="display:inline-block;margin-right:6px"></i>' : '<i class="dot off" style="display:inline-block;margin-right:6px"></i>'}${esc(o.title)} · ${esc({ video: 'live video', preview: 'preview', image: 'picture' }[o.kind] || '')}` : 'Nothing set'}</small></div></div>`);
+    if (S.app.settings.screens === 'per') {
+      const pk = h('<button class="btn btn-glass btn-sm"><span class="ic ic-grid"></span>Pick for this screen</button>');
+      pk.onclick = () => { S.target = [m.name]; S.span = false; go('library', { filter: 'all' }); toast({ title: `Pick a wallpaper for ${m.name}`, sub: 'Press play on any wallpaper', ttl: 3500 }); };
+      row.append(pk);
+    }
     if (o) {
       if (!o.running && o.kind !== 'image') {
         const lg = h('<button class="btn btn-ghost btn-sm">Log</button>');
@@ -684,52 +709,94 @@ async function renderDisplays() {
 }
 
 // ── settings ─────────────────────────────────────────────────────────
+const setS = async patch => { S.app = await prism.settings(patch); };
+const optRow = (label, sub, control) => { const r = h(`<div class="row"><div class="l"><b>${label}</b><small>${sub}</small></div></div>`); r.append(control); return r; };
+const swCtl = (key, invert = false) => {
+  const on = invert ? !S.app.settings[key] : !!S.app.settings[key];
+  const b = h(`<button class="switch ${on ? 'on' : ''}" role="switch" aria-checked="${on}"></button>`);
+  b.onclick = () => { const val = b.classList.toggle('on'); b.setAttribute('aria-checked', val); setS({ [key]: invert ? !val : val }); };
+  return b;
+};
+const segCtl = (key, opts, after) => {
+  const r = h(`<div class="seg">${opts.map(([k, l]) => `<button data-k="${k}" class="${String(S.app.settings[key]) === String(k) ? 'on' : ''}">${l}</button>`).join('')}</div>`);
+  $$('button', r).forEach(bt => bt.onclick = async () => { $$('button', r).forEach(x => x.classList.toggle('on', x === bt)); const k = bt.dataset.k; await setS({ [key]: /^\d+$/.test(k) ? +k : k }); after && after(); });
+  return r;
+};
+const selCtl = (key, opts) => {
+  const r = h(`<select>${opts.map(([k, l]) => `<option value="${esc(k)}" ${String(S.app.settings[key] ?? '') === String(k) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`);
+  r.onchange = () => setS({ [key]: r.value });
+  return r;
+};
+const sliderCtl = (key, min, max, step, unit = '') => {
+  const r = h(`<div style="display:flex;align-items:center;gap:10px"><input type="range" min="${min}" max="${max}" step="${step}" value="${S.app.settings[key]}"><span class="v" style="min-width:42px;text-align:right"></span></div>`);
+  const inp = $('input', r), val = $('.v', r);
+  const paint = () => { val.textContent = inp.value + unit; inp.style.setProperty('--p', ((inp.value - min) / (max - min) * 100) + '%'); };
+  paint(); inp.oninput = paint; inp.onchange = () => setS({ [key]: +inp.value });
+  return r;
+};
+
+async function retheme() {
+  const t = toast({ title: 'Redoing the colors', sub: 'Apps, borders, lock screen and terminal', bar: true, ttl: 0 });
+  try { S.app = await prism.retheme(); dismiss(t); toast({ title: 'Colors redone', sub: 'Taken from the wallpaper on screen', ttl: 2500 }); }
+  catch (e) { dismiss(t); toast({ title: 'Couldn\'t redo the colors', sub: cleanErr(e), err: true }); }
+}
+
+// Displays page: how wallpapers use your screens
+function screensBox() {
+  const box = h('<div class="box glass" style="margin:16px 0"><h3><span class="ic ic-screen"></span>Screens</h3><p>How a wallpaper uses your displays and fits on them.</p></div>');
+  const multi = S.monitors.length >= 2;
+  box.append(optRow('With more than one screen', multi ? 'Span and Stretch put one picture across all of them: Span keeps its shape (made for dual-screen wallpapers), Stretch squashes it to fit' : 'Plug in a second screen to span or pick one wallpaper per screen',
+    segCtl('screens', [['same', 'Same on each'], ['per', 'One per screen'], ['span', 'Span'], ['stretch', 'Stretch across']], () => renderDisplays())));
+  box.append(optRow('Fit', 'Fill covers the screen (crops edges), Fit shows all of it, Stretch ignores its shape, Tile repeats small pictures',
+    segCtl('scaling', [['fill', 'Fill'], ['fit', 'Fit'], ['stretch', 'Stretch'], ['center', 'Center'], ['tile', 'Tile']])));
+  if (multi) box.append(optRow('Sound plays on', 'With a video on each screen, only one plays sound', selCtl('soundOutput', [['', 'The first screen'], ...S.monitors.map(m => [m.name, `${m.name}${m.desc ? ' · ' + m.desc : ''}`])])));
+  if (!multi) $$('.seg button', box)[0].parentElement.querySelectorAll('button:not([data-k=same])').forEach(b => { b.disabled = true; b.title = 'Needs two screens'; });
+  return box;
+}
+
 function renderSettings() {
   const v = $('#view');
   const s = S.app.settings, b = S.app.bins;
   v.innerHTML = '';
-  v.append(h('<div class="head"><div><h1>Settings</h1><p>Changes apply to running wallpapers right away.</p></div></div>'));
+  const head = h('<div class="head"><div><h1>Settings</h1><p>Changes apply to running wallpapers right away. Screen layout and fit are on the Displays page.</p></div><div class="spacer"></div></div>');
+  const rt = h('<button class="btn btn-glass btn-sm"><span class="ic ic-refresh"></span>Redo colors</button>');
+  rt.onclick = retheme;
+  head.append(rt);
+  v.append(head);
   const wrap = h('<div class="cards2"></div>');
   v.append(wrap);
+  const box = (ic, title, sub) => { const x = h(`<div class="box glass"><h3><span class="ic ic-${ic}"></span>${title}</h3><p>${sub}</p></div>`); wrap.append(x); return x; };
 
-  const play = h('<div class="box glass"><h3><span class="ic ic-play"></span>Playback</h3><p>How wallpapers render on your desktop.</p></div>');
-  const perf = h('<div class="box glass"><h3><span class="ic ic-gear"></span>Performance</h3><p>Keep games smooth while wallpapers run.</p></div>');
-  const sys = h('<div class="box glass"><h3><span class="ic ic-screen"></span>System</h3><p>What Decorii uses under the hood.</p></div>');
-  wrap.append(play, perf, sys);
+  const sound = box('play', 'Sound', 'Live wallpapers with audio.');
+  sound.append(optRow('Play wallpaper sound', 'Off by default: most people want a quiet desktop', swCtl('muted', true)));
+  sound.append(optRow('Volume', '', sliderCtl('volume', 0, 100, 5, '%')));
+  sound.append(optRow('Mute while a game is on screen', 'The wallpaper goes quiet, the game doesn\'t compete with it', swCtl('muteForGames')));
+  sound.append(optRow('Mute while anything is fullscreen', 'Videos, streams and full-screen apps too', swCtl('muteForFullscreen')));
 
-  const set = async patch => { S.app = await prism.settings(patch); };
-  const sw = (box, key, label, sub, invert = false) => {
-    const on = invert ? !s[key] : !!s[key];
-    const r = h(`<div class="row"><div class="l"><b>${label}</b><small>${sub}</small></div><button class="switch ${on ? 'on' : ''}"></button></div>`);
-    $('.switch', r).onclick = e => { e.currentTarget.classList.toggle('on'); const val = e.currentTarget.classList.contains('on'); set({ [key]: invert ? !val : val }); };
-    box.append(r);
-  };
-  const slider = (box, key, label, sub, min, max, step, unit = '') => {
-    const r = h(`<div class="row"><div class="l"><b>${label}</b><small>${sub}</small></div><input type="range" min="${min}" max="${max}" step="${step}" value="${s[key]}"><span class="v"></span></div>`);
-    const inp = $('input', r), val = $('.v', r);
-    const paint = () => { val.textContent = inp.value + unit; inp.style.setProperty('--p', ((inp.value - min) / (max - min) * 100) + '%'); };
-    paint();
-    inp.oninput = paint;
-    inp.onchange = () => set({ [key]: +inp.value });
-    box.append(r);
-  };
-  const seg = (box, key, label, sub, opts) => {
-    const r = h(`<div class="row"><div class="l"><b>${label}</b><small>${sub}</small></div><div class="seg">${opts.map(([k, l]) => `<button data-k="${k}" class="${s[key] === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>`);
-    $$('button', r).forEach(bt => bt.onclick = () => { $$('button', r).forEach(x => x.classList.toggle('on', x === bt)); set({ [key]: bt.dataset.k }); });
-    box.append(r);
-  };
+  const smart = box('gear', 'Smart pausing', 'Stop the live video (a still stays on screen) so the computer has its power back.');
+  smart.append(optRow('Pause for games', 'Frees the graphics card while you play, starts again a few seconds after', swCtl('pauseOnFullscreen')));
+  smart.append(optRow('Pause for anything fullscreen', 'Movies, browsers and apps in fullscreen too', swCtl('pauseAnyFullscreen')));
+  smart.append(optRow('Pause on battery', 'Laptops: live wallpapers only while plugged in', swCtl('pauseOnBattery')));
+  smart.append(h('<p style="color:var(--faint);font-size:12px;margin-top:6px">Covered by windows? It pauses by itself already.</p>'));
 
-  sw(play, 'muted', 'Sound', 'Play wallpaper audio on the first display', true);
-  seg(play, 'scaling', 'Scaling', 'How the wallpaper fits the screen', [['fill', 'Fill'], ['fit', 'Fit']]);
-  seg(play, 'quality', 'Download quality', 'MotionBGs file size', [['hd', 'HD'], ['4k', '4K']]);
+  const rot = box('refresh', 'Change by itself', 'Go through ~/Wallpapers one by one.');
+  rot.append(optRow('Next wallpaper every', 'Uses the newest first and starts over at the end', segCtl('rotateMinutes', [[0, 'Never'], [15, '15 min'], [60, '1 hour'], [240, '4 hours'], [1440, 'Day']])));
 
-  sw(play, 'autoTheme', 'Colors from wallpaper', 'Torii apps, window borders, lock screen, launcher and terminal take their accent from it');
+  const col = box('spark', 'Colors', 'Torii\'s apps, window borders, lock screen, launcher and terminal.');
+  col.append(optRow('Colors from the wallpaper', 'Each new wallpaper recolors the desktop to match', swCtl('autoTheme')));
+  const rb = h('<button class="btn btn-glass btn-sm">Redo colors</button>'); rb.onclick = retheme;
+  col.append(optRow('Colors look wrong?', 'Builds the theme again from what\'s on screen now', rb));
 
-  sw(perf, 'pauseOnFullscreen', 'Game mode', 'Pauses the live wallpaper while a game is on screen, plays again when you leave it');
+  const dl = box('down', 'Downloads', 'Wallpapers you get from Discover go to ~/Wallpapers.');
+  dl.append(optRow('Quality', 'MotionBGs: 4K looks sharper on big screens, HD is a quarter of the size', segCtl('quality', [['hd', 'HD'], ['4k', '4K']])));
+  const fo = h('<button class="btn btn-glass btn-sm"><span class="ic ic-folder"></span>Open folder</button>'); fo.onclick = () => prism.showFolder();
+  dl.append(optRow('Your wallpapers', 'Drop pictures and videos in here; they show up in the Library', fo));
 
-  const dep = (name, ok, pkg) => `<div class="dep"><i class="dot ${ok ? '' : 'off'}"></i>${name}<code>${ok ? 'found' : pkg}</code></div>`;
-  sys.append(h(`<div class="deps">${dep('mpvpaper (live videos)', b.mpv, 'missing')}${dep('swaybg (pictures)', b.swaybg, 'missing')}${dep('ffmpeg (stills + colors)', b.ffmpeg, 'missing')}</div>`));
-  sys.append(h('<p style="color:var(--dim);font-size:12.5px;margin-top:8px">Videos decode on the GPU with a tiny buffer, so a live wallpaper costs little RAM, and they pause for games. Scene and web wallpapers from the Workshop show their preview.</p>'));
+  const sys = box('screen', 'System', 'What Decorii uses under the hood.');
+  const we = { installed: ['', 'installed'], missing: ['off', 'not installed'], nosteam: ['off', 'no Steam'] }[S.app.we] || ['off', '?'];
+  const dep = (name, ok, txt) => `<div class="dep"><i class="dot ${ok ? '' : 'off'}"></i>${name}<code>${txt || (ok ? 'found' : 'missing')}</code></div>`;
+  sys.append(h(`<div class="deps">${dep('mpvpaper (live videos)', b.mpv)}${dep('swaybg (pictures)', b.swaybg)}${dep('ffmpeg (stills + colors)', b.ffmpeg)}${dep('Wallpaper Engine (Workshop)', !we[0], we[1])}</div>`));
+  sys.append(h('<p style="color:var(--dim);font-size:12.5px;margin-top:8px">Videos decode on the graphics card with a tiny buffer, so a live wallpaper costs little memory. Workshop scenes and web wallpapers show their preview picture.</p>'));
 }
 
 // ── toasts ───────────────────────────────────────────────────────────

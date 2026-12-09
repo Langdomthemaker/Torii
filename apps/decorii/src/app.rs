@@ -50,7 +50,9 @@ fn mtime_ms(p: &Path) -> u64 {
 
 // ---------- state.json (Prism's shape) ----------
 fn default_state() -> Value {
-    json!({ "outputs": {}, "settings": { "muted": true, "volume": 40, "fps": 30, "pauseOnFullscreen": true, "scaling": "fill", "quality": "hd", "autoTheme": true },
+    json!({ "outputs": {}, "settings": { "muted": true, "volume": 40, "pauseOnFullscreen": true, "scaling": "fill", "quality": "hd", "autoTheme": true,
+                          "screens": "same", "soundOutput": "", "pauseAnyFullscreen": false, "pauseOnBattery": true, "muteForGames": true,
+                          "muteForFullscreen": false, "rotateMinutes": 0 },
             "favorites": [], "history": [], "props": {} })
 }
 
@@ -88,7 +90,7 @@ fn public_state(s: &Value) -> Value {
         }
     }
     json!({ "outputs": outputs, "settings": s["settings"], "favorites": s["favorites"], "history": s["history"],
-            "accent": accent(), "bins": { "engine": true, "mpv": which("mpvpaper"), "swaybg": which("swaybg"), "ffmpeg": which("ffmpeg") } })
+            "accent": accent(), "we": we_status(), "bins": { "engine": true, "mpv": which("mpvpaper"), "swaybg": which("swaybg"), "ffmpeg": which("ffmpeg") } })
 }
 
 /// The wallpaper's accent that theme.rs wrote for Torii apps: {"bg": "#..", "fg": "#.."} (nothing before the first theme).
@@ -263,21 +265,36 @@ fn target(item: &Value) -> Option<PathBuf> {
     read_json(&dir.join("project.json")).and_then(|pj| pj["preview"].as_str().map(|p| dir.join(p))).filter(|p| p.exists())
 }
 
-fn sync(s: &Value) -> Result<(), String> {
-    let item = s["outputs"].as_object().and_then(|o| o.values().next().cloned());
-    let file = match &item {
-        Some(it) => Some(target(it).ok_or("Nothing Torii can show for this wallpaper yet")?),
-        None => None,
-    };
+/// The engine settings for this state: which file goes on which screen, and every playback rule.
+fn engine_settings(s: &Value) -> Result<engine::Settings, String> {
     let st = &s["settings"];
-    let es = engine::Settings {
-        current: file,
-        sound: !st["muted"].as_bool().unwrap_or(true),
-        game_mode: st["pauseOnFullscreen"].as_bool().unwrap_or(true),
-        fill: st["scaling"].as_str().unwrap_or("fill") == "fill",
-    };
+    let mut outputs = Vec::new();
+    for (name, it) in s["outputs"].as_object().into_iter().flatten() {
+        outputs.push((name.clone(), target(it).ok_or("Nothing Torii can show for this wallpaper yet")?));
+    }
+    let b = |k: &str, d: bool| st[k].as_bool().unwrap_or(d);
+    Ok(engine::Settings {
+        current: outputs.first().map(|(_, f)| f.clone()),
+        outputs,
+        screens: st["screens"].as_str().unwrap_or("same").into(),
+        fit: st["scaling"].as_str().unwrap_or("fill").into(),
+        sound: !b("muted", true),
+        volume: st["volume"].as_u64().unwrap_or(40).min(100) as u32,
+        sound_on: st["soundOutput"].as_str().unwrap_or_default().into(),
+        game_mode: b("pauseOnFullscreen", true),
+        pause_fullscreen: b("pauseAnyFullscreen", false),
+        pause_battery: b("pauseOnBattery", true),
+        mute_game: b("muteForGames", true),
+        mute_fullscreen: b("muteForFullscreen", false),
+        rotate_min: st["rotateMinutes"].as_u64().unwrap_or(0) as u32,
+        auto_theme: b("autoTheme", true),
+    })
+}
+
+fn sync(s: &Value) -> Result<(), String> {
+    let es = engine_settings(s)?;
     es.save();
-    let theme = st["autoTheme"].as_bool().unwrap_or(true);
+    let theme = es.auto_theme;
     std::thread::spawn(move || {
         engine::apply(&es);
         if theme {
@@ -286,6 +303,18 @@ fn sync(s: &Value) -> Result<(), String> {
         }
     });
     Ok(())
+}
+
+/// Wallpaper Engine on this Steam account: Workshop wallpapers only download when it's installed.
+fn we_status() -> &'static str {
+    let roots = steam_roots();
+    if roots.is_empty() {
+        "nosteam"
+    } else if roots.iter().any(|r| r.join("steamapps").join(format!("appmanifest_{}.acf", sources::WE_APPID)).exists()) {
+        "installed"
+    } else {
+        "missing"
+    }
 }
 
 fn snapshot(item: &Value) -> Value {
@@ -311,9 +340,26 @@ fn apply(args: &Value) -> Result<Value, String> {
         _ => "video",
     });
     snap["since"] = json!(now_ms());
-    let mut outs = serde_json::Map::new();
-    for m in monitors().as_array().cloned().unwrap_or_default() {
-        outs.insert(m["name"].as_str().unwrap_or("Display 1").to_string(), snap.clone());
+    let all: Vec<String> = monitors().as_array().cloned().unwrap_or_default().iter().filter_map(|m| m["name"].as_str().map(String::from)).collect();
+    let picked: Vec<String> = args["outputs"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).filter(|n| all.contains(n)).collect()).unwrap_or_default();
+    let screens = s["settings"]["screens"].as_str().unwrap_or("same").to_string();
+    let span = args["span"].as_bool().unwrap_or(false) || (picked.is_empty() && (screens == "span" || screens == "stretch"));
+    let some = !picked.is_empty() && picked.len() < all.len() && !span;
+    s["settings"]["screens"] = json!(if span { if screens == "stretch" { "stretch" } else { "span" } } else if some { "per" } else { "same" });
+    let mut outs = if some { s["outputs"].as_object().cloned().unwrap_or_default() } else { serde_json::Map::new() };
+    if some {
+        // per screen: the others keep what they show (or the old everywhere-wallpaper)
+        let keep = outs.values().next().cloned();
+        for n in &all {
+            if !outs.contains_key(n) {
+                if let Some(k) = &keep {
+                    outs.insert(n.clone(), k.clone());
+                }
+            }
+        }
+    }
+    for n in if some { &picked } else { &all } {
+        outs.insert(n.clone(), snap.clone());
     }
     s["outputs"] = Value::Object(outs);
     sync(&s)?;
@@ -562,7 +608,7 @@ fn dispatch(ch: &str, a: Vec<Value>) -> Result<Value, String> {
                 }
             }
             json!({ "state": public_state(&s), "monitors": monitors(), "library": library,
-                    "sources": [{"id": "workshop", "name": "Steam Workshop"}, {"id": "motionbgs", "name": "MotionBGs"}, {"id": "moewalls", "name": "MoeWalls"}] })
+                    "sources": [{"id": "motionbgs", "name": "MotionBGs"}, {"id": "moewalls", "name": "MoeWalls"}, {"id": "waifu", "name": "Wallpaper Waifu"}, {"id": "workshop", "name": "Steam Workshop"}] })
         }
         "library" => json!(scan()),
         // the real site icons for the Discover list, cached once (missing offline: the page keeps its own icon)
@@ -570,7 +616,7 @@ fn dispatch(ch: &str, a: Vec<Value>) -> Result<Value, String> {
             let dir = engine::cache().join("favicons");
             let _ = std::fs::create_dir_all(&dir);
             let mut out = serde_json::Map::new();
-            for (id, url) in [("workshop", "https://steamcommunity.com/favicon.ico"), ("motionbgs", "https://motionbgs.com/static/fav/favicon-32x32.png"), ("moewalls", "https://moewalls.com/favicon.ico")] {
+            for (id, url) in [("workshop", "https://steamcommunity.com/favicon.ico"), ("motionbgs", "https://motionbgs.com/static/fav/favicon-32x32.png"), ("moewalls", "https://moewalls.com/favicon.ico"), ("waifu", "https://wallpaperwaifu.com/favicon.ico")] {
                 let f = dir.join(format!("{id}.ico"));
                 if !f.exists() {
                     let tmp = f.with_extension("part");
@@ -601,6 +647,12 @@ fn dispatch(ch: &str, a: Vec<Value>) -> Result<Value, String> {
         }
         "apply" => apply(&arg)?,
         "stop" => stop(),
+        // colors bugged or stale: build the theme again from what's on screen
+        "retheme" => {
+            let es = engine_settings(&load_state())?;
+            engine::retheme(&es);
+            public_state(&load_state())
+        }
         "restore" => {
             let s = load_state();
             if s["outputs"].as_object().is_some_and(|o| !o.is_empty()) {
@@ -617,7 +669,8 @@ fn dispatch(ch: &str, a: Vec<Value>) -> Result<Value, String> {
                 }
             }
             save_state(&s);
-            let changed = ["muted", "pauseOnFullscreen", "scaling", "autoTheme"].iter().any(|k| before[*k] != s["settings"][*k]);
+            let changed = ["muted", "volume", "soundOutput", "pauseOnFullscreen", "pauseAnyFullscreen", "pauseOnBattery", "muteForGames", "muteForFullscreen",
+                "rotateMinutes", "scaling", "screens", "autoTheme"].iter().any(|k| before[*k] != s["settings"][*k]);
             if changed && s["outputs"].as_object().is_some_and(|o| !o.is_empty()) {
                 let _ = sync(&s);
             }
@@ -749,6 +802,8 @@ mod tests {
     fn state_merges_defaults() {
         let s = default_state();
         assert_eq!(s["settings"]["scaling"], "fill");
+        let es = engine_settings(&s).unwrap();
+        assert!(es.current.is_none() && es.screens == "same" && es.pause_battery && !es.sound);
         assert!(public_state(&s)["outputs"].as_object().unwrap().is_empty());
     }
 

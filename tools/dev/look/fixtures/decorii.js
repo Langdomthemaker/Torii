@@ -13,14 +13,15 @@ const lib = [
 ];
 const state = {
   outputs: { 'DP-1': { uid: 'dir:torii', title: 'torii', thumb: `${LOOK_ROOT}/branding/wallpaper.jpg`, kind: 'image', running: true } },
-  settings: { muted: true, volume: 40, fps: 30, pauseOnFullscreen: true, scaling: 'fill', quality: 'hd', autoTheme: true },
+  settings: { muted: false, volume: 40, pauseOnFullscreen: true, scaling: 'fill', quality: 'hd', autoTheme: true, screens: 'same', soundOutput: '', pauseAnyFullscreen: false, pauseOnBattery: true, muteForGames: true, muteForFullscreen: false, rotateMinutes: 0 },
+  we: 'missing',
   favorites: ['dir:lake'], history: [], accent: { bg: '#e8b4a0', fg: '#2b160d' },
   bins: { engine: true, mpv: true, swaybg: false, ffmpeg: true },
 };
-const monitors = [{ name: 'DP-1', width: 2560, height: 1440, refresh: 165, scale: 1, x: 0, y: 0, desc: 'Dell S2721DGF', focused: true }];
+const monitors = [{ name: 'DP-1', width: 2560, height: 1440, refresh: 165, scale: 1, x: 0, y: 0, desc: 'Dell S2721DGF', focused: true }, { name: 'HDMI-A-1', width: 1920, height: 1080, refresh: 60, scale: 1, x: 2560, y: 180, desc: 'LG 24MP', focused: false }];
 window.FIX = {
   init: { state, monitors, library: lib, sources: [{ id: 'workshop', name: 'Steam Workshop' }, { id: 'motionbgs', name: 'MotionBGs' }, { id: 'moewalls', name: 'MoeWalls' }] },
-  library: lib, monitors, settings: () => state, favorite: () => state, apply: () => state, stop: () => state, favicons: {},
+  library: lib, monitors, settings: p => (Object.assign(state.settings, p), state), retheme: () => state, favorite: () => state, apply: () => state, stop: () => state, favicons: {},
   browse: ({ source }) => ({ hasMore: true, items: ['ridge', 'tokyo', 'rain', 'sunset', 'space', 'ocean', 'cat', 'train', 'garden', 'storm', 'castle', 'bloom'].map((s, i) => ({
     uid: `${source}:${s}`, source, remoteId: s, title: `${s[0].toUpperCase()}${s.slice(1)} ${['live wallpaper', 'loop', '4K'][i % 3]}`, type: 'video', installed: i === 2,
     thumb: pic(s), remoteThumb: pic(s), previewVideo: '', page: '', tags: ['Anime', 'Nature', 'Game'].slice(0, 1 + i % 3), rating: 'Everyone', subs: 1200 * (i + 1) })) }),
