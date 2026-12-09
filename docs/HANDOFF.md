@@ -2,6 +2,14 @@
 
 Read this first in a new session, then `docs/ROADMAP.md` and `docs/TESTING.md`.
 
+## Update 2026-12-09 night (read first, then the section below)
+- Decisions: per-app colours inside apps (desktop chrome keeps the wallpaper accent); LibreWolf replaces Firefox (its own apt repo, pinned); Super+Shift+S = area screenshot, Print = screen (Iridium/Windows), scratchpad binds dropped.
+- Published to the repo (torii-desktop 0.1.202612091405): LibreWolf source + pin, rofi like the user's, Foot shown as Terminal (footclient/foot-server hidden), Mendii Fix all, Super+? shortcut sheet (`tunii --keys`), Tunii night light schedule + power modes limited to what the PC has, Storii auto-fetches the catalog (empty catalog was why search found nothing), Liner via GitHub .deb (checksum-verified; WEB_APPS in storii), Sober, Modrinth, category examples, square windows (Hyprland draws border + rounding), hover-only scrollbars, edge fades, per-visit page containers + "That didn't load" retry, narrow-window icon sidebar, xdg-utils + iproute2 (xdg-open was MISSING from the v0.1 ISO: every "open link" and Tunii Default apps were broken).
+- Button-mash report: ~/.cache/torii-vm/agent-mash2/REPORT.md (all real items fixed).
+- ISO rebuilt 09:23 (SQUASH_LEVEL=3, 2.4 GiB, has LibreWolf, no Firefox). A release build needs SQUASH_COMP=xz and may now exceed GitHub's 2 GiB limit (LibreWolf is ~150 MB): check before releasing, SourceForge has no limit.
+- OPEN: hover in the user's VM did nothing (cursor changed, no :hover paint) before the virgl change; Chromium shows hover rules fire, so it is WebKit-in-VM rendering. Ask the user if it persists, debug live. Not verified in real WebKit: colours, fades, compact sidebar, night light on real hardware.
+- Next: the user's VM install test of the new ISO (`~/.cache/torii-vm/you/run.sh fresh`, ask first: wipes the test disk).
+
 ## Start here (2026-12-09, evening)
 **v0.1 IS RELEASED.** Nothing in the release flow is pending.
 - GitHub release v0.1 (ISO 2,035,634,176 bytes, xz build, sha256 ff979773...51bdc3) with notes:
