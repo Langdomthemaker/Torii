@@ -257,7 +257,7 @@ function cardSub(it) {
   return parts.filter(Boolean).join(' · ');
 }
 
-function localOf(it) { return S.library.find(l => l.uid === it.uid); }
+function localOf(it) { return (S.library || []).find(l => l.uid === it.uid); }
 function ready(it) { return !!(it.file || it.dir || localOf(it)); }
 
 function actionButton(it, big) {
@@ -368,16 +368,16 @@ function paintRing(el, j) {
 
 // ── library ──────────────────────────────────────────────────────────
 function counts() {
-  const L = S.library;
+  const L = S.library || [];
   $('#cnt-all').textContent = L.length || '';
   $('#cnt-ws').textContent = L.filter(i => i.source === 'workshop').length || '';
   $('#cnt-dl').textContent = L.filter(i => i.source !== 'workshop').length || '';
-  $('#cnt-fav').textContent = (S.app && S.app.favorites.length) || '';
+  $('#cnt-fav').textContent = (S.app && S.app.favorites && S.app.favorites.length) || '';
 }
 
 function renderLibrary() {
   const v = $('#view');
-  let L = S.library.slice();
+  let L = (S.library || []).slice();
   if (S.filter === 'workshop') L = L.filter(i => i.source === 'workshop');
   if (S.filter === 'downloads') L = L.filter(i => i.source !== 'workshop');
   if (S.filter === 'favorites') L = L.filter(i => isFav(i.uid));

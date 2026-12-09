@@ -114,6 +114,7 @@ async function add(v) {
 async function keys(v) {
   v.append(head('Keys', 'Switch games are locked with keys that only your own console has. Portii needs a copy of them to open games you dumped. Homebrew needs no keys.'));
   const paint = k => {
+    k = k || {};
     box.innerHTML = '';
     box.append(row('prod.keys', k.prod ? 'Copied into Portii' : 'Needed for games', h(`<span class="badge ${k.prod ? 'ok' : 'warn'}">${k.prod ? 'Ready' : 'Missing'}</span>`)));
     box.append(row('title.keys', k.title ? 'Copied into Portii' : 'Optional: some games need it', h(`<span class="badge ${k.title ? 'ok' : ''}">${k.title ? 'Ready' : 'Not there'}</span>`)));
@@ -138,6 +139,7 @@ async function switchPage(v) {
   v.append(box);
   const busy = (b, p) => { const was = b.innerHTML; b.disabled = true; b.innerHTML = '<span class="spinner" style="width:14px;height:14px;border-width:2px"></span>' + b.textContent; return p.finally(() => { b.disabled = false; b.innerHTML = was; }); };
   const paint = s => {
+    s = s || {};
     box.innerHTML = '';
     const step = (n, done, t, d, ctl) => {
       const r = row(`${n}. ${t}`, d, ctl || h(`<span class="badge ${done ? 'ok' : ''}">${done ? 'Done' : 'To do'}</span>`));

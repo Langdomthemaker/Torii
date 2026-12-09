@@ -173,7 +173,9 @@ async function removeDialog(a, after) {
   const back = h('<div class="modal-back"><div class="modal box"><div class="empty" style="padding:30px"><div class="spinner"></div></div></div></div>');
   document.body.append(back);
   const m = back.querySelector('.modal');
-  const close = () => back.remove();
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  const close = () => { document.removeEventListener('keydown', onKey); back.remove(); };
+  document.addEventListener('keydown', onKey);
   back.onclick = e => { if (e.target === back) close(); };
   let plan, prefs;
   try { [plan, { prefs }] = await Promise.all([call('removePlan', a), call('prefs')]); } catch (e) { close(); toast(`Can't remove ${a.name}`, String(e), true); return; }

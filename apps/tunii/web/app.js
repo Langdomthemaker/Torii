@@ -266,8 +266,8 @@ async function defaults(v) {
       if (!items.length) return;
       box.append(row(label, '', select(items, cur, id => call('setDefault', { kind, id }).then(paint, fail('Not changed')))));
     };
-    pick('browser', 'Web browser', d.browsers, d.browser);
-    pick('files', 'Files', d.fileManagers, d.files);
+    pick('browser', 'Web browser', d.browsers || [], d.browser);
+    pick('files', 'Files', d.fileManagers || [], d.files);
   };
   paint(await call('defaults'));
 }

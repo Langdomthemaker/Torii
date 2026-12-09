@@ -178,3 +178,5 @@ body.busy::before { opacity: 1; animation: busy 1.1s ease-in-out infinite; }
   .nav .badge, .nav .count, .nav > span:not(.ic):not([class]) { display: none; }
   .view { padding-left: 14px; padding-right: 14px; }
 }
+
+::placeholder { color: var(--faint); opacity: 1; }
