@@ -40,6 +40,13 @@ New since 12-08:
   `runtime/sinch_rt.c` saves the profile at quick_exit. Baseline Skyward Sword HD headless uncapped: ~84 fps
   (nice 19). A -march=native rebuild was running to compare; check, then run Sinch's suite
   (`tests/run_recomp_test.sh`, must say 61 passed) before committing with Sinch's identity (its HANDOFF).
+- 12-09 later: UNCOMMITTED in sinch-xlate: sinch.py opt_flags (-march=native, SINCH_PGO), sinch_rt.c
+  at_quick_exit profile save, vk.c no-Vulkan stub now defines vk_stall_ns/vk_stall_n (the link bug).
+  -march=native measured: no gain (SS HD ~80 vs ~84 fps, noise). Real bottleneck seen: one GPU wait
+  (flush) per frame (5482 waits / 5482 frames), so CPU and GPU take turns; pipeline frames instead.
+  This host has no /usr/include/vulkan: build with CPATH=~/Downloads/sinch-win-deps/Vulkan-Headers-1.4.369/include
+  or the game silently builds without Vulkan. The SS HD build in build/01002DA013484000 was rebuilt that way.
+  Audio still choppy (user, 12-09). A different agent owns Sinch/Portii from here.
 - Next from the audit: compressed textures on the GPU (BC passthrough, ASTC decode not to RGBA32F),
   push descriptors, async pipeline compiles, Portii "Optimize this game" button for PGO.
 - Skyward Sword audio still glitches (user confirmed 12-09). Sinch HANDOFF "Audio" section has the chain.
