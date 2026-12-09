@@ -1,11 +1,7 @@
 // Torii apps: the shared page side. window.torii = { call, on, h, esc, toast, nav, icon, fmt }.
 (() => {
   const T = window.__TAURI__;
-  const root = document.documentElement;
 
-  const paint = a => {
-    if (a && a.bg) { root.style.setProperty('--accent', a.bg); root.style.setProperty('--on-accent', a.fg || '#111'); }
-  };
   // anything slower than a blink shows the loading bar (body.busy) until every call is back
   let pending = 0, busyT;
   const busy = d => { pending += d; clearTimeout(busyT); if (pending > 0) busyT = setTimeout(() => document.body.classList.add('busy'), 150); else document.body.classList.remove('busy'); };
@@ -91,9 +87,6 @@
 
   window.torii = { call, on, h, esc, toast, nav, icon, fmt };
 
-  // accent: now, and whenever Decorii recolors the desktop
-  call('accent').then(paint).catch(() => {});
-  on('accent', paint);
 
   // a Torii app is one page: no form submit or link may navigate it away (that leaves an empty, see-through window)
   document.addEventListener('submit', e => e.preventDefault(), true);

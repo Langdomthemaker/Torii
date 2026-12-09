@@ -4,14 +4,9 @@
   const CH = ['init', 'library', 'monitors', 'browse', 'apply', 'stop', 'restore', 'settings', 'favorite', 'download', 'cancel',
     'remove', 'importFiles', 'openExternal', 'openSteam', 'showFolder', 'properties', 'setProperties', 'log', 'win', 'retheme'];
   const api = {};
-  // Torii look: the page's one accent is the wallpaper's (every state the backend sends carries it)
-  const paint = st => {
-    const a = st && (st.accent || (st.state && st.state.accent));
-    if (a && a.bg) { document.documentElement.style.setProperty('--accent', a.bg); document.documentElement.style.setProperty('--on-accent', a.fg || '#111'); }
-    return st;
-  };
-  for (const c of CH) api[c] = (...args) => T.core.invoke('call', { ch: c, args }).then(paint);
-  api.on = (ch, fn) => T.event.listen(ch, e => fn(ch === 'state' ? paint(e.payload) : e.payload));
+  // Decorii's own colour is its accent (kit rule); the wallpaper accent it makes colours the desktop, not apps
+  for (const c of CH) api[c] = (...args) => T.core.invoke('call', { ch: c, args });
+  api.on = (ch, fn) => T.event.listen(ch, e => fn(e.payload));
   window.prism = api;
   // Discover + Workshop rows show the sites' own icons instead of drawn ones
   addEventListener('load', () => T.core.invoke('call', { ch: 'favicons', args: [] }).then(icons => {

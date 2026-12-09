@@ -1,4 +1,4 @@
-/* Torii look: one solid accent from the wallpaper (shim.js sets --accent), the system font, real compositor blur behind the window */
+/* Torii look: Decorii's own pop colour (--brand) as the accent, the system font, real compositor blur behind the window */
 :root {
   --r: 20px;
   --bg: rgba(10, 12, 20, .58);
@@ -10,8 +10,8 @@
   --text: #eef2ff;
   --dim: rgba(236, 238, 245, .8);
   --faint: rgba(236, 238, 245, .58);
-  --accent: #e8b4a0;
-  --on-accent: #2b160d;
+  --accent: var(--brand);
+  --on-accent: #16110a;
   --a1: var(--accent);
   --a2: var(--accent);
   --a3: var(--accent);
@@ -405,8 +405,8 @@ body.idle *, body.idle *::before, body.idle *::after {
 .nav .fav { transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); }
 .nav:hover { transform: translateX(2px); background: rgba(255, 255, 255, .08); }
 .nav:hover .ic, .nav.on .ic, .nav:hover .fav { opacity: 1; transform: scale(1.18); }
-.nav.on { background: color-mix(in srgb, var(--pop) 16%, transparent); box-shadow: none; }
-.nav.on::before { left: 0; background: var(--pop); box-shadow: none; }
+.nav.on { background: color-mix(in srgb, var(--brand) 14%, transparent); box-shadow: none; }
+.nav.on::before { left: 0; background: var(--brand); box-shadow: none; }
 .nav.on .ic { color: var(--pop); }
 .card:hover { box-shadow: 0 22px 50px -18px rgba(0, 0, 0, .8), 0 0 0 1px var(--line-2); }
 .spinner { width: 30px; height: 30px; border: 0; animation: spin .9s linear infinite;
