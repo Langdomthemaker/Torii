@@ -1,0 +1,6 @@
+[Desktop Entry]
+# Torii: foot's helper modes, not apps to open (this copy hides them; /usr/local wins over /usr)
+Type=Application
+Name=footclient
+Exec=false
+NoDisplay=true

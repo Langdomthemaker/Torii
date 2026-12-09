@@ -1,4 +1,5 @@
 // Torii's own apps update themselves overnight too, like Debian's security fixes (nothing reboots).
 Unattended-Upgrade::Origins-Pattern {
         "origin=Torii,label=Torii";
+        "origin=LibreWolf Software Repository";   // browser security fixes as soon as they ship
 };

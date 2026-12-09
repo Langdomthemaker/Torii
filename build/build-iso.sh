@@ -99,6 +99,10 @@ echo "$NVIDIA_KEYRING_SHA256  $NV_DEB" | sha256sum -c --quiet || { rm -f "$NV_DE
 cp "$NV_DEB" "$ROOTFS/tmp/cuda-keyring.deb"
 inchroot dpkg -i /tmp/cuda-keyring.deb
 install -D -m644 "$ROOT/overlay/etc/apt/preferences.d/torii-nvidia" "$ROOTFS/etc/apt/preferences.d/torii-nvidia"
+# LibreWolf's repo (the browser isn't in Debian); key and pin come from the overlay
+install -D -m644 "$ROOT/overlay/usr/share/keyrings/librewolf-archive-keyring.gpg" "$ROOTFS/usr/share/keyrings/librewolf-archive-keyring.gpg"
+install -D -m644 "$ROOT/overlay/etc/apt/sources.list.d/librewolf.sources" "$ROOTFS/etc/apt/sources.list.d/librewolf.sources"
+install -D -m644 "$ROOT/overlay/etc/apt/preferences.d/torii-librewolf" "$ROOTFS/etc/apt/preferences.d/torii-librewolf"
 inchroot dpkg --add-architecture i386
 inchroot apt-get update
 

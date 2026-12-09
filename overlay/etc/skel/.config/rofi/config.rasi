@@ -16,7 +16,7 @@ configuration {
 
 * {
     /* defaults; colors.rasi (imported at the end, written by Decorii from your wallpaper) overrides them */
-    main-bg:          #1c1e22d9;
+    main-bg:          #1c1e22c4;
     main-ex:          #ffffff12;
     accent:           #5e81acff;
     accent-fg:        #ffffffff;
@@ -36,7 +36,7 @@ window {
     background-color: @main-bg;
     border:           1px solid;
     border-color:     @glass-line;
-    border-radius:    16px;
+    border-radius:    26px;
     padding:          0;
 }
 
@@ -50,8 +50,8 @@ inputbar {
     background-color: @main-ex;
     border:           1px solid;
     border-color:     @glass-line;
-    border-radius:    16px;
-    padding:          12px 16px;
+    border-radius:    999px;
+    padding:          11px 18px;
     spacing:          12px;
     children:         [ search-icon, entry ];
 }
@@ -73,16 +73,17 @@ entry {
 listview {
     lines:        8;
     columns:      1;
-    spacing:      2px;
+    spacing:      3px;
+    border:       0;   /* rofi's built-in theme draws a dashed line here */
     fixed-height: false;
     scrollbar:    false;
     cycle:        true;
 }
 
 element {
-    padding:          10px 14px;
-    spacing:          14px;
-    border-radius:    12px;
+    padding:          9px 14px;
+    spacing:          12px;
+    border-radius:    16px;
     background-color: transparent;
 }
 element normal.normal, element alternate.normal, element normal.urgent { background-color: transparent; text-color: @fg; }
@@ -93,7 +94,7 @@ element selected.normal, element selected.active {
 }
 
 element-icon {
-    size:             24px;
+    size:             26px;
     vertical-align:   0.5;
     background-color: transparent;
     text-color:       inherit;

@@ -299,9 +299,6 @@ for i = 1, 10 do
     hl.bind(mainMod .. " + SHIFT + " .. key,     hl.dsp.window.move({ workspace = i }), { description = "Move the window to workspace " .. i })
 end
 
--- Example special workspace (scratchpad)
-hl.bind(mainMod .. " + S",         hl.dsp.workspace.toggle_special("magic"), { description = "Show or hide the scratchpad" })
-hl.bind(mainMod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic" }), { description = "Move the window to the scratchpad" })
 
 -- Scroll through existing workspaces with mainMod + scroll
 hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }), { description = "Next workspace" })
@@ -312,9 +309,9 @@ hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true , desc
 hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true , description = "Resize the window" })
 
 -- Laptop multimedia keys for volume and LCD brightness
--- Screenshots: Print = drag an area, copied to the clipboard; Shift+Print = whole screen, saved + copied
-hl.bind("Print", hl.dsp.exec_cmd([[sh -c 'grim -g "$(slurp)" - | wl-copy']]), { description = "Screenshot an area (copied)" })
-hl.bind("SHIFT + Print", hl.dsp.exec_cmd([[sh -c 'd="$HOME/Pictures/Screenshots"; mkdir -p "$d"; f="$d/$(date +%F_%H-%M-%S).png"; grim "$f" && wl-copy < "$f"']]), { description = "Screenshot the screen (saved to Pictures)" })
+-- Screenshots like Windows and Iridium: Super+Shift+S = drag an area, copied; Print = whole screen, saved + copied
+hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd([[sh -c 'grim -g "$(slurp)" - | wl-copy']]), { description = "Screenshot an area (copied)" })
+hl.bind("Print", hl.dsp.exec_cmd([[sh -c 'd="$HOME/Pictures/Screenshots"; mkdir -p "$d"; f="$d/$(date +%F_%H-%M-%S).png"; grim "$f" && wl-copy < "$f"']]), { description = "Screenshot the screen (saved to Pictures)" })
 hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true , description = "Volume up" })
 hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),      { locked = true, repeating = true , description = "Volume down" })
 hl.bind("XF86AudioMute",        hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),     { locked = true, repeating = true , description = "Mute" })

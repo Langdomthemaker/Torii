@@ -67,7 +67,7 @@ cp -a --no-preserve=ownership "$ROOT/overlay/usr/." "$PKG/usr/"
 rm -f "$PKG/usr/lib/os-release"
 chmod 755 "$PKG"/usr/local/bin/* "$PKG"/usr/sbin/*
 # where updates come from + the pin that limits that source to torii-* packages (conffiles: your edits stay)
-CONFS="etc/apt/sources.list.d/torii.sources etc/apt/preferences.d/torii-repo etc/apt/apt.conf.d/52torii-unattended"
+CONFS="etc/apt/sources.list.d/torii.sources etc/apt/preferences.d/torii-repo etc/apt/apt.conf.d/52torii-unattended etc/apt/sources.list.d/librewolf.sources etc/apt/preferences.d/torii-librewolf"
 for f in $CONFS; do install -Dm644 "$ROOT/overlay/$f" "$PKG/$f"; done
 mkdir -p "$PKG/DEBIAN"
 for f in $CONFS; do echo "/$f"; done > "$PKG/DEBIAN/conffiles"

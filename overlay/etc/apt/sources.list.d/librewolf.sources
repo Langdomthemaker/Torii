@@ -1,0 +1,8 @@
+# LibreWolf, Torii's browser (not in Debian): LibreWolf's own repo, the same one Debian's extrepo uses.
+# Key 662E 3CDD 6FE3 2900 2D0C  A5BB 4033 9DD8 2B12 EF16; torii-librewolf in preferences.d keeps it to the browser.
+Types: deb
+URIs: https://repo.librewolf.net
+Suites: librewolf
+Components: main
+Architectures: amd64
+Signed-By: /usr/share/keyrings/librewolf-archive-keyring.gpg

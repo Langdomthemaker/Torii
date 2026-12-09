@@ -35,4 +35,4 @@ fonts-noto-core              # readable font
 fonts-noto-color-emoji       # emoji instead of empty boxes (Termii tips, chats, websites)
 fonts-noto-cjk               # Japanese, Chinese and Korean text (game titles, websites) instead of boxes
 librsvg2-common              # GTK/rofi can read SVG icons (GTK only Recommends it, so it was missing: broken icons)
-firefox-esr                  # web browser
+librewolf                    # web browser (LibreWolf's repo: sources.list.d/librewolf.sources)

@@ -1,0 +1,8 @@
+# LibreWolf's repo may only ever give us LibreWolf, never a replacement for a Debian package.
+Package: *
+Pin: origin repo.librewolf.net
+Pin-Priority: -1
+
+Package: librewolf
+Pin: origin repo.librewolf.net
+Pin-Priority: 500

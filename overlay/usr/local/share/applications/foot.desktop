@@ -1,0 +1,12 @@
+[Desktop Entry]
+# Torii: foot's own entry, named for what it is (this copy wins over /usr/share)
+Type=Application
+Name=Terminal
+GenericName=Terminal
+Comment=Type commands (Termii teaches them)
+Exec=foot
+Icon=foot
+Terminal=false
+Categories=System;TerminalEmulator;
+Keywords=shell;prompt;command;commandline;foot;
+StartupWMClass=foot

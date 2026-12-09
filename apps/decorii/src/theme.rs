@@ -93,10 +93,10 @@ pub fn files(p: &Palette) -> Vec<(&'static str, String)> {
         (
             "rofi/colors.rasi",
             format!(
-                "/* torii: written by Decorii from your wallpaper */\n* {{\n    main-bg: #{}d9;\n    accent: #{}ff;\n    accent-fg: #{}ff;\n    \
+                "/* torii: written by Decorii from your wallpaper */\n* {{\n    main-bg: #{}c4;\n    accent: #{}ff;\n    accent-fg: #{}ff;\n    \
                  fg: #{}ff;\n    dim-fg: #{}c0;\n    sel-bg: #{}ff;\n    sel-fg: #{}ff;\n}}\n",
                 x(d.surface_container), x(d.primary), x(d.on_primary), x(d.on_surface), x(d.on_surface_variant),
-                x(d.primary_container), x(d.on_primary_container)
+                x(d.primary), x(d.on_primary)
             ),
         ),
         (

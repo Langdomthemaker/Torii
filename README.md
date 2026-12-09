@@ -75,7 +75,7 @@ boot menu; the restore swaps the root subvolume inside the initramfs and keeps t
 subvolume.
 
 **Security.** systemd-resolved with DNS-over-TLS to Quad9 and no plain-text fallback, random Wi-Fi MAC,
-ufw denying incoming, AppArmor, sysctl and slab/stack hardening, Firefox telemetry off by policy. SysRq
+ufw denying incoming, AppArmor, sysctl and slab/stack hardening, LibreWolf as the browser (no telemetry). SysRq
 allows only sync, read-only remount and reboot. None of it touches the GPU path or the scheduler.
 
 **Performance.** `preempt=full`, zram (zstd) with zswap off, `vm.max_map_count`, BBR, per-disk I/O

@@ -468,7 +468,7 @@ pub fn is_game(class: &str) -> bool {
 /// Fullscreen windows that are NOT games: the wallpaper keeps running for these.
 pub fn is_not_game(class: &str) -> bool {
     let c = class.to_ascii_lowercase();
-    let apps = ["zen", "firefox", "chrom", "brave", "vivaldi", "mpv", "vlc", "celluloid", "kitty", "alacritty", "foot", "wezterm", "code",
+    let apps = ["zen", "firefox", "librewolf", "chrom", "brave", "vivaldi", "mpv", "vlc", "celluloid", "kitty", "alacritty", "foot", "wezterm", "code",
         "obsidian", "discord", "vesktop", "spotify", "decorii", "prismlauncher", "termii", "electron", "steamwebhelper", "nautilus", "dolphin", "thunar",
         "imv", "feh", "loupe", "okular", "evince", "libreoffice"];
     c.ends_with("steam") || apps.iter().any(|a| c.contains(a))

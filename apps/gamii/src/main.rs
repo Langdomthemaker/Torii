@@ -449,7 +449,7 @@ fn processes() -> Value {
         let key = match name.as_str() {
             n if n.starts_with("WebKit") => format!("\u{0}{ppid}"), // resolved to the parent's name below
             n if n.starts_with("steamwebhelper") || n == "steam" => "Steam".to_string(),
-            n if n.starts_with("Isolated Web Co") || n.starts_with("Web Content") || n == "firefox-esr" || n == "firefox" => "Firefox".to_string(),
+            n if n.starts_with("Isolated Web Co") || n.starts_with("Web Content") || n == "firefox-esr" || n == "firefox" || n == "librewolf" => "Web browser".to_string(),
             n => n.to_string(),
         };
         let g = groups.entry(key).or_default();
