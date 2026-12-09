@@ -90,7 +90,7 @@
 
 
   // fade the edge of anything that scrolls, only on the side that has more to show (data-fade="t b l r"; see kit.css)
-  const FADE = '.view, nav, pre.out, .shelf, .chips';
+  const FADE = '.view, nav, pre.out, .shelf, .chips, .modal, .term .log, .picker, .applist';
   const fade = el => {
     const f = [];
     if (el.scrollHeight > el.clientHeight + 1) { if (el.scrollTop > 2) f.push('t'); if (el.scrollTop + el.clientHeight < el.scrollHeight - 2) f.push('b'); }

@@ -22,7 +22,7 @@
     }
   });
   // fade the edge of anything that scrolls, only on the side that has more to show (data-fade; see style.css)
-  const FADE = '.view, nav, .chips';
+  const FADE = '.view, nav, .chips, #chips, .panel .body, .desc';
   const fade = el => {
     const f = [];
     if (el.scrollHeight > el.clientHeight + 1) { if (el.scrollTop > 2) f.push('t'); if (el.scrollTop + el.clientHeight < el.scrollHeight - 2) f.push('b'); }
