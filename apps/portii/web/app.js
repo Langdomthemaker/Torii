@@ -125,6 +125,41 @@ async function keys(v) {
   paint(await call('keys'));
 }
 
+// ---------- play on switch ----------
+async function switchPage(v) {
+  v.append(head('Play on your Switch', 'Your PC runs the game at full speed and sends the picture to your Switch over Wi-Fi. The Switch is the screen and the controller; the PC does the hard work, so games run smoother than they do on the console.'));
+  const box = h('<div class="box"><div class="spinner"></div></div>');
+  v.append(box);
+  const busy = (b, p) => { const was = b.innerHTML; b.disabled = true; b.innerHTML = '<span class="spinner" style="width:14px;height:14px;border-width:2px"></span>' + b.textContent; return p.finally(() => { b.disabled = false; b.innerHTML = was; }); };
+  const paint = s => {
+    box.innerHTML = '';
+    const step = (n, done, t, d, ctl) => {
+      const r = row(`${n}. ${t}`, d, ctl || h(`<span class="badge ${done ? 'ok' : ''}">${done ? 'Done' : 'To do'}</span>`));
+      if (done) r.classList.add('done');
+      box.append(r);
+    };
+    const get = h(`<button class="btn small primary">${icon('down')}Get Sunshine</button>`);
+    get.onclick = () => busy(get, call('streamInstall')).then(s2 => { paint(s2); toast('Sunshine installed', 'It sends the picture to your Switch'); }, fail('Not installed'));
+    step(1, s.installed, 'Get Sunshine on this PC', 'The free streaming program Portii uses. It comes from Flathub, like apps in Storii', s.installed ? null : get);
+    const ports = h(`<button class="btn small primary">${icon('lock')}Allow it</button>`);
+    ports.onclick = () => busy(ports, call('streamPorts')).then(s2 => { paint(s2); toast('Allowed', 'Only devices on your home network can connect'); }, fail('Not changed'));
+    step(2, s.ports || !s.ufw, 'Let your Switch reach the PC', 'Opens Sunshine\'s ports in the firewall for your home network only, never the internet', s.ports || !s.ufw ? null : ports);
+    step(3, false, 'Put Moonlight on your Switch', 'On a Switch running homebrew: copy Moonlight-Switch (moonlight.nro, from its GitHub releases) to /switch on the SD card, then open it from the Homebrew Menu',
+      h('<span class="badge">On the Switch</span>'));
+    const go = h(`<button class="btn small primary">${icon('play')}${s.running ? 'Update game list' : 'Start'}</button>`);
+    go.disabled = !s.installed;
+    go.onclick = () => busy(go, call('streamStart')).then(r => { toast(`${r.games} game${r.games === 1 ? '' : 's'} ready on the Switch`, 'Pick one in Moonlight'); setTimeout(() => call('streamState').then(paint), 3000); }, fail('Could not start'));
+    step(4, s.running, 'Start streaming', 'Each finished game in your Library shows up by name in Moonlight. Picking one starts it here', go);
+    const pair = h(`<button class="btn small">${icon('lock')}Enter the PIN</button>`);
+    pair.disabled = !s.running;
+    pair.onclick = () => call('streamPair');
+    step(5, false, 'Pair once', 'The first time, Moonlight shows a 4-digit PIN. Type it on the page this opens (Sunshine asks you to make a login the very first time)', pair);
+    if (s.addresses.length) box.append(row('This PC\'s address', 'Moonlight usually finds the PC by itself. If not, add it by hand with this address', h(`<span class="mono">${s.addresses.map(esc).join(', ')}</span>`)));
+  };
+  paint(await call('streamState'));
+  v.append(h('<div class="tip" style="margin-top:14px">' + icon('info') + '<div>For the smoothest picture, put the PC on a cable and the Switch near the router (5 GHz Wi-Fi). Moonlight\'s settings on the Switch: 720p, 60 FPS, around 15 Mbps is a good start. Games run in handheld mode while streaming, which looks right on the Switch screen and leaves the PC more power for frames.</div></div>'));
+}
+
 // ---------- saves ----------
 async function saves(v) {
   v.append(head('Saves', 'Each game keeps its saves in its own folder. Removing a game keeps them.'));
@@ -171,4 +206,4 @@ function help(v) {
   v.append(box);
 }
 
-nav({ library, add, keys, saves, settings, help });
+nav({ library, add, keys, switch: switchPage, saves, settings, help });

@@ -15,6 +15,8 @@ window.FIX = {
     { file: 'Old Thing [0100DEAD00030800].nsp', name: 'Old Thing', size: '', orphan: true },
   ] },
   progress: null, playing: null,
+  streamState: { installed: true, running: false, ports: false, ufw: true, addresses: ['192.168.1.20'] },
+  streamStart: { games: 2 }, streamSync: { games: 2 },
   keys: { prod: true, title: false, found: '/home/you/.switch' },
   settings: { folder: '/home/you/Games/Switch', uncapNew: false, docked: true },
   setSettings: p => Object.assign(FIX.settings, p),

@@ -2,6 +2,7 @@
 //! your own console (NSP / XCI / NSZ, plus its update) in the games folder: Portii turns it into a PC program once,
 //! then Play. Games live in ~/.local/share/portii/games/<id>, saves in .../saves/<id> (removing a game keeps saves).
 //! Same library layout as the first (GTK) Portii, so games added there show up here. The window is web/ (Tauri).
+mod stream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
@@ -278,6 +279,24 @@ fn progress() -> Value {
 static PLAYING: Mutex<Option<(String, Child)>> = Mutex::new(None);
 
 /// The game as a PC program: its own save folder, frame cap lifted if asked. Output in play.log.
+/// `handheld`: draw the handheld look (streaming to the Switch's 720p screen) whatever the TV-mode setting says.
+fn game_cmd(g: &Game, handheld: bool) -> Result<Command, String> {
+    let saves = data_dir().join("saves").join(g.id());
+    std::fs::create_dir_all(&saves).map_err(|e| e.to_string())?;
+    let log = std::fs::File::create(g.dir.join("play.log")).map_err(|e| e.to_string())?;
+    // through GameMode when it's there, like Gamii does for Steam games
+    let gm = Path::new("/usr/bin/gamemoderun").exists();
+    let mut c = Command::new(if gm { PathBuf::from("gamemoderun") } else { g.dir.join("game") });
+    if gm { c.arg(g.dir.join("game")); }
+    // SINCH_THREADS=1 only matters when a game is stopped: play.log then says what each thread was doing
+    c.arg(g.dir.join("image.bin")).env("SINCH_SAVE", &saves).env("SINCH_THREADS", "1")
+        .stdin(Stdio::null()).stdout(log.try_clone().map_err(|e| e.to_string())?).stderr(log);
+    if g.dir.join("romfs.bin").is_file() { c.env("SINCH_ROMFS", g.dir.join("romfs.bin")); }
+    if g.uncap { c.env("SINCH_UNCAP", "1"); }
+    if !handheld && settings()["docked"].as_bool() != Some(false) { c.env("SINCH_DOCKED", "1"); }   // TV mode: games pick their 1080p look
+    Ok(c)
+}
+
 fn play(g: &Game) -> Result<(), String> {
     let mut p = PLAYING.lock().unwrap();
     if let Some((_, c)) = p.as_mut() {
@@ -285,20 +304,7 @@ fn play(g: &Game) -> Result<(), String> {
             return Err("A game is already running: close it first".into());
         }
     }
-    let saves = data_dir().join("saves").join(g.id());
-    std::fs::create_dir_all(&saves).map_err(|e| e.to_string())?;
-    let log = std::fs::File::create(g.dir.join("play.log")).map_err(|e| e.to_string())?;
-    let st = settings();
-    // through GameMode when it's there, like Gamii does for Steam games
-    let gm = Path::new("/usr/bin/gamemoderun").exists();
-    let mut c = Command::new(if gm { PathBuf::from("gamemoderun") } else { g.dir.join("game") });
-    if gm { c.arg(g.dir.join("game")); }
-    c.arg(g.dir.join("image.bin")).env("SINCH_SAVE", &saves).env("SINCH_THREADS", "1")
-        .stdin(Stdio::null()).stdout(log.try_clone().map_err(|e| e.to_string())?).stderr(log);
-    if g.dir.join("romfs.bin").is_file() { c.env("SINCH_ROMFS", g.dir.join("romfs.bin")); }
-    if g.uncap { c.env("SINCH_UNCAP", "1"); }
-    if st["docked"].as_bool() != Some(false) { c.env("SINCH_DOCKED", "1"); }   // TV mode: games pick their 1080p look
-    let child = c.spawn().map_err(|e| e.to_string())?;
+    let child = game_cmd(g, false)?.spawn().map_err(|e| e.to_string())?;
     *p = Some((g.id(), child));
     Ok(())
 }
@@ -388,6 +394,7 @@ fn dispatch(ch: &str, a: &[Value]) -> Result<Value, String> {
         "setSettings" => set_settings(&arg)?,
         "saves" => saves(),
         "backupSaves" => json!(backup_saves()?),
+        c if c.starts_with("stream") => stream::dispatch(c, || games(&data_dir()).into_iter().filter(|g| g.built).map(|g| (g.id(), g.name)).collect())?,
         "openFolder" => {
             let p = match s { "games" => folder(), "saves" => data_dir().join("saves"), "keys" => torii_web::home().join(".switch"), _ => return Err("which folder?".into()) };
             let _ = std::fs::create_dir_all(&p);
@@ -399,6 +406,17 @@ fn dispatch(ch: &str, a: &[Value]) -> Result<Value, String> {
 }
 
 fn main() {
+    // `portii --play ID [--handheld]`: run one game and wait for it (what Sunshine starts when the Switch picks it)
+    let args: Vec<String> = std::env::args().collect();
+    if args.get(1).map(String::as_str) == Some("--play") {
+        let code = match game(args.get(2).map(String::as_str).unwrap_or_default())
+            .and_then(|g| game_cmd(&g, args.iter().any(|a| a == "--handheld")))
+            .and_then(|mut c| c.status().map_err(|e| e.to_string())) {
+            Ok(st) => st.code().unwrap_or(1),
+            Err(e) => { eprintln!("portii: {e}"); 1 }
+        };
+        std::process::exit(code);
+    }
     torii_web::app("org.torii.Portii", tauri::generate_context!(), dispatch);
 }
 
