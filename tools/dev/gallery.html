@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Torii previews</title>
+<style>
+body { margin: 0; font: 14px system-ui, sans-serif; background: #15181f; color: #e8eaf0; }
+header { position: sticky; top: 0; z-index: 2; display: flex; gap: 12px; align-items: center; padding: 12px 20px; background: #15181fee; border-bottom: 1px solid #2a2f3a; }
+header b { font-size: 16px; } header small { color: #8a90a0; }
+header select { margin-left: auto; background: #222733; color: inherit; border: 1px solid #333a48; border-radius: 8px; padding: 5px 8px; }
+main { padding: 18px 20px; display: grid; gap: 18px; grid-template-columns: repeat(auto-fill, minmax(560px, 1fr)); }
+figure { margin: 0; background: #1c2029; border: 1px solid #2a2f3a; border-radius: 12px; overflow: hidden; }
+figure.new { border-color: #ff9f2e; }
+figure img { display: block; width: 100%; cursor: zoom-in; }
+figcaption { padding: 8px 12px; display: flex; justify-content: space-between; color: #b9bfcc; }
+#big { position: fixed; inset: 0; background: #000d; display: none; place-items: center; z-index: 5; cursor: zoom-out; }
+#big img { max-width: 96vw; max-height: 96vh; }
+</style></head><body>
+<header><b>Torii previews</b><small id="info">newest first · updates by itself</small>
+<select id="app"><option value="">All apps</option></select></header>
+<main id="grid"></main><div id="big"><img alt=""></div>
+<script>
+// shots.json is written by preview.sh: [{name, t}] newest first
+let seen = '', first = null;
+const grid = document.getElementById('grid'), pick = document.getElementById('app'), big = document.getElementById('big');
+big.onclick = () => big.style.display = 'none';
+async function tick() {
+  let list; try { list = await (await fetch('shots.json?' + Date.now())).json(); } catch { return; }
+  const key = JSON.stringify(list) + pick.value;
+  if (key === seen) return; seen = key;
+  const apps = [...new Set(list.map(s => s.name.split('-')[0]))];
+  for (const a of apps) if (![...pick.options].some(o => o.value === a)) pick.add(new Option(a, a));
+  first = first || list[0]?.t;
+  grid.innerHTML = '';
+  for (const s of list.filter(s => !pick.value || s.name.split('-')[0] === pick.value)) {
+    const f = document.createElement('figure');
+    if (s.t > first) f.className = 'new';
+    f.innerHTML = `<img loading="lazy" src="${s.name}.png?${s.t}" alt=""><figcaption><span>${s.name}</span><span>${new Date(s.t * 1000).toLocaleTimeString()}</span></figcaption>`;
+    f.querySelector('img').onclick = e => { big.querySelector('img').src = e.target.src; big.style.display = 'grid'; };
+    grid.append(f);
+  }
+}
+pick.onchange = tick; tick(); setInterval(tick, 2000);
+</script></body></html>

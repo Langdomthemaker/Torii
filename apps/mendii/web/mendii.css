@@ -1,4 +1,4 @@
-:root { --brand: #ff5d6c; }
+:root { --brand: #ff5d6c; --brand-2: #ff9a5c; }
 .nav svg { width: 18px; height: 18px; }
 .check { display: flex; flex-direction: column; gap: 10px; }
 .check .t { display: flex; align-items: center; gap: 10px; }

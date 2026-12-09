@@ -1,4 +1,4 @@
-:root { --brand: #3fd06a; }
+:root { --brand: #22c75f; --brand-2: #e4f23a; }
 .nav svg { width: 18px; height: 18px; }
 .games { --min: 240px; }
 .game { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; text-align: left; display: flex; flex-direction: column; }

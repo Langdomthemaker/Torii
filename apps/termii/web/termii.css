@@ -1,4 +1,4 @@
-:root { --brand: #ffd23f; }
+:root { --brand: #ffd23f; --brand-2: #ff9f2e; }
 .nav svg { width: 18px; height: 18px; }
 #cats { display: flex; flex-direction: column; gap: 1px; }
 .apps { --min: 330px; }

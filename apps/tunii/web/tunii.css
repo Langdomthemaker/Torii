@@ -1,4 +1,4 @@
-:root { --brand: #4c9bff; }
+:root { --brand: #4c9bff; --brand-2: #41d7f5; }
 .nav svg { width: 18px; height: 18px; }
 .box + .box, .box + h2.sec { margin-top: 0; }
 .set { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }

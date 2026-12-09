@@ -1,4 +1,4 @@
-:root { --brand: #ff9f2e; }
+:root { --brand: #ff9f2e; --brand-2: #ffe14a; }
 /* Storii keeps its own orange (its icon), like a console store: it doesn't follow the wallpaper */
 :root { --accent: #f2661c !important; --on-accent: #fff !important; }
 .search svg, .nav svg { width: 18px; height: 18px; }
