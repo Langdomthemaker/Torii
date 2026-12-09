@@ -40,11 +40,13 @@ async function library(v) {
   }
   const grid = h('<div class="grid games"></div>');
   st.games.forEach((g, i) => {
-    const card = h(`<div class="box game"><div class="art ${COLORS[i % 4]}"><span>${esc(g.name.slice(0, 1))}</span></div><div class="info"><b>${esc(g.name)}</b><small>${g.built ? `Ready · ${esc(g.size)}` : 'Not finished: add it again'}</small></div><div class="acts"></div></div>`);
+    const card = h(`<div class="box game"><div class="art ${COLORS[i % 4]}"><span>${esc(g.name.slice(0, 1))}</span></div><div class="info"><b>${esc(g.name)}</b><small>${g.built ? `Ready · ${esc(g.size)}` : 'Not finished yet'}</small></div><div class="acts"></div></div>`);
     const acts = card.querySelector('.acts');
-    const play = h(`<button class="btn primary">${icon('play')}${g.playing ? 'Playing' : 'Play'}</button>`);
-    play.disabled = !g.built || g.playing;
-    play.onclick = async () => {
+    const play = h(`<button class="btn primary">${icon(g.built ? 'play' : 'down')}${g.playing ? 'Playing' : g.built ? 'Play' : 'Finish setup'}</button>`);
+    play.disabled = g.playing;
+    // an unfinished game: finishing it is adding it again, on the Add games page
+    if (!g.built) play.onclick = () => document.querySelector('[data-page=add]').click();
+    else play.onclick = async () => {
       try { await call('play', g.id); play.disabled = true; play.innerHTML = `${icon('play')}Playing`; watchPlay(play); } catch (e) { fail('Didn\'t start')(e); }
     };
     if (g.playing) watchPlay(play);
