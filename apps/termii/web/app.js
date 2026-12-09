@@ -1,4 +1,4 @@
-// Termii: the page. Backend channels: commands, rank, try, apps, launch, drivers, setupDrivers, backup, restore, backups, editConfig, terminal.
+// Termii: the page. Backend channels: commands, rank, try, apps, launch, drivers, setupDrivers, backup, restore, backups, editConfig, terminal, lessons, lessonStart, lessonRun.
 const { call, h, esc, toast, nav, icon } = torii;
 document.querySelectorAll('[data-i]').forEach(s => { s.outerHTML = icon(s.dataset.i); });
 
@@ -88,10 +88,91 @@ function rice(v) {
   v.append(box);
 }
 
+// ---------- lessons: one step at a time, in a practice folder that can't hurt anything ----------
+async function lessons(v) {
+  v.append(h('<div class="head"><div><h1>Lessons</h1><p>Learn the terminal by doing it. Each lesson gives you a practice folder with a few files in it. Type real commands; nothing outside that folder can be touched, so mistakes are free.</p></div></div>'));
+  const grid = h('<div class="grid lessons"></div>');
+  (await call('lessons')).forEach((l, i) => {
+    const b = h(`<button class="box lesson"><div class="n">${i + 1}</div><div class="l"><b>${esc(l.title)}</b><small>${esc(l.about)}</small><small class="meta">${l.steps} steps${l.done ? ` · ${icon('check')} done` : ''}</small></div></button>`);
+    if (l.done) b.classList.add('done');
+    b.onclick = () => { v.innerHTML = ''; lesson(v, l.id); };
+    grid.append(b);
+  });
+  v.append(grid);
+}
+
+async function lesson(v, id) {
+  const L = await call('lessonStart', id);
+  let step = 0;
+  const back = h(`<button class="btn small">Back to lessons</button>`);
+  back.onclick = () => { v.innerHTML = ''; lessons(v); };
+  const again = h(`<button class="btn small">${icon('refresh')}Start over</button>`);
+  again.onclick = () => { v.innerHTML = ''; lesson(v, id); };
+  const top = h(`<div class="head"><div><h1>${esc(L.title)}</h1><p>Type each command in the box and press Enter. Stuck? Press the hint to fill it in.</p></div></div>`);
+  top.append(h('<div style="display:flex;gap:8px"></div>'));
+  top.lastElementChild.append(again, back);
+  const wrap = h('<div class="lesson-wrap"></div>');
+  const steps = h('<div class="box lsteps"></div>');
+  const right = h('<div></div>');
+  const term = h('<div class="term"><div class="log"></div><form><span class="ps"></span><input autocomplete="off" spellcheck="false" aria-label="Type a command"></form></div>');
+  const tree = h('<div class="box tree"><h3>Practice folder</h3><div class="files"></div></div>');
+  right.append(term, tree);
+  wrap.append(steps, right);
+  v.append(top, wrap);
+  const log = term.querySelector('.log'), input = term.querySelector('input'), ps = term.querySelector('.ps');
+  const prompt = cwd => { ps.textContent = `practice${cwd ? '/' + cwd : ''} $`; };
+  const paintTree = (files, cwd) => {
+    const f = tree.querySelector('.files');
+    f.innerHTML = files.length ? '' : '<small style="color:var(--faint)">Empty</small>';
+    files.forEach(p => {
+      const depth = p.replace(/\/$/, '').split('/').length - 1, dir = p.endsWith('/');
+      const name = p.replace(/\/$/, '').split('/').pop() + (dir ? '/' : '');
+      f.append(h(`<div class="f ${dir ? 'dir' : ''} ${dir && p === cwd + '/' ? 'here' : ''}" style="padding-left:${depth * 16}px">${icon(dir ? 'folder' : 'list')}${esc(name)}</div>`));
+    });
+  };
+  const paintSteps = () => {
+    steps.innerHTML = '';
+    L.steps.forEach((s, i) => {
+      const el = h(`<div class="ls ${i < step ? 'ok' : i === step ? 'now' : 'later'}"><div class="n">${i < step ? icon('check') : i + 1}</div><div class="l"><p>${s.say}</p></div></div>`);
+      if (i === step) {
+        const hint = h(`<button class="hint mono">${esc(s.try)}</button>`);
+        hint.title = 'Put it in the box';
+        hint.onclick = () => { input.value = s.try; input.focus(); };
+        el.querySelector('.l').append(hint);
+      }
+      steps.append(el);
+    });
+    if (step >= L.steps.length) steps.append(h(`<div class="finished"><b>Lesson done</b><small>Every command here works the same in a real terminal. Try another lesson, or open a terminal from Your Torii apps.</small></div>`));
+  };
+  prompt(L.cwd); paintTree(L.files, L.cwd); paintSteps();
+  const history = []; let hi = 0;
+  input.addEventListener('keydown', e => {
+    if (e.key === 'ArrowUp' && hi > 0) { input.value = history[--hi]; e.preventDefault(); }
+    if (e.key === 'ArrowDown') { hi = Math.min(history.length, hi + 1); input.value = history[hi] || ''; e.preventDefault(); }
+  });
+  term.querySelector('form').onsubmit = async e => {
+    e.preventDefault();
+    const line = input.value.trim();
+    input.value = '';
+    if (!line) return;
+    history.push(line); hi = history.length;
+    log.append(h(`<div class="cmdline"><span class="ps">${esc(ps.textContent)}</span> ${esc(line)}</div>`));
+    if (line === 'clear') { log.innerHTML = ''; return; }
+    try {
+      const r = await call('lessonRun', { id, step: Math.min(step, L.steps.length - 1), line });
+      if (r.out) log.append(h(`<pre class="${r.ok ? '' : 'err'}">${esc(r.out)}</pre>`));
+      prompt(r.cwd); paintTree(r.files, r.cwd);
+      if (r.passed && step < L.steps.length) { step++; paintSteps(); if (r.finished) toast('Lesson done', 'Nice work.'); }
+    } catch (err) { log.append(h(`<pre class="err">${esc(String(err).replace(/^Error: /, ''))}</pre>`)); }
+    log.scrollTop = log.scrollHeight;
+  };
+  input.focus();
+}
+
 (async () => {
   commands = await call('commands');
   const cats = [...new Set(commands.map(c => c.cat))];
-  const pages = { home, rice, search: v => list(v, `Results for "${q.value.trim()}"`, '', find(q.value)) };
+  const pages = { home, lessons, rice, search: v => list(v, `Results for "${q.value.trim()}"`, '', find(q.value)) };
   const box = document.getElementById('cats');
   for (const cat of cats) {
     const id = `cat:${cat}`;

@@ -27,5 +27,18 @@ window.FIX = {
     { id: 'termii', name: 'Termii', what: 'Learn the terminal', icon: icon('termii') },
   ],
   try: cmd => ({ ran: cmd, out: 'Desktop  Documents  Downloads  Music  Pictures  Videos  Wallpapers', ok: true, note: 'Nice, that worked', rank: { name: 'Explorer', tried: 3, total: 64 } }),
+  lessons: [{ id: 'look', title: 'Look around', about: "Where am I, what's here, and how to move between folders.", steps: 7, done: true },
+    { id: 'files', title: 'Make and move files', about: 'Folders, empty files, copies, renames and deleting.', steps: 6, done: false },
+    { id: 'read', title: 'Read files', about: 'Show a file, just the start or end, and count lines.', steps: 4, done: false },
+    { id: 'find', title: 'Find things', about: 'Search inside files and find files by name.', steps: 4, done: false },
+    { id: 'pipes', title: 'Save output and chain commands', about: 'Write output into files and pass it from one command to the next.', steps: 6, done: false }],
+  lessonStart: { id: 'files', title: 'Make and move files', cwd: '', files: ['inbox/', 'inbox/old.txt', 'inbox/report.txt'], steps: [
+    { say: '<code>mkdir</code> makes a folder (make directory).', try: 'mkdir work' },
+    { say: '<code>touch</code> makes an empty file. Put one in the new folder.', try: 'touch work/plan.txt' },
+    { say: '<code>cp</code> copies: first what, then where to. A folder as the target keeps the name.', try: 'cp inbox/report.txt work/' },
+    { say: '<code>mv</code> moves, and renaming is just moving to a new name.', try: 'mv inbox/old.txt old-draft.txt' },
+    { say: "<code>rm</code> deletes. There's no trash in the terminal: it's gone for good. Here that's fine.", try: 'rm old-draft.txt' },
+    { say: 'A folder with things in it needs <code>-r</code>.', try: 'rm -r inbox' }] },
+  lessonRun: a => ({ out: a.line.startsWith('ls') ? 'inbox  work' : '', ok: true, passed: true, finished: false, cwd: '', files: ['inbox/', 'inbox/old.txt', 'inbox/report.txt', 'work/', 'work/plan.txt'] }),
 };
 }

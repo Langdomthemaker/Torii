@@ -6,6 +6,8 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use torii_web::{json, run, Value};
 
+mod practice;
+
 #[derive(Clone)]
 struct Entry {
     level: String,
@@ -206,6 +208,9 @@ fn dispatch(ch: &str, a: &[Value]) -> Result<Value, String> {
             Value::Null
         }
         "terminal" => { torii_web::spawn(&["foot"]); Value::Null }
+        "lessons" => practice::list(),
+        "lessonStart" => practice::start(arg.as_str().unwrap_or_default())?,
+        "lessonRun" => practice::run_line(arg["id"].as_str().unwrap_or_default(), arg["step"].as_u64().unwrap_or(0) as usize, arg["line"].as_str().unwrap_or_default())?,
         _ => return Err(format!("unknown call {ch}")),
     })
 }
