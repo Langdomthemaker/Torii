@@ -102,8 +102,8 @@
   // window: drag the sidebar/top bar, double-click to maximize, the three dots
   document.addEventListener('mousedown', e => {
     if (e.button !== 0 || !e.target.closest('[data-drag]') || e.target.closest('button, input, select, a, [data-nodrag]')) return;
-    if (e.detail === 2) call('win', 'max'); else T.window.getCurrentWindow().startDragging();
+    if (e.detail === 2) call('win', 'max').catch(() => {}); else T.window.getCurrentWindow().startDragging();
   });
-  document.addEventListener('click', e => { const b = e.target.closest('[data-win]'); if (b) call('win', b.dataset.win); });
-  document.addEventListener('keydown', e => { if (e.ctrlKey && (e.key === 'q' || e.key === 'w')) call('win', 'close'); });
+  document.addEventListener('click', e => { const b = e.target.closest('[data-win]'); if (b) call('win', b.dataset.win).catch(() => {}); });
+  document.addEventListener('keydown', e => { if (e.ctrlKey && (e.key === 'q' || e.key === 'w')) call('win', 'close').catch(() => {}); });
 })();

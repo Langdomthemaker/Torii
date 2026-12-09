@@ -59,10 +59,12 @@ async function ask(v) {
   form.onsubmit = async e => {
     e.preventDefault();
     const text = form.querySelector('input').value.trim();
-    if (!text) return;
+    if (!text || form.dataset.busy) return;
+    form.dataset.busy = '1';
     out.innerHTML = '<div class="empty"><div class="spinner"></div></div>';
-    const r = await call('diagnose', text);
+    const r = await call('diagnose', text).catch(e => ({ error: String(e) })).finally(() => { delete form.dataset.busy; });
     out.innerHTML = '';
+    if (!r || r.error) { out.append(h('<div class="tip">' + icon('info') + `<div>Mendii couldn't check that right now. ${esc((r && r.error) || '')}</div></div>`)); return; }
     if (!r.matched) {
       out.append(h('<div class="tip">' + icon('info') + '<div>Mendii didn\'t recognise that. Try naming the thing that\'s acting up (Wi-Fi, sound, Bluetooth, a game, the screen, an app), or run every check on the Health page.</div></div>'));
       return;

@@ -200,8 +200,8 @@ async function proton(v) {
       box.append(r);
     }
   };
-  call('geLatest').then(t => { document.getElementById('ge-note').textContent = `Newest: ${t}. Downloaded from GitHub and checked against its checksum.`; })
-    .catch(() => { document.getElementById('ge-note').textContent = 'Couldn\'t reach GitHub right now.'; });
+  const note = t => { const n = document.getElementById('ge-note'); if (n) n.textContent = t; };   // the page may be gone by then
+  call('geLatest').then(t => note(`Newest: ${t}. Downloaded from GitHub and checked against its checksum.`), () => note('Couldn\'t reach GitHub right now.'));
   add.onclick = async () => {
     add.disabled = true; add.innerHTML = '<span class="spinner" style="width:16px;height:16px"></span>Downloading (about 500 MB)';
     try { const r = await call('geInstall'); paint(r.list); toast(`${r.installed} is ready`, 'Restart Steam to see it'); }

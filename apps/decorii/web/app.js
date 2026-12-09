@@ -32,7 +32,9 @@ const QUICK = {
   S.ambient = ambient;
   $('.shell').insertAdjacentHTML('beforeend', '<svg width="0" height="0" style="position:absolute"><defs><linearGradient id="ringg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cf5ff"/><stop offset="1" stop-color="#ff8ad8"/></linearGradient></defs></svg>');
 
-  const init = await prism.init();
+  // a failed start still gets a working window (empty library) and says so
+  let init = await prism.init().catch(() => null);
+  if (!init || !init.state) { init = { state: { outputs: {}, favorites: [], we: 'missing' }, monitors: [], library: [] }; toast({ title: 'Decorii couldn\'t read its settings', sub: 'Try closing and opening it again', err: true }); }
   S.app = init.state; S.monitors = init.monitors; S.library = init.library;
 
   prism.on('state', st => { S.app = st; renderNow(); markLive(); if (S.view === 'displays') renderDisplays(); });

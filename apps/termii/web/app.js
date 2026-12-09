@@ -170,7 +170,9 @@ async function lesson(v, id) {
 }
 
 (async () => {
-  commands = await call('commands');
+  // a broken commands file must not leave a blank window: no commands, but every page still works
+  commands = await call('commands').catch(() => null);
+  if (!Array.isArray(commands)) { commands = []; toast('Couldn\'t load the command list', 'Lessons and your apps still work', true); }
   const cats = [...new Set(commands.map(c => c.cat))];
   const pages = { home, lessons, rice, search: v => list(v, `Results for "${q.value.trim()}"`, '', find(q.value)) };
   const box = document.getElementById('cats');
