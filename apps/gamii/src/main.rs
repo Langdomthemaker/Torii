@@ -540,6 +540,14 @@ fn tweaks() -> Value {
     out.push(json!({ "id": "tearing", "title": "Fullscreen games skip the compositor", "ok": tearing,
         "summary": if tearing { "On: fullscreen games draw straight to the screen, lowest input lag" } else { "Off: every frame waits for the desktop, a little more input lag" },
         "fix": (!tearing && hypr.contains("allow_tearing = false")).then_some("Turn it on") }));
+    // ufw's own rules file is root-only on Debian: the fix leaves a marker anyone can read
+    if Path::new("/usr/sbin/ufw").exists() {
+        let open = Path::new("/var/lib/torii/steam-remoteplay").exists();
+        out.push(json!({ "id": "remoteplay", "title": "Steam Remote Play and LAN downloads", "ok": open,
+            "summary": if open { "Allowed through the firewall: stream games to other devices and copy games between your PCs" }
+                       else { "The firewall blocks them. Allow only Steam's ports to stream games to a TV or laptop, or copy games between PCs at home" },
+            "fix": (!open).then_some("Allow Steam's ports") }));
+    }
     out.push(json!({ "id": "ntsync", "title": "NTSYNC", "ok": Path::new("/dev/ntsync").exists(),
         "summary": if Path::new("/dev/ntsync").exists() { "This kernel has it: tweaked games use it" } else { "Needs a newer kernel (6.14+); Torii's backports kernel has it" }, "fix": Value::Null }));
     json!(out)
@@ -550,6 +558,7 @@ fn apply_tweak(id: &str) -> Result<(), String> {
         "mapcount" => run(&["pkexec", "sh", "-c", "echo 'vm.max_map_count = 1048576' > /etc/sysctl.d/80-gamii.conf && sysctl -q -p /etc/sysctl.d/80-gamii.conf"]).map(|_| ()),
         "power" => run(&["powerprofilesctl", "set", "performance"]).map(|_| ()),
         "splitlock" => run(&["pkexec", "sh", "-c", "echo 'kernel.split_lock_mitigate = 0' > /etc/sysctl.d/80-gamii-splitlock.conf && sysctl -q -p /etc/sysctl.d/80-gamii-splitlock.conf"]).map(|_| ()),
+        "remoteplay" => run(&["pkexec", "sh", "-c", "ufw allow 27031:27036/udp comment 'Steam Remote Play' && ufw allow 27036:27037/tcp comment 'Steam Remote Play' && mkdir -p /var/lib/torii && touch /var/lib/torii/steam-remoteplay"]).map(|_| ()),
         "controllers" => run(&["pkexec", "apt-get", "install", "-y", "--no-install-recommends", "steam-devices"]).map(|_| ()),
         "tearing" => {
             let f = torii_web::config_dir().join("hypr/hyprland.lua");
