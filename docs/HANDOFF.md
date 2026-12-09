@@ -43,10 +43,17 @@ New since 12-08:
 - Next from the audit: compressed textures on the GPU (BC passthrough, ASTC decode not to RGBA32F),
   push descriptors, async pipeline compiles, Portii "Optimize this game" button for PGO.
 - Skyward Sword audio still glitches (user confirmed 12-09). Sinch HANDOFF "Audio" section has the chain.
-- Switch 2: user wants it eventually. Honest status: Switch 2 games are ARM64 too, so the CPU translator
-  carries over, but the GPU (Ampere-class, new NVN2 command set), new services and different crypto/
-  formats are all new work, and dumping needs a hacked Switch 2 (none public yet). Plan: keep Sinch's GPU
-  and service layers generic so a Switch 2 backend can slot in; revisit when dumps of one's own games exist.
+- Switch 2: user wants it in Portii/Sinch. Dumping Switch 2 games IS possible now (the user checked; their
+  brother dumps games for Eden-era Switch 2 emulation). Portii plays the user's own dumps. Work needed: the
+  CPU translator carries over (ARM64), but the GPU (Ampere-class, new command set), new system services and
+  new file/crypto formats are new. Plan: keep Sinch's GPU and service layers generic, then add a Switch 2
+  backend after Switch 1 games run well. Look at what the open Switch 2 emulation projects document first.
+- AUDIO IS TOP PRIORITY (user, 12-09): "fix the Skyward Sword audio, or audio for all games." Known so far:
+  the game mixes its own audio and hands audout ~30 buffers/s in movies (needs ~47). audout itself is
+  correct (checked 12-09: queue, release, event, GetReleased). Vsync is a steady 60 Hz (not the cause).
+  Next: measure with SINCH_AUDIO_STATS=1 + SINCH_AUDIO_WAV in the movie AND in gameplay; find what wakes
+  job thread 23 (timer service? nvdec completion? a cv tied to video frame decode) and why it's 25-35 ms.
+  Generic safety net for all games: when a source runs dry, stretch the last few ms instead of 5 ms of silence.
 
 ## After release: projects the user picked (in order)
 1. Gaming performance beyond Windows: own Proton tuning (ntsync, Wine Wayland, shared shader cache).
