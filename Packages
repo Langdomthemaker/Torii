@@ -1,0 +1,38 @@
+Package: torii-desktop
+Architecture: amd64
+Version: 0.1.202612100031
+Priority: optional
+Section: misc
+Maintainer: Torii <Langdomthemaker@users.noreply.github.com>
+Installed-Size: 47508
+Depends: libwebkit2gtk-4.1-0, libmpv2, liblz4-1, libxxhash0, libcairo2, libpango-1.0-0, libpangocairo-1.0-0, libgdk-pixbuf-2.0-0, libwayland-client0, libwayland-cursor0, libxkbcommon0, xdg-utils, iproute2, systemd-timesyncd, plymouth, plymouth-themes, qt6-wayland
+Filename: ./torii-desktop_0.1.202612100031_amd64.deb
+Size: 7993292
+MD5sum: 12e8d1b5301ab6c90f16cb0ded65e0e4
+SHA1: 95d4ebdb059b9dd20dc455db0d3ec310bc96c13c
+SHA256: 00b94ac9a5751721f85b8d7cb9f6e58e76b9f586a5a116ff0f6e10a03bbcf9da
+SHA512: 539c329a67bf07f43727dede4174934b9dfc412295bfed45b8a31b28ae287eac6bd592eeacdef3edd53e8d472d1c59c50b7b1ecd101874115a6418251cd73f69
+Homepage: https://github.com/Langdomthemaker/Torii
+Description: Torii's apps and tools
+ Storii, Decorii, Mendii, Gamii, Tunii and Termii, the torii-* commands, rofi 2.x,
+ mpvpaper and awww, plus the Torii update source. Updates arrive through torii-update.
+
+Package: torii-portii
+Architecture: amd64
+Version: 0.2.0+sinch9ae3408.202612100031
+Priority: optional
+Section: games
+Maintainer: Torii <Langdomthemaker@users.noreply.github.com>
+Installed-Size: 7036
+Depends: torii-desktop, libwebkit2gtk-4.1-0, python3, python3-cryptography, clang, lld, llvm, libvulkan-dev, libavcodec-dev, libsdl2-2.0-0, libpulse0
+Filename: ./torii-portii_0.2.0+sinch9ae3408.202612100031_amd64.deb
+Size: 1408320
+MD5sum: 20e0dacf14bb264ccd08f1305eb8d0aa
+SHA1: 133ba0fa7aa1dbff8e502c236c10e37b17246b34
+SHA256: 57ec10cddb100ff8150a61f499939d3a5f613e4e461f5b63aa509cb43a53757d
+SHA512: 47576785f802cc8d21bbac2045b93dca2c037e20fce89ec25bc692f9e2df0a7cc7fc795452ead72f7e5e0ac6e2d0cc6046e9dbd0b0fa0b44765809445d779b1f
+Homepage: https://github.com/Langdomthemaker/Torii
+Description: Play Switch games you dumped from your own console, as PC games (beta)
+ Portii turns a game dump into a PC program once with Sinch, Torii's Switch-to-PC recompiler, then plays it.
+ Saves are kept per game. Many games don't work yet.
+

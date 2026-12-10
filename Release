@@ -1,0 +1,19 @@
+Architectures: amd64
+Codename: torii
+Date: Thu, 10 Dec 2026 00:31:31 +0000
+Description: Torii's own apps and tools
+Label: Torii
+Origin: Torii
+Suite: stable
+MD5Sum:
+ 2a8b92a558fd8b8c3b58d655c251930e             2098 Packages
+ 4d4c40f4f34a84c5e4349cdf8177123c             1132 Packages.gz
+SHA1:
+ 3621ec30073f083f8741f6c828469fe322e03aa3             2098 Packages
+ 0ee91c789a17db54e10ad4363531d89a3184690b             1132 Packages.gz
+SHA256:
+ 6312ee528321ffa68475c578e3d3271842ad99a5ff750d0d8dcaed99ea3012d1             2098 Packages
+ 67ebe82cc4945109f85d2aba5ee3b1901bcebe5559d6ff579832bdcc752d67a6             1132 Packages.gz
+SHA512:
+ 11fc9fb8e371463b49139fa051b9d829d579686106e0c54e9022d8cd81f4ed0bb743f2da1c6204b8c01fc758d60d0696dca5c073a99c32824557e60747170a28             2098 Packages
+ 89862b9178df6ff2172a9872ccd9beb7001dd8e57b35ef071cf194d96a69be0b7d94d96ab88c6dc240b8b80cf224bb3c2584eb59dfc47b02f56a75533ce86410             1132 Packages.gz

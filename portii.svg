@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><title>Portii</title>
+<defs><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6f9e"/><stop offset="1" stop-color="#e8336f"/></linearGradient>
+<linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<linearGradient id="l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff7d6"/><stop offset="1" stop-color="#ffd36b"/></linearGradient></defs>
+<path d="M150 70h170l62 62v282a32 32 0 0 1-32 32H150a32 32 0 0 1-32-32V102a32 32 0 0 1 32-32z" fill="url(#b)"/>
+<path d="M150 70h170l62 62v80c-90 40-190 40-264 4V102a32 32 0 0 1 32-32z" fill="url(#g)"/>
+<rect x="160" y="150" width="180" height="150" rx="18" fill="url(#l)"/>
+<path d="M214 225h62m-22-26 26 26-26 26" fill="none" stroke="#e8336f" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+<g fill="#b8235a" opacity=".55"><rect x="166" y="380" width="22" height="46" rx="6"/><rect x="204" y="380" width="22" height="46" rx="6"/><rect x="242" y="380" width="22" height="46" rx="6"/><rect x="280" y="380" width="22" height="46" rx="6"/></g>
+</svg>
