@@ -1,5 +1,21 @@
 # Torii: where work stands (handoff, updated 2026-12-09)
 
+## Start here (2026-12-10, after the friend test)
+The user is installing Torii on THEIR OWN machine; work happens there (logs, config, commands they paste), not in the VM. Never screenshot their desktop without asking.
+A friend installed v0.1.1 on real hardware and gave up for CachyOS: lots of real-hardware bugs. Fixed + PUBLISHED (torii-desktop 0.1.202612100031, `sudo torii-update`):
+- Keyboard layout: the installer saves it in /etc/X11/xorg.conf.d/00-keyboard.conf, the desktop read /etc/default/keyboard (so non-US users got US: install password != desktop password). torii-keyboard-sync (postinst + torii-boot-install).
+- Screen share: the installer REMOVED qt6-wayland (packages.conf) so hyprland-share-picker aborted ("no Qt platform plugin wayland"). torii-desktop now Depends on it; packages.conf no longer removes it (ISO fix needs a rebuild).
+- Boot splash (Plymouth, torii-splash-setup), clean boot menu names, systemd-timesyncd, Storii polkit keep-password, fullscreen/minimize buttons via hyprctl (Super+Shift+M shows minimized; Super+M = log out), Tunii Swap left/right + Scroll/One-at-a-time layouts, flat app icons (tools/dev/make-icons.py).
+COMMITTED, NOT PUBLISHED / not in any ISO: Waybar taskbar (skel config + Decorii writes waybar/colors.css; new users only; never rendered), Termii launcher rename ("Termii (learn commands)", no 'terminal' keyword), qt6-wayland not removed by installer.
+OPEN (need the user's machine):
+1. Terminal from the rofi launcher "wouldn't work" for the friend while Super+Q (foot) did. foot.desktop looks right (Exec=foot, /usr/local/share/applications); not reproduced. Ask: `rofi -show drun -filter Terminal 2>&1 | head`.
+2. Main (backports) kernel wouldn't boot, safe kernel did, resolution wrong. Suspect NVIDIA + MOK key not enrolled (blue screen, password torii) or the SECURE cmdline (lockdown=integrity). Need GPU + `journalctl -b -1 -p err`, `mokutil --sb-state`.
+3. "sudo isn't recognized": sudo is fine on a real VM install (/usr/bin/sudo, user in sudo group). Most likely he typed it in Termii (practice sandbox, 17 commands). Unconfirmed.
+4. Discord screen share after the qt6 fix: unverified on hardware. Colour theming "didn't work well", general usability: no specifics yet.
+5. Hyprland output is discarded at login (exec start-hyprland >/dev/null): a failing start shows only a blinking cursor. Consider logging to a file.
+LESSONS: test non-US keyboard installs, the launcher path a new user takes, and real hardware; VM-only passes missed all of the above. Release ISO (xz, <2 GiB) not rebuilt since v0.1.1; rebuild only after the machine fixes.
+
+
 Read this first in a new session, then `docs/ROADMAP.md` and `docs/TESTING.md`.
 
 ## Update 2026-12-09 night (read first, then the section below)
