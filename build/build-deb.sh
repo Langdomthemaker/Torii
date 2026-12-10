@@ -71,14 +71,14 @@ CONFS="etc/apt/sources.list.d/torii.sources etc/apt/preferences.d/torii-repo etc
 for f in $CONFS; do install -Dm644 "$ROOT/overlay/$f" "$PKG/$f"; done
 mkdir -p "$PKG/DEBIAN"
 for f in $CONFS; do echo "/$f"; done > "$PKG/DEBIAN/conffiles"
-printf '#!/bin/sh\n[ "$1" = configure ] && torii-splash-setup || true\n' > "$PKG/DEBIAN/postinst"; chmod 755 "$PKG/DEBIAN/postinst"
+printf '#!/bin/sh\n[ "$1" = configure ] || exit 0; torii-keyboard-sync || true; torii-splash-setup || true\n' > "$PKG/DEBIAN/postinst"; chmod 755 "$PKG/DEBIAN/postinst"
 cat > "$PKG/DEBIAN/control" <<CONTROL
 Package: torii-desktop
 Version: $VER
 Architecture: $ARCH
 Maintainer: Torii <Langdomthemaker@users.noreply.github.com>
 Installed-Size: $(du -sk --exclude=DEBIAN "$PKG" | cut -f1)
-Depends: libwebkit2gtk-4.1-0, libmpv2, liblz4-1, libxxhash0, libcairo2, libpango-1.0-0, libpangocairo-1.0-0, libgdk-pixbuf-2.0-0, libwayland-client0, libwayland-cursor0, libxkbcommon0, xdg-utils, iproute2, systemd-timesyncd, plymouth, plymouth-themes
+Depends: libwebkit2gtk-4.1-0, libmpv2, liblz4-1, libxxhash0, libcairo2, libpango-1.0-0, libpangocairo-1.0-0, libgdk-pixbuf-2.0-0, libwayland-client0, libwayland-cursor0, libxkbcommon0, xdg-utils, iproute2, systemd-timesyncd, plymouth, plymouth-themes, qt6-wayland
 Section: misc
 Priority: optional
 Homepage: https://github.com/Langdomthemaker/Torii

@@ -94,4 +94,5 @@ else
   say "No auto-login: tty1 asks for the account"; torii-autologin --off
 fi
 
+torii-keyboard-sync || true   # the layout picked in the installer, where the desktop looks for it
 torii-boot-sync     # final menu: now with the snapshot config in place

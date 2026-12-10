@@ -1,0 +1,11 @@
+#!/bin/sh
+# The installer (systemd-localed) saves the chosen layout in /etc/X11/xorg.conf.d/00-keyboard.conf, but Torii's desktop
+# reads /etc/default/keyboard: without this a non-US layout fell back to US (so the password typed at install didn't match).
+X11="${TORII_KB_X11:-/etc/X11/xorg.conf.d/00-keyboard.conf}"; OUT="${TORII_KB_OUT:-/etc/default/keyboard}"
+[ -e "$OUT" ] && exit 0
+[ -r "$X11" ] || exit 0
+opt() { sed -n "s/.*Option[[:space:]]*\"$1\"[[:space:]]*\"\([^\"]*\)\".*/\1/p" "$X11" | head -1; }
+l=$(opt XkbLayout); v=$(opt XkbVariant); o=$(opt XkbOptions)
+case "$l$v$o" in *[!A-Za-z0-9,:_-]*) exit 0 ;; esac   # only plain layout names
+[ -n "$l" ] || exit 0
+printf 'XKBMODEL="pc105"\nXKBLAYOUT="%s"\nXKBVARIANT="%s"\nXKBOPTIONS="%s"\nBACKSPACE="guess"\n' "$l" "$v" "$o" > "$OUT"

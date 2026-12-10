@@ -6,6 +6,7 @@ hyprsunset                   # night light: warmer screen in the evening (Tunii 
 hypridle                     # screen off / lock when idle
 hyprlock                     # lock screen
 xdg-desktop-portal-hyprland  # screen sharing, screenshots for apps
+qt6-wayland                 # lets Qt programs open on Wayland (the screen-share picker crashed without it)
 xdg-desktop-portal-gtk       # file pickers for Flatpak/Electron apps (Hyprland's portal has none)
 appstream                    # Storii: Debian's app catalog (names, icons, descriptions)
 flatpak                      # Storii: apps Debian doesn't have (Discord, Spotify, Heroic...) from Flathub
