@@ -92,7 +92,7 @@ fn builtin(ch: &str, a: &[Value]) -> Option<Value> {
         "win" => {
             if let Some(w) = APP.get().and_then(|a| a.get_webview_window("main")) {
                 // Hyprland has no minimize/maximize for tiled windows: fullscreen toggles, minimize parks the window on a
-                // hidden workspace (Super+M shows it again). Anywhere else the normal window calls.
+                // hidden workspace (Super+Shift+M shows it again). Anywhere else the normal window calls.
                 let _ = match arg {
                     "min" if hypr("hl.dsp.window.move({ workspace = \"special:minimized\" })") => Ok(()),
                     "min" => w.minimize(),

@@ -277,7 +277,7 @@ local closeWindowBind = hl.bind(mainMod .. " + C", hl.dsp.window.close(), { desc
 -- closeWindowBind:set_enabled(false)
 hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"), { description = "Log out" })
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager), { description = "Open Files" })
-hl.bind(mainMod .. " + M", hl.dsp.workspace.toggle_special("minimized"), { description = "Show or hide minimized windows" })
+hl.bind(mainMod .. " + SHIFT + M", hl.dsp.workspace.toggle_special("minimized"), { description = "Show or hide minimized windows" })
 hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }), { description = "Float or tile the window" })
 -- Torii: tap Super on its own for the launcher (fires on release, only if no other key went with it)
 hl.bind(mainMod .. " + Super_L", hl.dsp.exec_cmd(menu), { release = true , description = "Open the app launcher" })
