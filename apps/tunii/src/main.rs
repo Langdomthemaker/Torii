@@ -58,7 +58,8 @@ fn lua(c: &Conf) -> String {
         let Some(output) = k.strip_prefix("monitor.") else { continue };
         let Some((mode, scale)) = v.split_once('|') else { continue };
         if safe(output) && safe(mode) && num(scale).is_some() {
-            out += &format!("hl.monitor({{ output = \"{output}\", mode = \"{mode}\", position = \"auto\", scale = {scale} }})\n");
+            let pos = c.get(&format!("monpos.{output}")).filter(|p| safe(p)).map_or("auto", |p| p.as_str());   // set by "swap displays"
+            out += &format!("hl.monitor({{ output = \"{output}\", mode = \"{mode}\", position = \"{pos}\", scale = {scale} }})\n");
         }
     }
     out
@@ -100,7 +101,7 @@ fn parse_sinks(s: &str) -> Vec<Sink> {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-struct Monitor { name: String, label: String, current: String, scale: f64, modes: Vec<String> }
+struct Monitor { name: String, label: String, current: String, scale: f64, modes: Vec<String>, x: i64, y: i64, lw: i64 }
 
 /// "1920x1080@143.98Hz" -> "1920x1080@143.98"
 fn mode_of(m: &str) -> String {
@@ -115,7 +116,9 @@ fn parse_monitors(json: &str) -> Vec<Monitor> {
         let mut modes: Vec<String> = m["availableModes"].as_array()?.iter().filter_map(|v| v.as_str().map(mode_of)).collect();
         modes.dedup();
         let label = m["description"].as_str().filter(|d| !d.is_empty()).unwrap_or(&name).to_string();
-        Some(Monitor { name, label, current: format!("{w}x{h}@{r:.2}"), scale: m["scale"].as_f64().unwrap_or(1.0), modes })
+        Some(Monitor { name, label, current: format!("{w}x{h}@{r:.2}"), scale: m["scale"].as_f64().unwrap_or(1.0), modes,
+            x: m["x"].as_i64().unwrap_or(0), y: m["y"].as_i64().unwrap_or(0),
+            lw: (w as f64 / m["scale"].as_f64().filter(|s| *s > 0.0).unwrap_or(1.0)).round() as i64 })
     }).collect()
 }
 
@@ -177,7 +180,7 @@ fn look_lua(c: &Conf) -> String {
             _ => {}
         }
     }
-    if let Some(l) = c.get("layout").filter(|l| *l == "dwindle" || *l == "master") {
+    if let Some(l) = c.get("layout").filter(|l| ["dwindle", "master", "monocle", "scrolling"].contains(&l.as_str())) {
         put("general.layout", format!("\"{l}\""));
     }
     let mut out = String::new();
@@ -357,6 +360,34 @@ fn set_display(output: &str, mode: &str, scale: f64) -> Result<(), String> {
     Ok(())
 }
 
+/// Mirror the left-to-right order of the screens: [(name, x, y)] with each screen's new top-left corner.
+fn mirrored(mons: &[Monitor]) -> Vec<(String, i64, i64)> {
+    let mut by_x: Vec<&Monitor> = mons.iter().collect();
+    by_x.sort_by_key(|m| m.x);
+    let widths: Vec<i64> = by_x.iter().map(|m| m.lw).collect();
+    let mut x = 0;
+    let mut out = Vec::new();
+    for (i, m) in by_x.iter().enumerate().rev() {   // the last one on the right now goes first
+        out.push((m.name.clone(), x, m.y));
+        x += widths[i];
+    }
+    out
+}
+
+/// Put the screens in the other order (left <-> right), keeping each one's current mode and size.
+fn swap_displays() -> Result<(), String> {
+    let mons = parse_monitors(&run(&["hyprctl", "-j", "monitors", "all"])?);
+    if mons.len() < 2 { return Err("only one screen".into()) }
+    let mut c = load_conf();
+    for (name, x, y) in mirrored(&mons) {
+        let m = mons.iter().find(|m| m.name == name).ok_or("screen vanished")?;
+        if !safe(&name) { continue }
+        c.insert(format!("monitor.{name}"), format!("{}|{}", m.current, m.scale));
+        c.insert(format!("monpos.{name}"), format!("{x}x{y}"));
+    }
+    save_conf(&c)
+}
+
 // ---------- apps (startup, defaults, --launch) ----------
 fn app_dirs() -> Vec<PathBuf> {
     let home = torii_web::home();
@@ -462,6 +493,10 @@ fn dispatch(ch: &str, a: &[Value]) -> Result<Value, String> {
                 "name": m.name, "label": m.label, "current": m.current, "scale": m.scale,
                 "modes": m.modes.iter().map(|x| json!({ "id": x, "label": mode_label(x) })).collect::<Vec<_>>() })).collect::<Vec<_>>())
                 .as_array().cloned().map(|d| json!({ "displays": d, "night": c.get("night_light"), "nightFrom": c.get("night_from"), "nightTo": c.get("night_to") })).unwrap_or(json!({}))
+        }
+        "swapDisplays" => {
+            swap_displays()?;
+            Value::Null
         }
         "setDisplay" => {
             set_display(&s("output"), &s("mode"), arg["scale"].as_f64().unwrap_or(1.0))?;
@@ -669,6 +704,14 @@ mod tests {
         assert_eq!(m[0].modes, vec!["1920x1080@143.98", "1920x1080@60.00"]);
         assert_eq!(mode_label(&m[0].modes[0]), "1920 × 1080, 144 Hz");
         assert!(parse_monitors("nope").is_empty());
+        let two = |a: i64, b: i64| vec![
+            Monitor { name: "A".into(), label: "".into(), current: "".into(), scale: 1.0, modes: vec![], x: a, y: 0, lw: 1920 },
+            Monitor { name: "B".into(), label: "".into(), current: "".into(), scale: 1.0, modes: vec![], x: b, y: 0, lw: 1280 }];
+        assert_eq!(mirrored(&two(0, 1920)), vec![("B".to_string(), 0, 0), ("A".to_string(), 1280, 0)]);
+        let mut c = Conf::new();
+        c.insert("monitor.A".into(), "1920x1080@60|1".into());
+        c.insert("monpos.A".into(), "1280x0".into());
+        assert!(lua(&c).contains("position = \"1280x0\""));
     }
 
     #[test]

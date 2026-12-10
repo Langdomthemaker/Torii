@@ -94,7 +94,7 @@ async function look(v) {
     };
     sec('Windows', ['gaps_in', 'gaps_out', 'border_size', 'rounding']);
     const lay = body.lastElementChild;
-    lay.append(row('Layout', 'Spiral splits each new window in two; Main keeps one big window on the left', seg([['dwindle', 'Spiral'], ['master', 'Main + stack']], st.layout, x => set('layout', x))));
+    lay.append(row('Layout', 'Spiral splits each new window in two; Main keeps one big window on the left; Scroll puts windows in a row you slide along; One at a time shows a single window full size', seg([['dwindle', 'Spiral'], ['master', 'Main + stack'], ['scrolling', 'Scroll'], ['monocle', 'One at a time']], st.layout, x => set('layout', x))));
     sec('See-through and blur', ['active_opacity', 'inactive_opacity', 'blur', 'blur_size', 'blur_passes']);
     sec('Effects', ['shadow', 'dim_inactive', 'animations']);
     body.append(h('<h2 class="sec">Pointer and colors</h2>'));
@@ -113,6 +113,12 @@ async function look(v) {
 async function display(v) {
   v.append(head('Display', 'Resolution, refresh rate and size. If a change leaves the screen unreadable, it goes back by itself after 15 seconds.'));
   const d = await call('displays');
+  if ((d.displays || []).length > 1) {
+    const sw = h('<button class="btn">Swap left and right</button>');
+    sw.onclick = async () => { sw.disabled = true; try { await call('swapDisplays'); toast('Screens swapped'); } catch (e) { fail('Not swapped')(e); } sw.disabled = false; };
+    v.append(h('<div class="box"></div>'));
+    v.lastElementChild.append(row('Screens in the wrong order?', 'Swaps which one is on the left, and the mouse path between them', sw));
+  }
   for (const m of d.displays || []) {
     v.append(h(`<h2 class="sec">${esc(m.label)}<small>${esc(m.name)}</small></h2>`));
     const box = h('<div class="box"></div>');

@@ -91,8 +91,12 @@ fn builtin(ch: &str, a: &[Value]) -> Option<Value> {
         }
         "win" => {
             if let Some(w) = APP.get().and_then(|a| a.get_webview_window("main")) {
+                // Hyprland has no minimize/maximize for tiled windows: fullscreen toggles, minimize parks the window on a
+                // hidden workspace (Super+M shows it again). Anywhere else the normal window calls.
                 let _ = match arg {
+                    "min" if hypr("hl.dsp.window.move({ workspace = \"special:minimized\" })") => Ok(()),
                     "min" => w.minimize(),
+                    "max" if hypr("hl.dsp.window.fullscreen({ action = \"toggle\", mode = \"fullscreen\" })") => Ok(()),
                     "max" => if w.is_maximized().unwrap_or(false) { w.unmaximize() } else { w.maximize() },
                     "close" => w.close(),
                     _ => Ok(()),
@@ -192,4 +196,10 @@ mod tests {
         assert!(builtin("nope", &[]).is_none());
         assert!(sh(&["true"]).0 && !sh(&["false"]).0);
     }
+}
+
+/// Run a Hyprland Lua dispatcher on the focused window; false when Hyprland isn't running or refuses.
+fn hypr(expr: &str) -> bool {
+    std::process::Command::new("hyprctl").args(["dispatch", expr]).output()
+        .is_ok_and(|o| o.status.success() && String::from_utf8_lossy(&o.stdout).trim() == "ok")
 }
