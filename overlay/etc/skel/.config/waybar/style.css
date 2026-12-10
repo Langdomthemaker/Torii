@@ -1,0 +1,17 @@
+@import "colors.css";
+* { font-family: "Noto Sans", sans-serif; font-size: 14px; border: none; min-height: 0; }
+window#waybar { background: transparent; color: @bar_fg; }
+.modules-left, .modules-center, .modules-right { background: alpha(@bar_bg, 0.82); border-radius: 14px; padding: 0 6px; }
+#custom-launcher { background: @bar_accent; color: @bar_accent_fg; border-radius: 10px; padding: 0 14px; margin: 5px 4px; font-weight: bold; }
+#workspaces button { color: @bar_dim; padding: 0 9px; margin: 5px 1px; border-radius: 10px; background: transparent; }
+#workspaces button.active { background: @bar_accent; color: @bar_accent_fg; }
+#workspaces button:hover, #taskbar button:hover { background: alpha(@bar_fg, 0.14); }
+#taskbar button { padding: 0 8px; margin: 4px 2px; border-radius: 10px; background: transparent; }
+#taskbar button.active { background: alpha(@bar_accent, 0.55); }
+#tray, #network, #pulseaudio, #battery, #clock { padding: 0 10px; color: @bar_fg; }
+#clock { font-weight: bold; }
+#network.disconnected, #pulseaudio.muted { color: @bar_dim; }
+#battery.warning { color: #e5c07b; }
+#battery.critical { color: #e06c75; }
+tooltip { background: @bar_bg; border-radius: 10px; }
+tooltip label { color: @bar_fg; }

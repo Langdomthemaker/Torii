@@ -1,0 +1,25 @@
+// Torii's taskbar. Colours come from ~/.config/waybar/colors.css (Decorii rewrites it from your wallpaper).
+{
+  "layer": "top",
+  "position": "bottom",
+  "height": 40,
+  "margin-bottom": 8,
+  "margin-left": 20,
+  "margin-right": 20,
+  "spacing": 6,
+  "modules-left": ["custom/launcher", "hyprland/workspaces"],
+  "modules-center": ["wlr/taskbar"],
+  "modules-right": ["tray", "network", "pulseaudio", "battery", "clock"],
+
+  "custom/launcher": { "format": "Apps", "tooltip": false, "on-click": "rofi -show drun" },
+  "hyprland/workspaces": { "format": "{id}", "on-click": "activate", "all-outputs": false },
+  "wlr/taskbar": { "format": "{icon}", "icon-size": 22, "tooltip-format": "{title}", "on-click": "activate", "on-click-middle": "close" },
+  "tray": { "icon-size": 20, "spacing": 8 },
+  "network": {
+    "format-wifi": "Wi-Fi {signalStrength}%", "format-ethernet": "Wired", "format-disconnected": "Offline",
+    "tooltip-format": "{essid} {ipaddr}", "on-click": "tunii"
+  },
+  "pulseaudio": { "format": "Volume {volume}%", "format-muted": "Muted", "on-click": "tunii", "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle", "scroll-step": 5 },
+  "battery": { "format": "Battery {capacity}%", "format-charging": "Charging {capacity}%", "states": { "warning": 25, "critical": 10 } },
+  "clock": { "format": "{:%H:%M}", "tooltip-format": "{:%A, %d %B %Y}" }
+}

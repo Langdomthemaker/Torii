@@ -401,6 +401,7 @@ end)
 hl.on("hyprland.start", function()
     if os.getenv("USER") ~= "live" then hl.dispatch(hl.dsp.submap("torii-starting")) end
     hl.exec_cmd("swaybg -i /usr/share/torii/branding/wallpaper.jpg -m fill")
+    hl.exec_cmd("waybar")
     hl.exec_cmd("decorii --restore")   -- the wallpaper picked in Decorii (if any) replaces the default
     hl.exec_cmd("lxpolkit")
     hl.exec_cmd([[sh -c '[ "$USER" = live ] || exec hypridle']])  -- no auto-lock on the live USB

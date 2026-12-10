@@ -189,7 +189,7 @@ fn glob(dir: &Path, pat: &str) -> Vec<String> {
 fn vet(argv: &[String], cwd: &str, r: &Path) -> Result<Vec<String>, String> {
     let prog = argv.first().ok_or("Type a command first")?;
     if !ALLOWED.contains(&prog.as_str()) {
-        return Err(format!("{prog} isn't part of the practice area. Here you can use: cd, {}", ALLOWED.join(", ")));
+        return Err(format!("{prog} isn't part of the practice area, which is a safe sandbox for learning. To run real commands like sudo, apt or cargo, open the Terminal (Super+Q). Here you can use: cd, {}", ALLOWED.join(", ")));
     }
     if prog == "find" && argv.iter().any(|a| a.starts_with("-exec") || a.starts_with("-ok") || a == "-fprint" || a == "-fls") {
         return Err("find's -exec runs other programs, so it's off in the practice area".into());

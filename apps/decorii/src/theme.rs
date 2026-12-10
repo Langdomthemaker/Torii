@@ -100,6 +100,14 @@ pub fn files(p: &Palette) -> Vec<(&'static str, String)> {
             ),
         ),
         (
+            "waybar/colors.css",
+            format!(
+                "/* torii: written by Decorii from your wallpaper */\n@define-color bar_bg #{};\n@define-color bar_fg #{};\n@define-color bar_dim #{};\n\
+                 @define-color bar_accent #{};\n@define-color bar_accent_fg #{};\n",
+                x(d.surface_container), x(d.on_surface), x(d.on_surface_variant), x(d.primary), x(d.on_primary)
+            ),
+        ),
+        (
             "foot/colors.ini",
             format!(
                 "# torii: written by Decorii from your wallpaper\n[colors]\nalpha=0.92\nbackground={}\nforeground={}\n\
@@ -138,6 +146,7 @@ pub fn apply_from(wallpaper: &Path) -> Option<Argb> {
             let _ = std::fs::rename(&tmp, &path); // atomic: apps watching the file never read half of it
         }
     }
+    let _ = Command::new("pkill").args(["-USR2", "-x", "waybar"]).status();   // waybar re-reads its colours
     let _ = Command::new("hyprctl").arg("reload").stdout(Stdio::null()).stderr(Stdio::null()).status();
     Some(src)
 }
@@ -162,7 +171,7 @@ mod tests {
     #[test]
     fn every_file_is_filled_in() {
         let fs = files(&palette(Argb::new(255, 176, 106, 85)));
-        assert_eq!(fs.len(), 8);
+        assert_eq!(fs.len(), 9);
         for (rel, text) in &fs {
             assert!(!text.contains("{}"), "{rel} has a hole");
             assert!(text.contains("torii: written by Decorii"), "{rel} has no marker");
